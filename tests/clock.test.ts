@@ -59,16 +59,30 @@ describe('conversion temps réel → jeu', () => {
   });
 });
 
-describe('ClockAccumulator (pas fixe)', () => {
-  it('distribue des minutes entières', () => {
+describe('ClockAccumulator (temps fractionnaire, indépendant des frames)', () => {
+  it('retourne le temps écoulé en minutes de jeu', () => {
     const acc = new ClockAccumulator();
-    expect(acc.tick(400, 1)).toBe(0);
-    expect(acc.tick(700, 1)).toBe(1);
-    expect(acc.tick(2000, 1)).toBe(2);
+    expect(acc.tick(400, 1)).toBeCloseTo(0.4, 5);
+    expect(acc.tick(700, 1)).toBeCloseTo(0.7, 5);
+    expect(acc.tick(2000, 1)).toBeCloseTo(2, 5);
   });
   it('produit rien en pause', () => {
     const acc = new ClockAccumulator();
     expect(acc.tick(5000, 0)).toBe(0);
+  });
+  it('le total ne dépend pas du fractionnement des frames', () => {
+    const a = new ClockAccumulator();
+    const b = new ClockAccumulator();
+    const coarse = [1000, 1000, 1000];
+    const fine = [33, 16, 51, 100, 800, 400, 600, 1000];
+    const total = (xs: number[], acc: ClockAccumulator): number =>
+      xs.reduce((sum, f) => sum + acc.tick(f, 1), 0);
+    expect(total(coarse, a)).toBeCloseTo(total(fine, b), 5);
+    expect(total(coarse, a)).toBeCloseTo(3, 5);
+  });
+  it('borne le catch-up à 60 minutes par appel', () => {
+    const acc = new ClockAccumulator();
+    expect(acc.tick(60 * 60 * 1000, 1)).toBe(60);
   });
   it('reste déterministe (mêmes entrées → mêmes sorties)', () => {
     const a = new ClockAccumulator();

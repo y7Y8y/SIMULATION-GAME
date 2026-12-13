@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { ClockAccumulator } from '../sim/clock';
 import { apply, createInitialState, step, type GameState } from '../sim/state';
 import { detectQuality } from '../render/quality';
@@ -19,6 +20,8 @@ export class GameApp {
   private readonly simView: SimView;
   private readonly hud: Hud;
   private readonly acc = new ClockAccumulator();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly ndc = new THREE.Vector2();
 
   private dirty = true;
   private rafId = 0;
@@ -27,12 +30,23 @@ export class GameApp {
   private lastStatsTs = 0;
   private disposed = false;
 
+  private toast: HTMLElement | null = null;
+  private toastTimer = 0;
+
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement, seed = Date.now() % 2147483647) {
     const quality = detectQuality();
     this.state = createInitialState(seed);
     this.gameRenderer = new GameRenderer(canvas, quality);
-    this.cameraCtl = new OrbitCamera(this.gameRenderer.camera, canvas);
+    // Cadrage paysage : maison + chemin + Sim dans le champ
+    this.cameraCtl = new OrbitCamera(this.gameRenderer.camera, canvas, {
+      targetX: -1.5,
+      targetZ: 1.5,
+      distance: 27,
+      azimuth: Math.PI / 4,
+      polar: 1.12,
+    });
     this.cameraCtl.onChange = () => this.requestRender();
+    this.cameraCtl.onTap = (nx, ny) => this.handleTap(nx, ny);
     this.lot = new LotView(this.gameRenderer.scene, this.gameRenderer.sun, this.gameRenderer.hemi);
     this.simView = new SimView(this.gameRenderer.scene, this.state.sims[0]!);
     this.hud = new Hud(hudRoot);
@@ -43,6 +57,38 @@ export class GameApp {
     };
     this.hud.update(this.state);
     this.lot.updateLighting(this.state.clock.minuteOfDay);
+  }
+
+  /** Clic sur la scène → le Sim marche vers ce point (plaque horizontale y=0). */
+  private handleTap(nx: number, ny: number): void {
+    this.hideToast();
+    this.ndc.set(nx, ny);
+    this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
+    const ray = this.raycaster.ray;
+    if (Math.abs(ray.direction.y) < 1e-6) return;
+    const t = -ray.origin.y / ray.direction.y;
+    if (t <= 0) return;
+    const x = ray.origin.x + ray.direction.x * t;
+    const z = ray.origin.z + ray.direction.z * t;
+    apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]?.id ?? 'sim-1', x, z });
+    this.requestRender();
+  }
+
+  showToast(text: string, durationMs = 4200): void {
+    if (!this.toast) {
+      this.toast = document.createElement('div');
+      this.toast.className = 'toast';
+      document.getElementById('app')?.append(this.toast);
+    }
+    this.toast.textContent = text;
+    this.toast.classList.add('visible');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.hideToast(), durationMs);
+  }
+
+  hideToast(): void {
+    window.clearTimeout(this.toastTimer);
+    this.toast?.classList.remove('visible');
   }
 
   requestRender(): void {
@@ -73,20 +119,17 @@ export class GameApp {
     this.lastTs = ts;
     const dt = Math.min(dtMs / 1000, 0.1);
 
-    // 1. Simulation (pas fixe)
+    // 1. Simulation (fractionnaire → déplacements fluides)
     const simMinutes = this.acc.tick(dtMs, this.state.speed);
     if (simMinutes > 0) {
-      const prevDay = this.state.clock.day;
       step(this.state, simMinutes);
-      if (this.state.clock.day !== prevDay) {
-        // Événement « nouveau jour » — étendu en M7
-      }
       this.hud.update(this.state);
       this.lot.updateLighting(this.state.clock.minuteOfDay);
+      this.lot.advanceTime(simMinutes);
       this.dirty = true;
     }
 
-    // 2. Amortissements caméra + suivi d'avatar
+    // 2. Amortissements caméra + animation du Sim
     if (this.cameraCtl.update(dt)) this.dirty = true;
     if (this.simView.sync(this.state.sims[0]!, dt)) this.dirty = true;
 
@@ -108,6 +151,8 @@ export class GameApp {
     if (this.disposed) return;
     this.disposed = true;
     this.stop();
+    this.hideToast();
+    this.toast?.remove();
     this.cameraCtl.dispose();
     this.simView.dispose(this.gameRenderer.scene);
     this.lot.dispose();

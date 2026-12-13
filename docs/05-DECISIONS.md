@@ -68,6 +68,24 @@ s'applique pas ; installation via Partager → Accueil.
 contenu JSON pour permettre une traduction future sans refonte).
 **Conséquences** : pas de refonte i18n plus tard si désir.
 
+## D9 — Orientation paysage + direction artistique stylée chaude (2026-12-13)
+**Contexte** : retour utilisateur sur le M0 — visuel « en carton », UX médiocre, attente
+du paysage (comme les Sims sur mobile/tablette).
+**Choix** :
+- **Paysage = orientation principale** (`manifest.orientation: landscape`, HUD pensé
+  d'abord pour 844×390, portrait fonctionnel en repli).
+- **Palette unique et maîtrisée** (`src/render/palette.ts`) : herbe chaude, murs crème,
+  toit terracotta, accent bleu UI — aucun Couleur au hasard (règle projet §5).
+- **Passe artistique complète** : ciel en dégradé shader + étoiles, cycle jour/nuit avec
+  fenêtres/réverbère lumineux, chemin en pierres, végétation instanciée variée, nuages,
+  pollen, ombre douce, vignette cinéma.
+- **Personnage articulé** procédural (tête grosse, yeux/sourire) avec **animation de
+  marche** ; idle statif volontairement (battery : pas d'animation permanente).
+- **UX** : contrôle segmenté des vitesses, cartes verre, toast d'aide première visite,
+  tap sur le sol = déplacement (lancement anticipé d'une partie de M1).
+**Conséquences** : le M0 restait un squelette assumé ; ce lot (M0.5) fixe le niveau
+visuel minimal acceptable pour la suite. Une passe polish sera refaite en M9.
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - Compression géométrie (Draco/meshopt) : à benchmarker sur l'appareil.

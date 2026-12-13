@@ -1,70 +1,163 @@
 import * as THREE from 'three';
 import type { SimState } from '../sim/state';
+import { PALETTE } from './palette';
 
-/** Avatar de Sim (placeholder stylisé M0 : capsule + ombre tâche).
- *  En M3 il sera remplacé par un modèle squeletté animé (glTF, docs/05 D5). */
+/** Avatar articulé stylisé (tête grosse, proportions chaleureuses).
+ *  Animation : marche (jambes/bras/oscillation) — à l'arrêt, pose neutre
+ *  (l'idle continu serait un coût batterie inutile, docs/02 §3).
+ *  En M3 : remplacement par un modèle glTF skeletté (docs/05 D5). */
 
 export class SimView {
   readonly group = new THREE.Group();
-  private readonly body: THREE.Mesh;
-  private readonly shadow: THREE.Mesh;
-  private currentX: number;
-  private currentZ: number;
+  private readonly rig: THREE.Group;
+  private readonly legL: THREE.Group;
+  private readonly legR: THREE.Group;
+  private readonly armL: THREE.Group;
+  private readonly armR: THREE.Group;
+  private readonly ring: THREE.Mesh;
+  private phase = 0;
+  private facing = 0;
 
   constructor(scene: THREE.Scene, sim: SimState) {
-    this.currentX = sim.x;
-    this.currentZ = sim.z;
+    const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
+    const shirt = new THREE.MeshStandardMaterial({ color: PALETTE.shirt, roughness: 0.8 });
+    const pants = new THREE.MeshStandardMaterial({ color: PALETTE.pants, roughness: 0.9 });
+    const shoes = new THREE.MeshStandardMaterial({ color: PALETTE.shoes, roughness: 0.9 });
+    const hair = new THREE.MeshStandardMaterial({ color: PALETTE.hair, roughness: 1 });
+    const eye = new THREE.MeshStandardMaterial({ color: PALETTE.eye, roughness: 0.5 });
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4f7dd9, roughness: 0.7 });
-    this.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 10), bodyMat);
-    this.body.position.y = 1.0;
-    this.body.castShadow = true;
-    this.group.add(this.body);
+    this.rig = new THREE.Group();
+    this.group.add(this.rig);
 
-    // Tête
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.3, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.8 }),
+    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      parent.add(m);
+      return m;
+    };
+
+    // Torse
+    mesh(new THREE.BoxGeometry(0.5, 0.58, 0.3), shirt, 0, 1.11, 0, this.rig);
+
+    // Tête + cheveux + visage
+    const head = mesh(new THREE.SphereGeometry(0.27, 14, 12), skin, 0, 1.66, 0, this.rig);
+    head.scale.set(1, 1.04, 0.97);
+    const hairCap = mesh(
+      new THREE.SphereGeometry(0.282, 14, 10, 0, Math.PI * 2, 0, 1.75),
+      hair,
+      0,
+      1.67,
+      0,
+      this.rig,
     );
-    head.position.y = 1.85;
-    head.castShadow = true;
-    this.group.add(head);
-
-    // Ombre tâche (fonctionne même sans shadow maps)
-    this.shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.5, 16),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }),
+    hairCap.scale.set(1, 1.02, 1);
+    mesh(new THREE.SphereGeometry(0.04, 8, 6), eye, -0.095, 1.68, 0.235, this.rig);
+    mesh(new THREE.SphereGeometry(0.04, 8, 6), eye, 0.095, 1.68, 0.235, this.rig);
+    const smile = mesh(
+      new THREE.TorusGeometry(0.055, 0.013, 6, 12, Math.PI),
+      eye,
+      0,
+      1.585,
+      0.245,
+      this.rig,
     );
-    this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.02;
-    this.group.add(this.shadow);
+    smile.rotation.z = Math.PI;
+    smile.castShadow = false;
+
+    // Bras (pivot épaule)
+    const makeArm = (side: number): THREE.Group => {
+      const pivot = new THREE.Group();
+      pivot.position.set(0.31 * side, 1.36, 0);
+      this.rig.add(pivot);
+      mesh(new THREE.BoxGeometry(0.14, 0.46, 0.16), shirt, 0, -0.23, 0, pivot);
+      mesh(new THREE.SphereGeometry(0.075, 8, 6), skin, 0, -0.5, 0, pivot);
+      return pivot;
+    };
+    this.armL = makeArm(-1);
+    this.armR = makeArm(1);
+
+    // Jambes (pivot hanche)
+    const makeLeg = (side: number): THREE.Group => {
+      const pivot = new THREE.Group();
+      pivot.position.set(0.13 * side, 0.82, 0);
+      this.rig.add(pivot);
+      mesh(new THREE.BoxGeometry(0.17, 0.64, 0.19), pants, 0, -0.32, 0, pivot);
+      mesh(new THREE.BoxGeometry(0.18, 0.11, 0.27), shoes, 0, -0.66, 0.03, pivot);
+      return pivot;
+    };
+    this.legL = makeLeg(-1);
+    this.legR = makeLeg(1);
+
+    // Anneau de sélection (accent UI)
+    this.ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.44, 0.56, 26),
+      new THREE.MeshBasicMaterial({
+        color: PALETTE.accent,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.position.y = 0.03;
+    this.group.add(this.ring);
 
     this.group.position.set(sim.x, 0, sim.z);
     scene.add(this.group);
   }
 
-  /** Suit la position logique de l'état (interpolation douce).
-   *  Retourne true encore en mouvement (→ dirty flag). */
+  /** Suit l'état : position exacte (le pas de simulation est fractionnaire),
+   *  orientation douce, animation de marche. Retourne « scène à redessiner ». */
   sync(sim: SimState, dtSeconds: number): boolean {
-    const k = 1 - Math.pow(0.0001, dtSeconds); // approche exponentielle
-    const dx = sim.x - this.currentX;
-    const dz = sim.z - this.currentZ;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.005 && Math.abs(this.currentX - sim.x) < 0.01) {
-      this.currentX = sim.x;
-      this.currentZ = sim.z;
+    let changed = false;
+
+    const dx = sim.x - this.group.position.x;
+    const dz = sim.z - this.group.position.z;
+    const moved = Math.abs(dx) > 1e-4 || Math.abs(dz) > 1e-4;
+    if (moved) {
       this.group.position.x = sim.x;
       this.group.position.z = sim.z;
-      return false;
+      changed = true;
     }
-    this.currentX += dx * k;
-    this.currentZ += dz * k;
-    this.group.position.x = this.currentX;
-    this.group.position.z = this.currentZ;
-    if (dist > 0.01) {
-      this.group.rotation.y = Math.atan2(dx, dz);
+
+    // En pause, la position n'avance pas → pas de marche sur place.
+    if (moved && sim.targetX !== null && sim.targetZ !== null) {
+      const desired = Math.atan2(sim.targetX - sim.x, sim.targetZ - sim.z);
+      let delta = desired - this.facing;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      this.facing += delta * Math.min(1, dtSeconds * 12);
+      this.group.rotation.y = this.facing;
+
+      // Marche : oscillations jambe/bras + léger rebond
+      this.phase += dtSeconds * 9;
+      const s = Math.sin(this.phase);
+      this.legL.rotation.x = s * 0.72;
+      this.legR.rotation.x = -s * 0.72;
+      this.armL.rotation.x = -s * 0.55;
+      this.armR.rotation.x = s * 0.55;
+      this.rig.position.y = Math.abs(Math.sin(this.phase * 2)) * 0.045;
+      this.rig.rotation.z = s * 0.02;
+      changed = true;
+    } else if (
+      this.legL.rotation.x !== 0 ||
+      this.armL.rotation.x !== 0 ||
+      this.rig.position.y !== 0
+    ) {
+      // Retour à la pose neutre (amorti)
+      const k = Math.min(1, dtSeconds * 10);
+      this.legL.rotation.x += (0 - this.legL.rotation.x) * k;
+      this.legR.rotation.x += (0 - this.legR.rotation.x) * k;
+      this.armL.rotation.x += (0 - this.armL.rotation.x) * k;
+      this.armR.rotation.x += (0 - this.armR.rotation.x) * k;
+      this.rig.position.y += (0 - this.rig.position.y) * k;
+      this.rig.rotation.z += (0 - this.rig.rotation.z) * k;
+      changed = true;
     }
-    return true;
+
+    return changed;
   }
 
   dispose(scene: THREE.Scene): void {

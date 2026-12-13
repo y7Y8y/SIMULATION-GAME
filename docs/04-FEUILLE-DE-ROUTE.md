@@ -13,6 +13,8 @@
 - **Acceptance** : `npm ci && npm run typecheck && npm test && npm run build` verts ; preview offline OK.
 
 ## M1 — Le lot jouable (walking sim)
+> Déjà livré en avance dans le M0.5 : déplacement au tap (ligne droite, borné au lot),
+> animation de marche, HUD paysage. Reste : pathfinding A*, objets et actions.
 - Terrain/grille de lot, déplacement du Sim au tap (pathfinding A*), file d'attente d'actions.
 - Objets interactifs de base (lit, frigo, douche, WC, TV, canapé…) avec actions réelles sur les besoins.
 - Horloge complète (pause/1×/2×/3×), cycle jour/nuit, HUD (portrait, 8 besoins, heure).

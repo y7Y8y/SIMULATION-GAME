@@ -18,11 +18,12 @@ export function initialClock(): ClockState {
   return { day: 1, minuteOfDay: 8 * 60 }; // début de partie : 8h00
 }
 
-/** Avance l'horloge de `minutes` (positif), gère le passage à minuit. */
+/** Avance l'horloge de `minutes` (positif, fractionnaire autorisé),
+ *  gère le passage à minuit. L'arrondi n'est fait qu'à l'affichage. */
 export function advanceClock(clock: ClockState, minutes: number): ClockState {
   if (!Number.isFinite(minutes) || minutes <= 0) return clock;
   let { day, minuteOfDay } = clock;
-  minuteOfDay += Math.floor(minutes);
+  minuteOfDay += minutes;
   while (minuteOfDay >= MINUTES_PER_DAY) {
     minuteOfDay -= MINUTES_PER_DAY;
     day += 1;
@@ -52,26 +53,22 @@ export function realMsToSimMinutes(
   return Math.min(minutes, maxMinutes);
 }
 
-/** Accumulateur à pas fixe :1 tick = 1 minute de jeu. */
+/** Convertit le temps réel écoulé en minutes de jeu (fractionnaires).
+ *  Le rendu et la simulation restent indépendants du nombre de frames :
+ *  le total rendu ne dépend que du temps réel total écoulé.
+ *  Garde-fou : au plus 60 minutes de jeu par appel (anti catch-up). */
 export class ClockAccumulator {
   private accMs = 0;
-  private readonly stepMs = 1000; // 1000 ms réels = 1 minute de jeu à 1×
 
-  /** Retourne le nombre de minutes de jeu à appliquer pour ce frame. */
+  /** Retourne les minutes de jeu à appliquer pour ce frame. */
   tick(realDeltaMs: number, speed: Speed): number {
     const multiplier = SPEED_MULTIPLIERS[speed];
     if (multiplier <= 0 || realDeltaMs <= 0) return 0;
     this.accMs += realDeltaMs * multiplier; // lastTs réinitialisé au resume → pas de catch-up
-    let simMinutes = 0;
-    while (this.accMs >= this.stepMs) {
-      this.accMs -= this.stepMs;
-      simMinutes += 1;
-      if (simMinutes >= 60) {
-        this.accMs = 0; // au plus 60 min de jeu par frame (vitesse 8×)
-        break;
-      }
-    }
-    return simMinutes;
+    let minutes = this.accMs / 1000;
+    this.accMs = 0;
+    if (minutes > 60) minutes = 60;
+    return minutes;
   }
 
   reset(): void {

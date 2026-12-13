@@ -80,6 +80,18 @@ async function boot(): Promise<void> {
     bootScreen.classList.add('hidden');
     setTimeout(() => bootScreen.remove(), 500);
   }
+
+  // Aide première visite (une seule fois) : les gestes du jeu.
+  try {
+    if (!localStorage.getItem('sim.hint.v1')) {
+      localStorage.setItem('sim.hint.v1', '1');
+      setTimeout(() => {
+        app.showToast('Touchez le sol pour déplacer votre Sim · glissez pour la caméra', 6000);
+      }, 1400);
+    }
+  } catch {
+    // stockage indisponible : on n'affiche simplement pas l'aide
+  }
 }
 
 boot().catch((err) => {

@@ -1,24 +1,25 @@
-/* Design system — tokens partout, pas de styles improvisés (docs/03 §8). */
+/* Design system — tokens partout, jamais de styles improvisés (docs/03 §8).
+   Orientation principale : PAYSAGE (jeux mobiles type Sims), portrait fonctionnel. */
 
 :root {
-  /* Palette maîtrisée : neutres +1 accent + sémantique */
   --bg: #12141a;
-  --surface: rgba(22, 26, 36, 0.82);
-  --surface-solid: #171b24;
-  --border: rgba(255, 255, 255, 0.09);
+  --surface: rgba(16, 19, 28, 0.78);
+  --border: rgba(255, 255, 255, 0.1);
   --text: #eef1f7;
   --text-dim: #9aa3b5;
   --accent: #5b8cff;
-  --accent-soft: rgba(91, 140, 255, 0.18);
+  --accent-soft: rgba(91, 140, 255, 0.2);
   --good: #3ecf8e;
   --warn: #f2b64c;
   --bad: #f26d6d;
-  --radius: 14px;
-  --radius-sm: 9px;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 * {
@@ -52,6 +53,16 @@ body {
   display: block;
 }
 
+/* Vignette cinématique légère */
+#app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(8, 10, 16, 0.32) 100%);
+  z-index: 1;
+}
+
 /* ---------- HUD ---------- */
 
 #hud {
@@ -61,7 +72,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(var(--safe-top) + 10px) 12px calc(var(--safe-bottom) + 12px);
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 12px)
+    calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 12px);
+  z-index: 2;
 }
 
 #hud button {
@@ -77,43 +90,67 @@ body {
 
 .hud-bottom {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .card {
   background: var(--surface);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
+/* Horloge */
 .clock-card {
   display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 12px;
+}
+
+.clock-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(242, 182, 76, 0.16);
+  color: #f2b64c;
+}
+
+.clock-icon.night {
+  background: rgba(140, 160, 255, 0.14);
+  color: #9fb0ff;
+}
+
+.clock-text {
+  display: flex;
   flex-direction: column;
-  padding: 8px 14px;
-  min-width: 96px;
+  line-height: 1.1;
 }
 
 .clock-day {
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-dim);
+  font-weight: 600;
 }
 
 .clock-time {
-  font-size: 22px;
-  font-weight: 650;
+  font-size: 21px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
+/* Vitesses : contrôle segmenté */
 .speed-controls {
   display: flex;
-  gap: 4px;
-  padding: 5px;
+  gap: 3px;
+  padding: 4px;
 }
 
 .speed-btn {
@@ -123,48 +160,72 @@ body {
   color: var(--text-dim);
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
-  min-width: 40px;
-  min-height: 36px;
+  font-weight: 650;
+  min-width: 42px;
+  min-height: 34px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
 .speed-btn:active {
-  transform: scale(0.94);
+  transform: scale(0.93);
 }
 
 .speed-btn.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: #9db8ff;
 }
 
+/* Carte du Sim */
 .sim-card {
-  width: min(440px, 100%);
+  width: min(430px, calc(100vw - 24px));
   padding: 10px 14px 12px;
 }
 
 .sim-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+
+.avatar-dot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #7f6bff);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 10px rgba(91, 140, 255, 0.4);
+}
+
+.sim-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .sim-name {
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .emotion-chip {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 10px;
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
-  transition: background 0.2s ease, color 0.2s ease;
+  color: #9db8ff;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
 .emotion-chip[data-emotion='malaise'],
@@ -173,33 +234,46 @@ body {
 .emotion-chip[data-emotion='gene'],
 .emotion-chip[data-emotion='tendu'],
 .emotion-chip[data-emotion='ennuyeux'] {
-  background: rgba(242, 109, 109, 0.16);
-  color: var(--bad);
+  background: rgba(242, 109, 109, 0.18);
+  color: #ff9c9c;
 }
 
+.emotion-chip[data-emotion='content'],
+.emotion-chip[data-emotion='confiant'],
+.emotion-chip[data-emotion='inspire'],
+.emotion-chip[data-emotion='joueux'],
+.emotion-chip[data-emotion='seducteur'],
+.emotion-chip[data-emotion='dynamique'],
+.emotion-chip[data-emotion='concentre'] {
+  background: rgba(62, 207, 142, 0.16);
+  color: #6fe3b4;
+}
+
+/* Besoins :2 colonnes compactes */
 .needs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 14px;
+  gap: 6px 16px;
 }
 
 .need-row {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 58px 1fr;
   align-items: center;
   gap: 8px;
 }
 
 .need-label {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-dim);
   white-space: nowrap;
+  font-weight: 550;
 }
 
 .need-track {
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 
@@ -208,7 +282,7 @@ body {
   width: 50%;
   border-radius: 999px;
   background: var(--good);
-  transition: width 0.4s ease, background 0.4s ease;
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
 }
 
 .need-row[data-state='jaune'] .need-fill {
@@ -217,18 +291,58 @@ body {
 
 .need-row[data-state='rouge'] .need-fill {
   background: var(--bad);
+  animation: pulse-bad 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse-bad {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .debug-stats {
   position: absolute;
-  top: calc(var(--safe-top) + 12px);
+  top: calc(var(--safe-top) + 14px);
   left: 50%;
   transform: translateX(-50%);
   font-size: 10px;
   color: var(--text-dim);
-  opacity: 0.65;
+  opacity: 0.55;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+/* Toast d'aide */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 18px);
+  transform: translate(-50%, 12px);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  z-index: 3;
+  max-width: calc(100vw - 40px);
+  text-align: center;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 /* ---------- Écran de démarrage ---------- */
@@ -236,14 +350,14 @@ body {
 #boot-screen {
   position: absolute;
   inset: 0;
-  background: var(--bg);
+  background: radial-gradient(ellipse at 50% 35%, #1c2233 0%, var(--bg) 70%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
   z-index: 10;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.4s ease;
 }
 
 #boot-screen.hidden {
@@ -252,14 +366,64 @@ body {
 }
 
 .boot-logo {
-  font-size: 30px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(120deg, #eef1f7 20%, #9db8ff 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: boot-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes boot-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
 }
 
 .boot-status {
   font-size: 13px;
   color: var(--text-dim);
+}
+
+/* ---------- Adaptations ---------- */
+
+/* Portrait : carte du Sim pleine largeur */
+@media (orientation: portrait) {
+  .sim-card {
+    width: 100%;
+  }
+  .hud-bottom {
+    width: 100%;
+  }
+}
+
+/* Petit écran (iPhone en paysage : hauteur ~390 px) */
+@media (max-height: 430px) {
+  .clock-time {
+    font-size: 18px;
+  }
+  .sim-card {
+    padding: 8px 12px 10px;
+  }
+  .sim-header {
+    margin-bottom: 6px;
+  }
+  .needs {
+    gap: 5px 14px;
+  }
+  .avatar-dot {
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

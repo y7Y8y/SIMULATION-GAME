@@ -118,4 +118,50 @@ describe('GameState : commandes et step', () => {
     step(state, -10);
     expect(JSON.stringify(state)).toBe(before);
   });
+
+  it('moveSimTo : déplacement progressif et arrivée exacte', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 8, z: 4 });
+    expect(sim.targetX).toBe(8);
+    const startX = sim.x;
+    step(state, 0.5); // fraction de minute : avance sans dépassement
+    expect(sim.x).toBeGreaterThan(startX);
+    expect(sim.x).toBeLessThan(8);
+    for (let i = 0; i < 60; i++) step(state, 1); // largement le temps d'arriver
+    expect(sim.x).toBe(8);
+    expect(sim.z).toBe(4);
+    expect(sim.targetX).toBeNull();
+  });
+
+  it('moveSimTo : le Sim ne marche pas en pause', () => {
+    const state = createInitialState(1);
+    apply(state, { type: 'setSpeed', speed: 0 });
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: -10, z: -10 });
+    const sim = findSim(state, 'sim-1')!;
+    const x0 = sim.x;
+    step(state, 0); // la boucle n'appelle pas step en pause
+    expect(sim.x).toBe(x0);
+    expect(sim.targetX).toBe(-10); // la commande reste en attente
+  });
+
+  it('moveSimTo est borné aux limites du lot', () => {
+    const state = createInitialState(1);
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 999, z: -999 });
+    const sim = findSim(state, 'sim-1')!;
+    expect(sim.targetX).toBeLessThanOrEqual(15.2);
+    expect(sim.targetZ).toBeGreaterThanOrEqual(-15.2);
+  });
+
+  it('la marche est linéaire (indépendante du fractionnement)', () => {
+    const a = createInitialState(1);
+    const b = createInitialState(1);
+    apply(a, { type: 'moveSimTo', simId: 'sim-1', x: 10, z: 4 });
+    apply(b, { type: 'moveSimTo', simId: 'sim-1', x: 10, z: 4 });
+    step(a, 3);
+    step(b, 1);
+    step(b, 1);
+    step(b, 1);
+    expect(findSim(a, 'sim-1')!.x).toBeCloseTo(findSim(b, 'sim-1')!.x, 10);
+  });
 });

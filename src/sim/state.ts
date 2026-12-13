@@ -21,6 +21,9 @@ export interface SimState {
   /** Position logique sur le terrain (unités de grille, y = hauteur ignorée). */
   x: number;
   z: number;
+  /** Cible de déplacement (null = immobile). */
+  targetX: number | null;
+  targetZ: number | null;
 }
 
 export interface GameState {
@@ -37,7 +40,14 @@ export interface GameState {
 
 export type Command =
   | { type: 'setSpeed'; speed: 0 | 1 | 2 | 3 }
-  | { type: 'moveSim'; simId: string; x: number; z: number };
+  | { type: 'moveSim'; simId: string; x: number; z: number }
+  | { type: 'moveSimTo'; simId: string; x: number; z: number };
+
+/** Limites du lot jouable (demi-côté :32 unités de large). */
+export const LOT_HALF = 15.2;
+
+/** Vitesse de marche en unités par minute de jeu (1,6 u/min ≈ pas naturel). */
+export const WALK_UNITS_PER_MINUTE = 1.6;
 
 export function createInitialState(seed: number, playerName = 'Alex'): GameState {
   const sim: SimState = {
@@ -48,8 +58,10 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     besoins: initialNeeds(),
     moodlets: [],
     emotion: 'bien',
-    x: 6,
-    z: 6,
+    x: 2,
+    z: 4,
+    targetX: null,
+    targetZ: null,
   };
   return {
     version: SAVE_VERSION,
@@ -74,12 +86,26 @@ export function apply(state: GameState, cmd: Command): void {
     case 'moveSim': {
       const sim = findSim(state, cmd.simId);
       if (sim) {
-        sim.x = cmd.x;
-        sim.z = cmd.z;
+        sim.x = clampLot(cmd.x);
+        sim.z = clampLot(cmd.z);
+        sim.targetX = null;
+        sim.targetZ = null;
+      }
+      break;
+    }
+    case 'moveSimTo': {
+      const sim = findSim(state, cmd.simId);
+      if (sim) {
+        sim.targetX = clampLot(cmd.x);
+        sim.targetZ = clampLot(cmd.z);
       }
       break;
     }
   }
+}
+
+function clampLot(v: number): number {
+  return Math.max(-LOT_HALF, Math.min(LOT_HALF, v));
 }
 
 /** Avance la simulation de `minutes` de jeu (appelé par la boucle principale). */
@@ -89,7 +115,26 @@ export function step(state: GameState, minutes: number): void {
   state.clock = advanceClock(state.clock, minutes);
   for (const sim of state.sims) {
     decayNeeds(sim.besoins, minutes);
+    moveToward(sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+  }
+}
+
+/** Déplacement continu vers la cible (aucun dépassement). */
+function moveToward(sim: SimState, minutes: number): void {
+  if (sim.targetX === null || sim.targetZ === null) return;
+  const dx = sim.targetX - sim.x;
+  const dz = sim.targetZ - sim.z;
+  const dist = Math.hypot(dx, dz);
+  const maxStep = WALK_UNITS_PER_MINUTE * minutes;
+  if (dist <= maxStep) {
+    sim.x = sim.targetX;
+    sim.z = sim.targetZ;
+    sim.targetX = null;
+    sim.targetZ = null;
+  } else if (dist > 1e-9) {
+    sim.x += (dx / dist) * maxStep;
+    sim.z += (dz / dist) * maxStep;
   }
 }
 

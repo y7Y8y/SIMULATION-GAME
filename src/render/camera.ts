@@ -22,12 +22,26 @@ export class OrbitCamera {
   private pinchDist = 0;
   private lastPan = { x: 0, y: 0 };
 
+  /** Clic simple (sans glisser) → coordonnées NDC [-1,1]. */
+  private tapInfo: { x: number; y: number; t: number } | null = null;
+
   /** Demande de redessinement (dirty flag). */
   onChange: (() => void) | null = null;
+  /** Clic simple sur la scène (le Sim se déplace vers ce point). */
+  onTap: ((ndcX: number, ndcY: number) => void) | null = null;
 
-  constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement) {
+  constructor(
+    camera: THREE.PerspectiveCamera,
+    dom: HTMLElement,
+    init?: { targetX?: number; targetZ?: number; distance?: number; azimuth?: number; polar?: number },
+  ) {
     this.camera = camera;
     this.dom = dom;
+    if (init?.targetX !== undefined) this.target.x = init.targetX;
+    if (init?.targetZ !== undefined) this.target.z = init.targetZ;
+    if (init?.distance !== undefined) this.distance = init.distance;
+    if (init?.azimuth !== undefined) this.azimuth = init.azimuth;
+    if (init?.polar !== undefined) this.polar = init.polar;
     dom.style.touchAction = 'none';
     dom.addEventListener('pointerdown', this.onDown);
     dom.addEventListener('pointermove', this.onMove);
@@ -43,6 +57,11 @@ export class OrbitCamera {
 
   private onDown = (e: PointerEvent): void => {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 1) {
+      this.tapInfo = { x: e.clientX, y: e.clientY, t: performance.now() };
+    } else {
+      this.tapInfo = null; // geste à deux doigts : ce n'est pas un tap
+    }
     if (this.pointers.size === 2) {
       const values = [...this.pointers.values()];
       const a = values[0];
@@ -62,9 +81,16 @@ export class OrbitCamera {
     if (this.pointers.size === 1) {
       const dx = cur.x - prev.x;
       const dy = cur.y - prev.y;
-      this.velAzimuth -= dx * 0.006;
-      this.velPolar -= dy * 0.005;
-      this.emit();
+      const stillTap =
+        this.tapInfo !== null && Math.hypot(cur.x - this.tapInfo.x, cur.y - this.tapInfo.y) <= 10;
+      if (stillTap) {
+        // Sous le seuil : on ne fait encore rien (un tap ne doit pas faire bouger la caméra).
+      } else {
+        this.tapInfo = null;
+        this.velAzimuth -= dx * 0.006;
+        this.velPolar -= dy * 0.005;
+        this.emit();
+      }
     } else if (this.pointers.size === 2) {
       const values = [...this.pointers.values()];
       const a = values[0];
@@ -99,6 +125,15 @@ export class OrbitCamera {
   private onUp = (e: PointerEvent): void => {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinchDist = 0;
+    if (this.pointers.size === 0 && this.tapInfo) {
+      const tap = this.tapInfo;
+      this.tapInfo = null;
+      if (performance.now() - tap.t < 400 && this.onTap) {
+        const nx = (tap.x / window.innerWidth) * 2 - 1;
+        const ny = -((tap.y / window.innerHeight) * 2 - 1);
+        this.onTap(nx, ny);
+      }
+    }
   };
 
   private onWheel = (e: WheelEvent): void => {

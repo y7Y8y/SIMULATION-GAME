@@ -12,8 +12,12 @@ serveur, à **budget 0 €**, pour un usage strictement personnel.
 | Jalon | État |
 |---|---|
 | M0 — Fondations (docs, squelette, tests, PWA) | ✅ livré |
-| M1 — Lot jouable (déplacement, objets, besoins, sauvegarde) | ⬜ à venir |
+| M0.5 — Direction artistique & UX paysage (décor, personnage animé, HUD, tap-aller) | ✅ livré |
+| M1 — Objets interactifs, actions, sauvegarde IndexedDB | ⬜ à venir |
 | M2+ — voir feuille de route | ⬜ |
+
+**Orientation** : le jeu cible le **paysage** (manifest `landscape`), comme les grands
+jeux de simulation sur mobile ; le portrait reste jouable.
 
 ## Documentation
 

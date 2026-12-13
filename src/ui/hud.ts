@@ -1,10 +1,11 @@
-/** HUD de jeu : horloge, vitesses, portrait du Sim,8 barres de besoins, émotion.
- *  DOM pur (docs/03 §1) — la vue ne lit que l'état, elle ne le modifie pas. */
+/** HUD paysage : horloge, vitesses, portrait,8 besoins, émotion.
+ *  DOM pur — lecture de l'état uniquement (docs/03 §3).
+ *  Mises à jour différées : on ne touche au DOM que si une valeur affichée change. */
 
 import { formatTime } from '../sim/clock';
 import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
-import type { GameState } from '../sim/state';
 import type { Emotion } from '../sim/mood';
+import type { GameState } from '../sim/state';
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -30,32 +31,51 @@ const EMOTION_LABELS: Record<Emotion, string> = {
   triste: 'Triste',
   gene: 'Gêné',
   tendu: 'Tendu',
-  malaise: 'Mal à l\'aise',
+  malaise: "Mal à l'aise",
   ennuyeux: 'Ennuyé',
 };
 
 const SPEED_LABELS = ['⏸', '1×', '3×', '8×'] as const;
 
+const SUN_SVG =
+  '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="5.3" y1="18.7" x2="7" y2="17"/><line x1="17" y1="7" x2="18.7" y2="5.3"/></g></svg>';
+const MOON_SVG =
+  '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6 7.2 7.2 0 1 0 20.4 14.6z" fill="currentColor"/></svg>';
+
 export class Hud {
-  private readonly root: HTMLElement;
   private readonly dayEl: HTMLElement;
   private readonly timeEl: HTMLElement;
+  private readonly clockIcon: HTMLElement;
   private readonly emotionEl: HTMLElement;
   private readonly nameEl: HTMLElement;
+  private readonly avatarEl: HTMLElement;
   private readonly speedButtons: HTMLButtonElement[];
+  private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
   private readonly debugEl: HTMLElement;
+
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
 
+  // Cache des valeurs affichées (DOM write seulement si changement)
+  private lastDay = -1;
+  private lastTime = '';
+  private lastSpeed = -1;
+  private lastEmotion = '';
+  private lastInitial = '';
+  private readonly lastNeeds = new Map<NeedKey, string>();
+
   constructor(root: HTMLElement) {
-    this.root = root;
-    this.root.innerHTML = '';
+    root.innerHTML = '';
 
     const top = el('div', 'hud-top');
     const clock = el('div', 'card clock-card');
+    this.clockIcon = el('span', 'clock-icon');
+    this.clockIcon.innerHTML = SUN_SVG;
+    const clockText = el('div', 'clock-text');
     this.dayEl = el('span', 'clock-day', 'Jour 1');
     this.timeEl = el('span', 'clock-time', '08:00');
-    clock.append(this.dayEl, this.timeEl);
+    clockText.append(this.dayEl, this.timeEl);
+    clock.append(this.clockIcon, clockText);
 
     const speeds = el('div', 'card speed-controls');
     this.speedButtons = SPEED_LABELS.map((label, i) => {
@@ -73,9 +93,12 @@ export class Hud {
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
     const header = el('div', 'sim-header');
+    this.avatarEl = el('span', 'avatar-dot', '');
+    const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     this.emotionEl = el('span', 'emotion-chip', 'Bien');
-    header.append(this.nameEl, this.emotionEl);
+    titleBlock.append(this.nameEl, this.emotionEl);
+    header.append(this.avatarEl, titleBlock);
 
     const needs = el('div', 'needs');
     for (const key of NEED_KEYS) {
@@ -87,9 +110,8 @@ export class Hud {
       track.append(fill);
       row.append(label, track);
       needs.append(row);
+      this.needRows.set(key, row);
       this.needFills.set(key, fill);
-      // stocke la row pour la couleur d'état
-      (fill as HTMLElement & { row?: HTMLElement }).row = row;
     }
     simCard.append(header, needs);
     bottom.append(simCard);
@@ -97,35 +119,61 @@ export class Hud {
     this.debugEl = el('div', 'debug-stats', '');
     this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
 
-    this.root.append(top, bottom, this.debugEl);
+    root.append(top, bottom, this.debugEl);
   }
 
-  /** Met à jour le HUD depuis l'état — appeler seulement si l'état a bougé. */
+  /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
   update(state: GameState): void {
     const sim = state.sims[0];
-    this.dayEl.textContent = `Jour ${state.clock.day}`;
-    this.timeEl.textContent = formatTime(state.clock.minuteOfDay);
-    this.speedButtons.forEach((b, i) => {
-      const active = i === state.speed;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
+
+    if (state.clock.day !== this.lastDay) {
+      this.lastDay = state.clock.day;
+      this.dayEl.textContent = `Jour ${state.clock.day}`;
+    }
+    const time = formatTime(state.clock.minuteOfDay);
+    if (time !== this.lastTime) {
+      this.lastTime = time;
+      this.timeEl.textContent = time;
+      const isDay = state.clock.minuteOfDay >= 6 * 60 && state.clock.minuteOfDay < 19 * 60;
+      this.clockIcon.innerHTML = isDay ? SUN_SVG : MOON_SVG;
+      this.clockIcon.classList.toggle('night', !isDay);
+    }
+    if (state.speed !== this.lastSpeed) {
+      this.lastSpeed = state.speed;
+      this.speedButtons.forEach((b, i) => {
+        const active = i === state.speed;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    }
     if (!sim) return;
-    this.nameEl.textContent = sim.nom;
-    this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
-    this.emotionEl.dataset.emotion = sim.emotion;
+
+    const initial = sim.nom.charAt(0).toUpperCase();
+    if (initial !== this.lastInitial) {
+      this.lastInitial = initial;
+      this.avatarEl.textContent = initial;
+      this.nameEl.textContent = sim.nom;
+    }
+    if (sim.emotion !== this.lastEmotion) {
+      this.lastEmotion = sim.emotion;
+      this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
+      this.emotionEl.dataset.emotion = sim.emotion;
+    }
     for (const key of NEED_KEYS) {
-      const fill = this.needFills.get(key)!;
       const v = sim.besoins[key];
-      fill.style.width = `${v.toFixed(0)}%`;
-      fill.dataset.state = needState(v);
-      const row = (fill as HTMLElement & { row?: HTMLElement }).row;
-      if (row) row.dataset.state = needState(v);
+      const w = `${Math.round(v)}`;
+      if (this.lastNeeds.get(key) === w) continue;
+      this.lastNeeds.set(key, w);
+      const fill = this.needFills.get(key)!;
+      const row = this.needRows.get(key)!;
+      fill.style.width = `${w}%`;
+      const st = needState(v);
+      if (row.dataset.state !== st) row.dataset.state = st;
     }
   }
 
   setStats(calls: number, triangles: number): void {
-    this.debugEl.textContent = `${calls} dc · ${(triangles / 1000).toFixed(0)}k tris`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris`;
   }
 }
 
