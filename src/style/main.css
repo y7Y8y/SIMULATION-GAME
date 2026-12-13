@@ -1,0 +1,270 @@
+/* Design system — tokens partout, pas de styles improvisés (docs/03 §8). */
+
+:root {
+  /* Palette maîtrisée : neutres +1 accent + sémantique */
+  --bg: #12141a;
+  --surface: rgba(22, 26, 36, 0.82);
+  --surface-solid: #171b24;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #eef1f7;
+  --text-dim: #9aa3b5;
+  --accent: #5b8cff;
+  --accent-soft: rgba(91, 140, 255, 0.18);
+  --good: #3ecf8e;
+  --warn: #f2b64c;
+  --bad: #f26d6d;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- HUD ---------- */
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 10px) 12px calc(var(--safe-bottom) + 12px);
+}
+
+#hud button {
+  pointer-events: auto;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.hud-bottom {
+  display: flex;
+  justify-content: center;
+}
+
+.card {
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.clock-card {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  min-width: 96px;
+}
+
+.clock-day {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.clock-time {
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.speed-controls {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+}
+
+.speed-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 40px;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.speed-btn:active {
+  transform: scale(0.94);
+}
+
+.speed-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sim-card {
+  width: min(440px, 100%);
+  padding: 10px 14px 12px;
+}
+
+.sim-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sim-name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.emotion-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.emotion-chip[data-emotion='malaise'],
+.emotion-chip[data-emotion='colere'],
+.emotion-chip[data-emotion='triste'],
+.emotion-chip[data-emotion='gene'],
+.emotion-chip[data-emotion='tendu'],
+.emotion-chip[data-emotion='ennuyeux'] {
+  background: rgba(242, 109, 109, 0.16);
+  color: var(--bad);
+}
+
+.needs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+}
+
+.need-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.need-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.need-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.need-fill {
+  height: 100%;
+  width: 50%;
+  border-radius: 999px;
+  background: var(--good);
+  transition: width 0.4s ease, background 0.4s ease;
+}
+
+.need-row[data-state='jaune'] .need-fill {
+  background: var(--warn);
+}
+
+.need-row[data-state='rouge'] .need-fill {
+  background: var(--bad);
+}
+
+.debug-stats {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--text-dim);
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* ---------- Écran de démarrage ---------- */
+
+#boot-screen {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 10;
+  transition: opacity 0.35s ease;
+}
+
+#boot-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-logo {
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.boot-status {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

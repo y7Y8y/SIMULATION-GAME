@@ -1,0 +1,150 @@
+/** Caméra orbitale tactile : un doigt = rotation, pincement = zoom,
+ *  deux doigts = panoramique. Amortissement pour rester fluide à30 FPS.
+ *  Émet « change » à chaque mutation (le rendu suit le dirty flag). */
+
+import * as THREE from 'three';
+
+export class OrbitCamera {
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly dom: HTMLElement;
+  readonly target = new THREE.Vector3(0, 0.8, 0);
+
+  private azimuth = Math.PI / 4;
+  private polar = Math.PI / 3.2;
+  private distance = 22;
+
+  // Amortissement
+  private velAzimuth = 0;
+  private velPolar = 0;
+  private velZoom = 0;
+
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private pinchDist = 0;
+  private lastPan = { x: 0, y: 0 };
+
+  /** Demande de redessinement (dirty flag). */
+  onChange: (() => void) | null = null;
+
+  constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement) {
+    this.camera = camera;
+    this.dom = dom;
+    dom.style.touchAction = 'none';
+    dom.addEventListener('pointerdown', this.onDown);
+    dom.addEventListener('pointermove', this.onMove);
+    dom.addEventListener('pointerup', this.onUp);
+    dom.addEventListener('pointercancel', this.onUp);
+    dom.addEventListener('wheel', this.onWheel, { passive: false });
+    this.apply();
+  }
+
+  private emit(): void {
+    this.onChange?.();
+  }
+
+  private onDown = (e: PointerEvent): void => {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 2) {
+      const values = [...this.pointers.values()];
+      const a = values[0];
+      const b = values[1];
+      if (a && b) this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      this.lastPan = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { x: 0, y: 0 };
+    }
+    this.dom.setPointerCapture?.(e.pointerId);
+  };
+
+  private onMove = (e: PointerEvent): void => {
+    const prev = this.pointers.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    this.pointers.set(e.pointerId, cur);
+
+    if (this.pointers.size === 1) {
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
+      this.velAzimuth -= dx * 0.006;
+      this.velPolar -= dy * 0.005;
+      this.emit();
+    } else if (this.pointers.size === 2) {
+      const values = [...this.pointers.values()];
+      const a = values[0];
+      const b = values[1];
+      if (!a || !b) return;
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (this.pinchDist > 0) {
+        this.velZoom -= (dist - this.pinchDist) * 0.03;
+        this.emit();
+      }
+      this.pinchDist = dist;
+      // Panoramique (translation du point de vue)
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const pdx = cx - this.lastPan.x;
+      const pdy = cy - this.lastPan.y;
+      this.lastPan = { x: cx, y: cy };
+      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+      const fwd = new THREE.Vector3();
+      this.camera.getWorldDirection(fwd);
+      fwd.y = 0;
+      fwd.normalize();
+      const k = this.distance * 0.0011;
+      this.target.addScaledVector(right, -pdx * k);
+      this.target.addScaledVector(fwd, pdy * k);
+      this.target.x = THREE.MathUtils.clamp(this.target.x, -14, 14);
+      this.target.z = THREE.MathUtils.clamp(this.target.z, -14, 14);
+      this.emit();
+    }
+  };
+
+  private onUp = (e: PointerEvent): void => {
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinchDist = 0;
+  };
+
+  private onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    this.velZoom += e.deltaY * 0.01;
+    this.emit();
+  };
+
+  /** Amortissement — appelé à chaque frame, retourne true si encore en mouvement. */
+  update(dtSeconds: number): boolean {
+    let moving = false;
+    if (Math.abs(this.velAzimuth) > 1e-5 || Math.abs(this.velPolar) > 1e-5) {
+      this.azimuth += this.velAzimuth;
+      this.polar = THREE.MathUtils.clamp(this.polar + this.velPolar, 0.25, 1.45);
+      const damp = Math.pow(0.0015, dtSeconds); // amortissement exponentiel
+      this.velAzimuth *= damp;
+      this.velPolar *= damp;
+      moving = true;
+      this.apply();
+      this.emit();
+    }
+    if (Math.abs(this.velZoom) > 1e-4) {
+      this.distance = THREE.MathUtils.clamp(this.distance + this.velZoom, 8, 45);
+      this.velZoom *= Math.pow(0.0015, dtSeconds);
+      moving = true;
+      this.apply();
+      this.emit();
+    }
+    return moving;
+  }
+
+  private apply(): void {
+    const sinP = Math.sin(this.polar);
+    this.camera.position.set(
+      this.target.x + this.distance * sinP * Math.cos(this.azimuth),
+      this.target.y + this.distance * Math.cos(this.polar),
+      this.target.z + this.distance * sinP * Math.sin(this.azimuth),
+    );
+    this.camera.lookAt(this.target);
+  }
+
+  dispose(): void {
+    this.dom.removeEventListener('pointerdown', this.onDown);
+    this.dom.removeEventListener('pointermove', this.onMove);
+    this.dom.removeEventListener('pointerup', this.onUp);
+    this.dom.removeEventListener('pointercancel', this.onUp);
+    this.dom.removeEventListener('wheel', this.onWheel);
+  }
+}

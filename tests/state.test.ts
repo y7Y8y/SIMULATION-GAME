@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { addMoodlet, dominantEmotion, expireMoodlets, refreshMood, type Moodlet } from '../src/sim/mood';
+import { apply, createInitialState, findSim, step, type GameState } from '../src/sim/state';
+
+describe('émotions & moodlets', () => {
+  it('dominante : plus gros total', () => {
+    const list: Moodlet[] = [
+      { emotion: 'triste', intensity: 3, source: 'a' },
+      { emotion: 'inspire', intensity: 5, source: 'b' },
+    ];
+    expect(dominantEmotion(list)).toBe('inspire');
+  });
+
+  it("dominante : à égalité, l'émotion positive l'emporte", () => {
+    const list: Moodlet[] = [
+      { emotion: 'colere', intensity: 4, source: 'a' },
+      { emotion: 'confiant', intensity: 4, source: 'b' },
+    ];
+    expect(dominantEmotion(list)).toBe('confiant');
+  });
+
+  it('aucun moodlet → bien', () => {
+    expect(dominantEmotion([])).toBe('bien');
+  });
+
+  it('expiration des moodlets', () => {
+    const list: Moodlet[] = [
+      { emotion: 'content', intensity: 2, expiresAt: 100, source: 'a' },
+      { emotion: 'triste', intensity: 2, source: 'b' },
+    ];
+    expireMoodlets(list, 99);
+    expect(list).toHaveLength(2);
+    expireMoodlets(list, 101);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.source).toBe('b');
+  });
+
+  it('un moodlet de même source remplace le précédent', () => {
+    const list: Moodlet[] = [];
+    addMoodlet(list, { emotion: 'content', intensity: 1, source: 'x' }, 0);
+    addMoodlet(list, { emotion: 'content', intensity: 3, source: 'x' }, 0);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.intensity).toBe(3);
+  });
+
+  it("un moodlet déjà expiré à l'ajout n'est pas inséré", () => {
+    const list: Moodlet[] = [];
+    addMoodlet(list, { emotion: 'content', intensity: 2, expiresAt: 50, source: 'y' }, 60);
+    expect(list).toHaveLength(0);
+  });
+
+  it('un besoin rouge génère un moodlet malaise', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    sim.besoins.faim = 5;
+    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    expect(sim.emotion).toBe('malaise');
+  });
+
+  it('tous besoins élevés → content', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    for (const k of Object.keys(sim.besoins) as (keyof typeof sim.besoins)[]) {
+      sim.besoins[k] = 95;
+    }
+    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    expect(sim.emotion).toBe('content');
+  });
+});
+
+describe('GameState : commandes et step', () => {
+  it('une journée simulée conserve les invariants', () => {
+    const state = createInitialState(42);
+    // 24 h de jeu en minutes, par pas de 5 minutes.
+    for (let i = 0; i < 24 * 60; i += 5) step(state, 5);
+    expect(state.timeMinutes).toBe(24 * 60);
+    expect(state.clock.day).toBe(2);
+    const sim = findSim(state, 'sim-1')!;
+    for (const k of Object.keys(sim.besoins) as (keyof typeof sim.besoins)[]) {
+      expect(sim.besoins[k]).toBeGreaterThanOrEqual(0);
+      expect(sim.besoins[k]).toBeLessThanOrEqual(100);
+    }
+    // 24 h sans manger → la faim est critique
+    expect(sim.besoins.faim).toBeLessThan(25);
+    expect(sim.emotion).toBe('malaise');
+  });
+
+  it('setSpeed est la seule voie pour changer la vitesse', () => {
+    const state = createInitialState(1);
+    apply(state, { type: 'setSpeed', speed: 0 });
+    expect(state.speed).toBe(0);
+    apply(state, { type: 'setSpeed', speed: 3 });
+    expect(state.speed).toBe(3);
+  });
+
+  it('moveSim déplace le Sim si le bloc existe, ignore sinon', () => {
+    const state = createInitialState(1);
+    apply(state, { type: 'moveSim', simId: 'sim-1', x: 10, z: 3 });
+    expect(findSim(state, 'sim-1')!.x).toBe(10);
+    apply(state, { type: 'moveSim', simId: 'inconnu', x: 0, z: 0 });
+    expect(state.sims).toHaveLength(1);
+  });
+
+  it('état sérialisable (snapshot de sauvegarde)', () => {
+    const state = createInitialState(7);
+    step(state, 120);
+    const json = JSON.stringify(state);
+    const restored = JSON.parse(json) as GameState;
+    expect(restored.version).toBe(state.version);
+    expect(restored.sims[0]!.besoins).toEqual(state.sims[0]!.besoins);
+    expect(restored.timeMinutes).toBe(120);
+  });
+
+  it('step(0) ou négatif ne change rien', () => {
+    const state = createInitialState(1);
+    const before = JSON.stringify(state);
+    step(state, 0);
+    step(state, -10);
+    expect(JSON.stringify(state)).toBe(before);
+  });
+});
