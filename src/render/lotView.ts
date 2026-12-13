@@ -22,13 +22,13 @@ function grassTexture(size = 512): THREE.CanvasTexture {
   ctx.fillStyle = '#7cb773';
   ctx.fillRect(0, 0, size, size);
   // Taches d'herbe plus profondes (profondeur sans grille)
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 20; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const r = 40 + Math.random() * 90;
+    const r = 45 + Math.random() * 95;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(99,154,92,0.35)');
-    g.addColorStop(1, 'rgba(99,154,92,0)');
+    g.addColorStop(0, 'rgba(95,150,88,0.5)');
+    g.addColorStop(1, 'rgba(95,150,88,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
@@ -176,7 +176,7 @@ export class LotView {
     this.group.add(ground);
 
     const field = new THREE.Mesh(
-      new THREE.PlaneGeometry(240, 240),
+      new THREE.PlaneGeometry(400, 400),
       new THREE.MeshStandardMaterial({ color: PALETTE.field, roughness: 1 }),
     );
     field.rotation.x = -Math.PI / 2;
@@ -260,8 +260,8 @@ export class LotView {
     const p0 = V(-6, 0, -1.6);
     const p1 = V(-4.6, 0, 7);
     const p2 = V(0, 0, 15.4);
-    for (let i = 0; i <= 13; i++) {
-      const t = i / 13;
+    for (let i = 0; i <= 15; i++) {
+      const t = i / 15;
       const u = 1 - t;
       const x = u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x;
       const z = u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z;
@@ -272,9 +272,9 @@ export class LotView {
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
     points.forEach(([x, z], i) => {
-      const sc = 0.72 + ((i * 37) % 10) * 0.035; // variations déterministes
+      const sc = 0.62 + ((i * 37) % 10) * 0.028; // variations déterministes
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i * 0.7) % Math.PI);
-      s.set(sc, 1, sc * 0.92);
+      s.set(sc, 1, sc * 0.88);
       m.compose(V(x, 0.03, z), q, s);
       stones.setMatrixAt(i, m);
     });
@@ -361,6 +361,25 @@ export class LotView {
     });
     frames.castShadow = true;
     this.group.add(frames, glasses);
+
+    // Meneaux (croix blanche) : détail qui casse le « bloc » des fenêtres
+    const muntinV = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.07, 1.16, 0.15),
+      trimMat,
+      windowSlots.length,
+    );
+    const muntinH = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.02, 0.07, 0.15),
+      trimMat,
+      windowSlots.length,
+    );
+    windowSlots.forEach((slot, i) => {
+      q.setFromAxisAngle(V(0, 1, 0), slot.ry);
+      m.compose(V(slot.x, 1.78, slot.z), q, one);
+      muntinV.setMatrixAt(i, m);
+      muntinH.setMatrixAt(i, m);
+    });
+    this.group.add(muntinV, muntinH);
   }
 
   private buildFence(): void {
@@ -490,22 +509,42 @@ export class LotView {
     bushes.instanceColor!.needsUpdate = true;
     this.group.add(bushes);
 
-    // Fleurs (bande maison + long du chemin)
+    // Fleurs en **bouquets** (jamais éparpillées : ça doit lire comme un jardin)
     const flowerGeo = new THREE.IcosahedronGeometry(0.13, 0);
     const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
     const flowerColors = [0xf2a0c0, 0xf2d06a, 0xf5f0e6, 0xf28a6a];
     const flowers: Array<[number, number]> = [];
-    for (let i = 0; i < 10; i++) flowers.push([-9.4 + i * 0.75, -1.75 + ((i * 13) % 5) * 0.09]);
-    for (let i = 0; i < 14; i++) {
-      const t = i / 14;
-      const x = -6 + t * 6 + Math.sin(i * 2.1) * 1.6;
-      const z = -0.5 + t * 15;
-      flowers.push([x + (i % 2 === 0 ? 1.5 : -1.5), z]);
-    }
-    for (let i = 0; i < 8; i++) flowers.push([-14.5 + i * 0.5, 14.6 - ((i * 7) % 4) * 0.4]);
+    const bouquet = (cx: number, cz: number, n: number, seed: number): void => {
+      for (let i = 0; i < n; i++) {
+        const a = (seed * 1.7 + i * 2.399) % (Math.PI * 2); // répartition naturelle
+        const r = 0.12 + ((seed * 13 + i * 7) % 9) * 0.032;
+        flowers.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+      }
+    };
+    // Devanture de la maison
+    const houseBlooms: Array<[number, number, number]> = [
+      [-9.6, -1.75, 5],
+      [-8.5, -1.85, 4],
+      [-4.9, -1.8, 4],
+      [-3.8, -1.7, 5],
+    ];
+    // Le long du chemin (de part et d'autre)
+    const pathBlooms: Array<[number, number, number]> = [
+      [-4.4, 2.0, 4],
+      [-6.9, 3.2, 4],
+      [-2.6, 6.5, 5],
+      [-5.1, 7.6, 4],
+      [-0.5, 10.6, 4],
+      [-3.1, 11.6, 5],
+      [1.7, 13.9, 4],
+      [-3.5, 14.7, 4],
+      [6.2, 14.4, 4],
+    ];
+    houseBlooms.forEach(([x, z, n], i) => bouquet(x, z, n, i + 1));
+    pathBlooms.forEach(([x, z, n], i) => bouquet(x, z, n, i + 7));
     const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowers.length);
     flowers.forEach(([x, z], i) => {
-      const s = 0.8 + ((i * 17) % 7) * 0.07;
+      const s = 0.85 + ((i * 17) % 7) * 0.07;
       m.compose(V(x, 0.12, z), q, V(s, s, s));
       flowerMesh.setMatrixAt(i, m);
       color.setHex(flowerColors[i % flowerColors.length]!);
@@ -531,6 +570,25 @@ export class LotView {
     q.identity();
     rocks.castShadow = true;
     this.group.add(rocks);
+
+    // Collines lointaines : un horizon qui respire (fini la bande vide)
+    const hillGeo = new THREE.IcosahedronGeometry(1, 2);
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x5f9068, roughness: 1 });
+    const hills = new THREE.InstancedMesh(hillGeo, hillMat, 4);
+    const hillSpots: Array<[number, number, number, number, number]> = [
+      // x, z, largeur, hauteur, rotation
+      [-95, -60, 58, 16, 0.3],
+      [85, -90, 68, 19, 1.2],
+      [-75, 100, 52, 14, 2.1],
+      [110, 60, 62, 17, 0.8],
+    ];
+    hillSpots.forEach(([x, z, sx, sy, rot], i) => {
+      q.setFromAxisAngle(V(0, 1, 0), rot);
+      m.compose(V(x, -sy * 0.35, z), q, V(sx, sy, sx * 0.75));
+      hills.setMatrixAt(i, m);
+    });
+    q.identity();
+    this.group.add(hills);
   }
 
   private buildProps(): void {
@@ -554,10 +612,10 @@ export class LotView {
       return mesh;
     };
 
-    // Banc au bord du chemin
+    // Banc au bord du chemin — face à la caméra (on voit l'assise, pas le dossier)
     const bench = new THREE.Group();
-    bench.position.set(4.6, 0, 9.8);
-    bench.rotation.y = -1.15;
+    bench.position.set(4.8, 0, 9.6);
+    bench.rotation.y = -2.35;
     add(new THREE.BoxGeometry(1.7, 0.12, 0.55), woodMat, 0, 0.44, 0, bench);
     const back = add(new THREE.BoxGeometry(1.7, 0.5, 0.1), woodMat, 0, 0.78, 0.26, bench);
     back.rotation.x = -0.12;

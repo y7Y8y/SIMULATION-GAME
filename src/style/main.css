@@ -306,9 +306,8 @@ body {
 
 .debug-stats {
   position: absolute;
-  top: calc(var(--safe-top) + 14px);
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(var(--safe-top) + 64px);
+  right: calc(var(--safe-right) + 14px);
   font-size: 10px;
   color: var(--text-dim);
   opacity: 0.55;

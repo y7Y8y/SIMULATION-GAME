@@ -38,7 +38,7 @@ export const PALETTE = {
 
   // Ciel
   skyDayTop: 0x5f9be0,
-  skyDayBottom: 0xcfe4f7,
+  skyDayBottom: 0xb9d5f0,
   skyDuskTop: 0x404e86,
   skyDuskBottom: 0xf0a668,
   skyNightTop: 0x070b18,

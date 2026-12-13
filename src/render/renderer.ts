@@ -31,7 +31,8 @@ export class GameRenderer {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x87a8c8);
-    this.scene.fog = new THREE.Fog(0x87a8c8, 40, 90);
+    // Brouillard long : l'herbe s'estompe doucement vers l'horizon (pas de bande blanche)
+    this.scene.fog = new THREE.Fog(0x87a8c8, 55, 160);
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     this.camera.position.set(12, 14, 16);
