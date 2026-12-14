@@ -292,3 +292,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - Audio : synthèse vs fichiers CC0 (taille cache).
 - Nombre de Sims simultanés par lot (budget CPU) : à mesurer en M5.
 - Rotation du plumbob (vs batterie) : à trancher avec un mesure terrain.
+
+## D19 — Déplacement qui garde la file, porte = entrer/sortir, chrome plat (round-6o)
+- **`moveSimTo` garde la file** : interrompt l'action en cours / en route (remise en tête de file) mais ne vide plus la suite programmée ; à l'arrivée du déplacement, `pump` reprend la file. Plainte : « dès que tu choisis déplacement, tout s'annule ».
+- **Porte tappable** (`userData.door` + dans `tapTargets`) : tap = seuil **dedans ↔ dehors** (marqueur + toast « Entrer/Sortir de la maison ») — fini l'ambiguïté « on touche la maison ou la porte ? ». La coupe du toit s'active déjà automatiquement quand le Sim est dedans.
+- **Chrome plat** (« cartes trop IA, on voit le dégradé ») : surfaces opaques (`--surface` plein), zéro `backdrop-filter`, zéro `box-shadow`, avatar et logo d'accueil sans dégradé. La vignette de scène est conservée (ambiance, pas un carte).
+- L'environnement de base (maison, meubles, arbres) reste le socle M1 : les passes artistiques suivent la roadmap (docs/04).

@@ -151,8 +151,13 @@ export function apply(state: GameState, cmd: Command): void {
     case 'moveSimTo': {
       const sim = findSim(state, cmd.simId);
       if (!sim) break;
-      // Un déplacement joueur annule les actions en cours et la file.
-      cancelActionsOf(sim);
+      // Un déplacement joueur interrompt l'action en cours, mais GARDE la
+      // file : la suite programmée reprend à l'arrivée (l'action en route
+      // est remise en tête de file, pas perdue).
+      if (sim.pending) sim.queue.unshift(sim.pending);
+      sim.current = null;
+      sim.pending = null;
+      sim.path = [];
       // …et suspend l'autonomie : il ne doit pas reprendre la main
       // dès le tick suivant (le joueur vient de dire non).
       sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
@@ -280,7 +285,12 @@ export function step(state: GameState, minutes: number): void {
 
 function followPath(state: GameState, sim: SimState, minutes: number): void {
   if (sim.path.length === 0) {
-    if (sim.pending && !sim.current) tryStartPending(state, sim);
+    if (sim.pending && !sim.current) {
+      tryStartPending(state, sim);
+    } else if (!sim.current && !sim.pending && sim.queue.length > 0) {
+      // Déplacement joueur sans trajet exploitable : la file suit son cours.
+      pump(state, sim);
+    }
     return;
   }
   let budget = WALK_UNITS_PER_MINUTE * minutes;
@@ -303,7 +313,12 @@ function followPath(state: GameState, sim: SimState, minutes: number): void {
   if (sim.path.length === 0) {
     sim.targetX = null;
     sim.targetZ = null;
-    if (sim.pending && !sim.current) tryStartPending(state, sim);
+    if (sim.pending && !sim.current) {
+      tryStartPending(state, sim);
+    } else if (!sim.current && !sim.pending && sim.queue.length > 0) {
+      // Déplacement joueur terminé : la file programmée reprend.
+      pump(state, sim);
+    }
   }
 }
 

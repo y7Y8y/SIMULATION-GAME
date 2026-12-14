@@ -504,6 +504,7 @@ export class LotView {
     knob.position.set(1.22, 1.15, 0.09);
     doorHinge.add(panel, knob);
     doorHinge.userData.ignore = true;
+    doorHinge.userData.door = true; // tap = entrer/sortir (GameApp)
     this.group.add(doorHinge);
     this.doorHinge = doorHinge;
 
@@ -625,7 +626,7 @@ export class LotView {
 
   /** Cibles de tap selon l'état de coupe (les murs traversables sont exclus). */
   tapTargets(cut: boolean): THREE.Object3D[] {
-    const list: THREE.Object3D[] = [this.ground, this.field, ...this.furniture, ...this.solids];
+    const list: THREE.Object3D[] = [this.ground, this.field, ...this.furniture, ...this.solids, this.doorHinge];
     if (cut) {
       for (const w of this.walls) if (!w.transparent) list.push(w.group);
     } else {

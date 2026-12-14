@@ -135,6 +135,7 @@ export class GameApp {
     let obj: THREE.Object3D | null = hit.object;
     let objectId: string | undefined;
     let ground = false;
+    let door = false;
     let ignored = false;
     while (obj) {
       if (obj.userData.isSim === true) {
@@ -149,6 +150,10 @@ export class GameApp {
       }
       if (obj.userData.isGround === true) {
         ground = true;
+        break;
+      }
+      if (obj.userData.door === true) {
+        door = true;
         break;
       }
       if (obj.userData.ignore === true) {
@@ -175,6 +180,24 @@ export class GameApp {
           this.requestRender();
         },
       );
+      return;
+    }
+    if (door) {
+      // Porte = seuil clair : on touche la porte, on entre (ou on sort).
+      // Marqueur + toast courts — fini l'ambiguïté « maison ou porte ».
+      const sim = this.state.sims[0]!;
+      const dansMaison =
+        sim.x >= HOUSE.x1 &&
+        sim.x <= HOUSE.x2 &&
+        sim.z >= HOUSE.z1 &&
+        sim.z <= HOUSE.z2 &&
+        sim.z <= -2.6; // sous le front avant (le perron compte dehors)
+      const cible = dansMaison ? { x: -6, z: -1.6 } : { x: -6, z: -4.6 };
+      apply(this.state, { type: 'moveSimTo', simId: sim.id, x: cible.x, z: cible.z });
+      this.lot.showTapMarker(cible.x, cible.z, FLOOR_H + 0.06);
+      this.showToast(dansMaison ? 'Sortir de la maison' : 'Entrer dans la maison', 1600);
+      this.hud.update(this.state);
+      this.requestRender();
       return;
     }
     if (ground) {
