@@ -60,12 +60,15 @@ export class OrbitCamera {
     dom.addEventListener('pointerup', this.onUp);
     dom.addEventListener('pointercancel', this.onUp);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
-    // Chemin tactile direct (iOS) : le pointermove seul n'est pas fiable au
-    // doigt sur iPhone — les gestes passent ici, la souris reste sur pointer.
-    dom.addEventListener('touchstart', this.onTouchStart, { passive: false });
-    dom.addEventListener('touchmove', this.onTouchMove, { passive: false });
-    dom.addEventListener('touchend', this.onTouchEnd);
-    dom.addEventListener('touchcancel', this.onTouchEnd);
+    // Gestes tactiles au niveau DOCUMENT (phase de capture) : un doigt qui
+    // démarre sur le canvas ne peut plus être « volé » par la page hôte
+    // (signature iOS intégrée : un doigt = scroll pour le navigateur →
+    // annulation du geste ; deux doigts = pas un scroll → ça marchait).
+    // preventDefault dès touchstart : le geste appartient au jeu.
+    document.addEventListener('touchstart', this.onTouchStart, { capture: true, passive: false });
+    document.addEventListener('touchmove', this.onTouchMove, { capture: true, passive: false });
+    document.addEventListener('touchend', this.onTouchEnd, { capture: true });
+    document.addEventListener('touchcancel', this.onTouchEnd, { capture: true });
     this.apply();
   }
 
@@ -198,6 +201,13 @@ export class OrbitCamera {
   // sur iPhone) pour que le déplacement ne soit jamais « bloqué ».
 
   private onTouchStart = (e: TouchEvent): void => {
+    // Zones d'interface (boutons, en-tête de fiche, feuille d'actions) :
+    // leurs taps et leurs scrolls leur appartiennent — surtout pas de
+    // preventDefault (le click doit continuer de marcher).
+    if (isUiTarget(e.target)) return;
+    // Le geste nous appartient dès la première milliseconde : la page hôte
+    // ne peut plus le réclamer comme un scroll et l'annuler.
+    e.preventDefault();
     this.touchOwned = true;
     if (e.touches.length === 1) {
       const t = e.touches[0]!;
@@ -215,6 +225,7 @@ export class OrbitCamera {
   };
 
   private onTouchMove = (e: TouchEvent): void => {
+    if (isUiTarget(e.target)) return;
     e.preventDefault();
     if (e.touches.length === 1) {
       const t = e.touches[0]!;
@@ -243,6 +254,9 @@ export class OrbitCamera {
       this.target.addScaledVector(fwd, dy * k);
       this.target.x = THREE.MathUtils.clamp(this.target.x, -14, 14);
       this.target.z = THREE.MathUtils.clamp(this.target.z, -14, 14);
+      // Réapplique aussitôt : la vue bouge à la même frame que le doigt
+      // (le filet update() le referait frame suivante, mais sans latence).
+      this.apply();
       this.emit();
     } else if (e.touches.length === 2) {
       const a = e.touches[0]!;
@@ -335,9 +349,17 @@ export class OrbitCamera {
     this.dom.removeEventListener('pointerup', this.onUp);
     this.dom.removeEventListener('pointercancel', this.onUp);
     this.dom.removeEventListener('wheel', this.onWheel);
-    this.dom.removeEventListener('touchstart', this.onTouchStart);
-    this.dom.removeEventListener('touchmove', this.onTouchMove);
-    this.dom.removeEventListener('touchend', this.onTouchEnd);
-    this.dom.removeEventListener('touchcancel', this.onTouchEnd);
+    document.removeEventListener('touchstart', this.onTouchStart, { capture: true });
+    document.removeEventListener('touchmove', this.onTouchMove, { capture: true });
+    document.removeEventListener('touchend', this.onTouchEnd, { capture: true });
+    document.removeEventListener('touchcancel', this.onTouchEnd, { capture: true });
   }
+}
+
+/** Éléments d'interface : leurs gestes leur appartiennent (tap, scroll sheet). */
+const UI_SELECTOR = 'button, a, input, textarea, select, .sim-header, .object-sheet';
+function isUiTarget(target: EventTarget | null): boolean {
+  const el = target as Element | null | undefined;
+  if (!el || typeof el.closest !== 'function') return false;
+  return el.closest(UI_SELECTOR) !== null;
 }

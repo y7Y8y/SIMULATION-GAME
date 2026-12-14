@@ -106,6 +106,17 @@ async function boot(): Promise<void> {
     setTimeout(() => bootScreen.remove(), 500);
   }
 
+  // Version chargée (une fois par version) : preuve visible que le nouveau
+  // build tourne — les stats affichent aussi « · v17 ».
+  try {
+    if (localStorage.getItem('sim.build') !== 'v17') {
+      localStorage.setItem('sim.build', 'v17');
+      setTimeout(() => app.showToast('Version sim-v17 chargée', 2400), 600);
+    }
+  } catch {
+    // stockage indisponible : rien
+  }
+
   // Aide caméra (une seule fois) : le mapping des gestes, dans l'ordre où
   // on les utilise — aligné sur les Sims Mobile / FreePlay.
   try {
@@ -118,7 +129,7 @@ async function boot(): Promise<void> {
             (portrait ? ' · 📱 paysage = champ plus large' : ''),
           8000,
         );
-      }, 2000);
+      }, 4000);
     }
   } catch {
     // stockage indisponible : on n'affiche simplement pas l'aide

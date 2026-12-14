@@ -369,9 +369,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v16 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v17 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v16`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v17`;
   }
 }
 
