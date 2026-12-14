@@ -1003,10 +1003,14 @@ export class LotView {
     const dusk = 1 - Math.min(1, Math.abs(daylight - 0.22) * 3.2);
     const night = 1 - daylight;
 
-    this.sun.position.set(Math.cos(sunAngle) * 26, 9 + daylight * 22, 12);
+    // Soleil volontairement moins haut (max y≈21 au lieu de31) : des ombres
+    // PLUS LONGUES et lisibles à toute heure (au zénith, elles disparaissaient
+    // sous les objets — captures utilisateur11:52).
+    this.sun.position.set(Math.cos(sunAngle) * 24, 7 + daylight * 14, 11);
     this.sun.intensity = 0.22 + daylight * 1.55;
     this.sun.color.copy(C_MOON).lerp(C_SUN, daylight).lerp(C_DUSK, dusk * 0.5);
-    this.hemi.intensity = 0.3 + daylight * 0.62;
+    // Remplissage légèrement réduit : les ombres ressortent (contraste)
+    this.hemi.intensity = 0.28 + daylight * 0.55;
 
     const duskMix = Math.min(1, dusk * 1.15);
     tmpTop.copy(NIGHT_TOP).lerp(DUSK_TOP, duskMix).lerp(DAY_TOP, daylight);

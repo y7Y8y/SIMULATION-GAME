@@ -39,6 +39,8 @@ export class SimView {
   private phase = 0;
   private facing = 0;
   private lastEmotion = '';
+  /**0 = debout,1 = assis (pose d'action « asseoir »), easing entre les deux. */
+  private sitT = 0;
 
   constructor(scene: THREE.Scene, sim: SimState) {
     const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
@@ -167,6 +169,9 @@ export class SimView {
       changed = true;
     }
 
+    // Pose « assis » quand une action asseoir est en cours (banc, canapé)
+    const wantSit = sim.current?.actionId === 'asseoir' ? 1 : 0;
+
     // En pause, la position n'avance pas → pas de marche sur place.
     if (moved && sim.targetX !== null && sim.targetZ !== null) {
       const desired = Math.atan2(sim.targetX - sim.x, sim.targetZ - sim.z);
@@ -187,9 +192,11 @@ export class SimView {
       this.rig.rotation.z = s * 0.02;
       changed = true;
     } else if (
-      this.legL.rotation.x !== 0 ||
-      this.armL.rotation.x !== 0 ||
-      this.rig.position.y !== 0
+      wantSit === 0 &&
+      (this.legL.rotation.x !== 0 ||
+        this.armL.rotation.x !== 0 ||
+        this.rig.position.y !== 0 ||
+        this.rig.rotation.x !== 0)
     ) {
       // Retour à la pose neutre (amorti)
       const k = Math.min(1, dtSeconds * 10);
@@ -199,7 +206,23 @@ export class SimView {
       this.armR.rotation.x += (0 - this.armR.rotation.x) * k;
       this.rig.position.y += (0 - this.rig.position.y) * k;
       this.rig.rotation.z += (0 - this.rig.rotation.z) * k;
+      this.rig.rotation.x += (0 - this.rig.rotation.x) * k;
       changed = true;
+    }
+
+    // Application de la pose assise (après les autres blocs : elle gagne)
+    if (wantSit === 1 || this.sitT > 0.001) {
+      const prev = this.sitT;
+      this.sitT = prev + (wantSit - prev) * Math.min(1, dtSeconds * 6);
+      if (wantSit === 0 && this.sitT < 0.002) this.sitT = 0;
+      const e = this.sitT;
+      this.legL.rotation.x = -1.35 * e;
+      this.legR.rotation.x = -1.35 * e;
+      this.armL.rotation.x = -0.45 * e;
+      this.armR.rotation.x = -0.45 * e;
+      this.rig.position.y = -0.3 * e;
+      this.rig.rotation.x = 0.1 * e;
+      if (Math.abs(this.sitT - prev) > 1e-4) changed = true;
     }
 
     return changed;

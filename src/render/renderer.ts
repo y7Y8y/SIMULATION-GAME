@@ -62,7 +62,7 @@ export class GameRenderer {
       this.sun.shadow.bias = -0.0004;
       this.sun.shadow.normalBias = 0.02;
       this.sun.shadow.radius = 3; // adoucissement PCF
-      this.sun.shadow.intensity = 0.85; // ombres pas noires (lumière d'ambiance dedans)
+      this.sun.shadow.intensity = 0.9; // ombres pas noires (lumière d'ambiance dedans)
       this.shadowsDirty = true;
     }
     this.scene.add(this.sun);
