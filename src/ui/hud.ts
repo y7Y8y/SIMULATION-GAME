@@ -1,4 +1,5 @@
-/** HUD paysage : horloge, vitesses, portrait,8 besoins, émotion.
+/** HUD paysage : horloge, vitesses, portrait, 8 besoins, émotion,
+ *  ligne d'action (annulable) et feuille d'actions d'un objet.
  *  DOM pur — lecture de l'état uniquement (docs/03 §3).
  *  Mises à jour différées : on ne touche au DOM que si une valeur affichée change. */
 
@@ -6,6 +7,7 @@ import { formatTime } from '../sim/clock';
 import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
 import type { Emotion } from '../sim/mood';
 import type { GameState } from '../sim/state';
+import { findObjectType, findPlaced } from '../sim/objects';
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -38,11 +40,18 @@ const EMOTION_LABELS: Record<Emotion, string> = {
 const SPEED_LABELS = ['⏸', '1×', '3×', '8×'] as const;
 
 const SUN_SVG =
-  '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="5.3" y1="18.7" x2="7" y2="17"/><line x1="17" y1="7" x2="18.7" y2="5.3"/></g></svg>';
+  '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="17" y1="7" x2="18.7" y2="5.3"/><line x1="5.3" y1="18.7" x2="7" y2="17"/></g></svg>';
 const MOON_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6 7.2 7.2 0 1 0 20.4 14.6z" fill="currentColor"/></svg>';
 
+export interface ActionChoice {
+  id: string;
+  label: string;
+  durationMin: number;
+}
+
 export class Hud {
+  private readonly root: HTMLElement;
   private readonly dayEl: HTMLElement;
   private readonly timeEl: HTMLElement;
   private readonly clockIcon: HTMLElement;
@@ -53,8 +62,13 @@ export class Hud {
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
   private readonly debugEl: HTMLElement;
+  private readonly actionLine: HTMLElement;
+  private readonly objectSheet: HTMLElement;
+  private readonly objectSheetName: HTMLElement;
+  private readonly objectSheetList: HTMLElement;
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
+  onCancelActions: (() => void) | null = null;
 
   // Cache des valeurs affichées (DOM write seulement si changement)
   private lastDay = -1;
@@ -62,10 +76,12 @@ export class Hud {
   private lastSpeed = -1;
   private lastEmotion = '';
   private lastInitial = '';
+  private lastActionKey = '';
   private readonly lastNeeds = new Map<NeedKey, string>();
 
   constructor(root: HTMLElement) {
     root.innerHTML = '';
+    this.root = root;
 
     const top = el('div', 'hud-top');
     const clock = el('div', 'card clock-card');
@@ -113,13 +129,31 @@ export class Hud {
       this.needRows.set(key, row);
       this.needFills.set(key, fill);
     }
-    simCard.append(header, needs);
+
+    this.actionLine = el('div', 'action-line');
+    this.actionLine.hidden = true;
+    simCard.append(header, needs, this.actionLine);
     bottom.append(simCard);
 
     this.debugEl = el('div', 'debug-stats', '');
     this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
 
-    root.append(top, bottom, this.debugEl);
+    // Feuille d'actions d'objet (tap sur meuble)
+    this.objectSheet = el('div', 'object-sheet');
+    this.objectSheet.hidden = true;
+    const sheetHead = el('div', 'object-sheet-head');
+    this.objectSheetName = el('span', 'object-name', '');
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'sheet-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.hideObjectSheet());
+    sheetHead.append(this.objectSheetName, close);
+    this.objectSheetList = el('div', 'object-actions');
+    this.objectSheet.append(sheetHead, this.objectSheetList);
+
+    root.append(top, bottom, this.debugEl, this.objectSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
@@ -170,6 +204,94 @@ export class Hud {
       const st = needState(v);
       if (row.dataset.state !== st) row.dataset.state = st;
     }
+
+    this.renderActionLine(state);
+  }
+
+  // ------------------------------------------------------- ligne d'action
+
+  private renderActionLine(state: GameState): void {
+    const sim = state.sims[0];
+    if (!sim) {
+      this.actionLine.hidden = true;
+      return;
+    }
+
+    let key: string;
+    let text: string;
+    let progress: number | null = null;
+
+    if (sim.current) {
+      const placed = findPlaced(state.objects, sim.current.objectId);
+      const type = placed ? findObjectType(placed.typeId) : null;
+      const action = type?.actions.find((a) => a.id === sim.current!.actionId);
+      key = `cur:${sim.current.objectId}:${sim.current.actionId}`;
+      text = `${type?.label ?? 'Action'} — ${action?.label ?? sim.current.actionId}`;
+      progress = 1 - sim.current.remaining / sim.current.total;
+    } else if (sim.pending) {
+      const placed = findPlaced(state.objects, sim.pending.objectId);
+      const type = placed ? findObjectType(placed.typeId) : null;
+      key = `pen:${sim.pending.objectId}:${sim.pending.actionId}`;
+      text = `${type?.label ?? 'Action'} — en route…`;
+    } else if (sim.path.length > 0) {
+      key = 'walk';
+      text = 'Déplacement…';
+    } else if (sim.queue.length > 0) {
+      key = `q:${sim.queue.length}`;
+      text = `${sim.queue.length} action(s) en attente`;
+    } else {
+      if (this.lastActionKey !== 'idle') {
+        this.lastActionKey = 'idle';
+        this.actionLine.hidden = true;
+        this.actionLine.innerHTML = '';
+      }
+      return;
+    }
+
+    if (key !== this.lastActionKey) {
+      this.lastActionKey = key;
+      this.actionLine.innerHTML = '';
+      const label = el('span', 'action-text', text);
+      const bar = el('span', 'action-progress');
+      const fill = el('span', 'action-fill');
+      bar.append(fill);
+      bar.hidden = progress === null;
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'action-cancel';
+      cancel.setAttribute('aria-label', 'Annuler l’action');
+      cancel.textContent = '✕';
+      cancel.addEventListener('click', () => this.onCancelActions?.());
+      this.actionLine.append(label, bar, cancel);
+      this.actionLine.hidden = false;
+    }
+    if (progress !== null) {
+      const fill = this.actionLine.querySelector<HTMLElement>('.action-fill');
+      if (fill) fill.style.width = `${Math.round(progress * 100)}%`;
+    }
+  }
+
+  // ------------------------------------------------------- feuille objet
+
+  showObjectSheet(name: string, actions: ActionChoice[], onPick: (actionId: string) => void): void {
+    this.objectSheetName.textContent = name;
+    this.objectSheetList.innerHTML = '';
+    for (const action of actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'object-action';
+      const dur = action.durationMin > 0 ? `${action.durationMin} min` : 'immédiat';
+      const label = el('span', 'oa-label', action.label);
+      const time = el('span', 'oa-dur', dur);
+      btn.append(label, time);
+      btn.addEventListener('click', () => onPick(action.id));
+      this.objectSheetList.append(btn);
+    }
+    this.objectSheet.hidden = false;
+  }
+
+  hideObjectSheet(): void {
+    this.objectSheet.hidden = true;
   }
 
   setStats(calls: number, triangles: number): void {

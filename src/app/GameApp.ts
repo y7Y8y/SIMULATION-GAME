@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { ClockAccumulator } from '../sim/clock';
-import { apply, createInitialState, step, type GameState } from '../sim/state';
+import {
+  apply,
+  createInitialState,
+  step,
+  type GameState,
+} from '../sim/state';
+import { findObjectType, findPlaced } from '../sim/objects';
+import { serializeState } from '../sim/serialize';
+import { saveAutosave } from '../save/db';
 import { detectQuality } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
 import { OrbitCamera } from '../render/camera';
@@ -9,8 +17,10 @@ import { SimView } from '../render/simView';
 import { Hud } from '../ui/hud';
 
 /** Orchestration : horloge → état pur → vue (lecture) → rendu si « sale ».
- *  Dirty flag : on ne redessine que si le temps a avancé, la caméra bouge
- *  ou un avatar se déplace (budget batterie/chaleur — docs/02 §3). */
+ *  Dirty flag : on ne redessine que si le temps a avancé, la caméra bouge,
+ *  un avatar bouge ou la coupe du toit change (docs/02 §3). */
+
+const AUTOSAVE_INTERVAL_MS = 30_000;
 
 export class GameApp {
   readonly state: GameState;
@@ -28,16 +38,22 @@ export class GameApp {
   private lastTs = 0;
   private running = false;
   private lastStatsTs = 0;
+  private lastSaveTs = 0;
+  private cutActive = false;
   private disposed = false;
 
   private toast: HTMLElement | null = null;
   private toastTimer = 0;
 
-  constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement, seed = Date.now() % 2147483647) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    hudRoot: HTMLElement,
+    restored: GameState | null = null,
+    seed = Date.now() % 2147483647,
+  ) {
     const quality = detectQuality();
-    this.state = createInitialState(seed);
+    this.state = restored ?? createInitialState(seed);
     this.gameRenderer = new GameRenderer(canvas, quality);
-    // Cadrage paysage : maison + chemin + Sim dans le champ
     this.cameraCtl = new OrbitCamera(this.gameRenderer.camera, canvas, {
       targetX: -1.5,
       targetZ: 1.5,
@@ -47,7 +63,12 @@ export class GameApp {
     });
     this.cameraCtl.onChange = () => this.requestRender();
     this.cameraCtl.onTap = (nx, ny) => this.handleTap(nx, ny);
-    this.lot = new LotView(this.gameRenderer.scene, this.gameRenderer.sun, this.gameRenderer.hemi);
+    this.lot = new LotView(
+      this.gameRenderer.scene,
+      this.gameRenderer.sun,
+      this.gameRenderer.hemi,
+      this.state.objects,
+    );
     this.simView = new SimView(this.gameRenderer.scene, this.state.sims[0]!);
     this.hud = new Hud(hudRoot);
     this.hud.onSpeedChange = (speed) => {
@@ -55,24 +76,81 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
+    this.hud.onCancelActions = () => {
+      const sim = this.state.sims[0];
+      if (sim) apply(this.state, { type: 'cancelActions', simId: sim.id });
+      this.hud.update(this.state);
+      this.requestRender();
+    };
     this.hud.update(this.state);
     this.lot.updateLighting(this.state.clock.minuteOfDay);
+    this.cutActive = this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state));
   }
 
-  /** Clic sur la scène → le Sim marche vers ce point (plaque horizontale y=0). */
+  // ------------------------------------------------------------------ taps
+
+  /** Tap sur la scène : objet interactif → feuille d'actions ; sol → déplacement. */
   private handleTap(nx: number, ny: number): void {
     this.hideToast();
+    this.hud.hideObjectSheet();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
-    const ray = this.raycaster.ray;
-    if (Math.abs(ray.direction.y) < 1e-6) return;
-    const t = -ray.origin.y / ray.direction.y;
-    if (t <= 0) return;
-    const x = ray.origin.x + ray.direction.x * t;
-    const z = ray.origin.z + ray.direction.z * t;
-    apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]?.id ?? 'sim-1', x, z });
-    this.requestRender();
+    const targets = this.lot.tapTargets(this.cutActive);
+    const hits = this.raycaster.intersectObjects(targets, true);
+    const hit = hits[0];
+    if (!hit) return;
+
+    // Remonte la chaîne de parents pour trouver le sens du tap
+    let obj: THREE.Object3D | null = hit.object;
+    let objectId: string | undefined;
+    let ground = false;
+    let ignored = false;
+    while (obj) {
+      if (typeof obj.userData.objId === 'string') {
+        objectId = obj.userData.objId;
+        break;
+      }
+      if (obj.userData.isGround === true) {
+        ground = true;
+        break;
+      }
+      if (obj.userData.ignore === true) {
+        ignored = true;
+        break;
+      }
+      obj = obj.parent;
+    }
+
+    if (objectId) {
+      const placed = findPlaced(this.state.objects, objectId);
+      if (!placed) return;
+      const type = findObjectType(placed.typeId);
+      if (type.actions.length === 0) return;
+      this.hud.showObjectSheet(
+        type.label,
+        type.actions.map((a) => ({ id: a.id, label: a.label, durationMin: a.durationMin })),
+        (actionId) => {
+          apply(this.state, { type: 'enqueueAction', simId: this.state.sims[0]!.id, objectId, actionId });
+          this.hud.hideObjectSheet();
+          this.hud.update(this.state);
+          this.requestRender();
+        },
+      );
+      return;
+    }
+    if (ground) {
+      const t = -this.raycaster.ray.origin.y / this.raycaster.ray.direction.y;
+      const x = this.raycaster.ray.origin.x + this.raycaster.ray.direction.x * t;
+      const z = this.raycaster.ray.origin.z + this.raycaster.ray.direction.z * t;
+      apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]!.id, x, z });
+      this.hud.update(this.state);
+      this.requestRender();
+      return;
+    }
+    void ignored; // mur/toit/ décor : on n'a rien fait, c'est voulu
   }
+
+  // ------------------------------------------------------------------ toasts
 
   showToast(text: string, durationMs = 4200): void {
     if (!this.toast) {
@@ -89,6 +167,19 @@ export class GameApp {
   hideToast(): void {
     window.clearTimeout(this.toastTimer);
     this.toast?.classList.remove('visible');
+  }
+
+  // ------------------------------------------------------------------ cycle
+
+  /** Sauvegarde immédiate (appelée à la mise en arrière-plan). */
+  saveNow(): void {
+    try {
+      const json = serializeState(this.state);
+      void saveAutosave(json).catch((err) => console.warn('autosave échouée', err));
+      this.lastSaveTs = performance.now();
+    } catch (err) {
+      console.warn('serialisation impossible', err);
+    }
   }
 
   requestRender(): void {
@@ -119,7 +210,7 @@ export class GameApp {
     this.lastTs = ts;
     const dt = Math.min(dtMs / 1000, 0.1);
 
-    // 1. Simulation (fractionnaire → déplacements fluides)
+    // 1. Simulation
     const simMinutes = this.acc.tick(dtMs, this.state.speed);
     if (simMinutes > 0) {
       step(this.state, simMinutes);
@@ -129,9 +220,10 @@ export class GameApp {
       this.dirty = true;
     }
 
-    // 2. Amortissements caméra + animation du Sim
+    // 2. Caméra + avatar + coupe du toit
     if (this.cameraCtl.update(dt)) this.dirty = true;
     if (this.simView.sync(this.state.sims[0]!, dt)) this.dirty = true;
+    if (this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state))) this.dirty = true;
 
     // 3. Rendu conditionnel
     if (this.dirty) {
@@ -143,6 +235,10 @@ export class GameApp {
         this.hud.setStats(s.calls, s.triangles);
       }
     }
+
+    // 4. Autosave périodique (réelle, pas jeu)
+    if (this.lastSaveTs === 0) this.lastSaveTs = ts;
+    if (ts - this.lastSaveTs > AUTOSAVE_INTERVAL_MS) this.saveNow();
 
     this.rafId = requestAnimationFrame(this.frame);
   };
@@ -159,3 +255,10 @@ export class GameApp {
     this.gameRenderer.dispose();
   }
 }
+
+function isSimInside(state: GameState): boolean {
+  const sim = state.sims[0];
+  if (!sim) return false;
+  return sim.x > -9.9 && sim.x < -2.1 && sim.z > -7.9 && sim.z < -2.1;
+}
+

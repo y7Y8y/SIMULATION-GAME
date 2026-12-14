@@ -1,0 +1,74 @@
+/** Sérialisation de la sauvegarde : JSON versionné, la grille de navigation
+ *  est exclue (recalculée au chargement — elle est dérivée des objets). */
+
+import {
+  SAVE_VERSION,
+  createInitialState,
+  type GameState,
+} from './state';
+import { buildNav } from './nav';
+import type { PlacedObject } from './objects';
+
+export function serializeState(state: GameState): string {
+  return JSON.stringify(state, (key, value) => (key === 'nav' ? undefined : value));
+}
+
+function isPlacedObject(v: unknown): v is PlacedObject {
+  if (typeof v !== 'object' || v === null) return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.id === 'string' &&
+    typeof o.typeId === 'string' &&
+    typeof o.x === 'number' &&
+    typeof o.z === 'number' &&
+    typeof o.use === 'object' &&
+    o.use !== null
+  );
+}
+
+/** Restaure un état depuis le JSON. Retourne null si le fichier est invalide
+ *  (une sauvegarde corrompue ne doit jamais casser le jeu — docs/03 §5). */
+export function deserializeState(json: string): GameState | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (typeof raw !== 'object' || raw === null) return null;
+  const s = raw as Partial<GameState>;
+  if (s.version !== SAVE_VERSION) return null;
+  if (!Array.isArray(s.sims) || s.sims.length === 0) return null;
+  if (!Array.isArray(s.objects) || !s.objects.every(isPlacedObject)) return null;
+  if (typeof s.seed !== 'number' || typeof s.timeMinutes !== 'number') return null;
+  for (const sim of s.sims) {
+    if (typeof sim !== 'object' || sim === null) return null;
+    if (typeof sim.nom !== 'string' || typeof sim.x !== 'number' || typeof sim.z !== 'number') {
+      return null;
+    }
+    if (typeof sim.besoins !== 'object' || sim.besoins === null) return null;
+  }
+
+  // Structure minimale : on reconstruit ce qui manque proprement
+  const seed = s.seed; // variable locale : le restant du rétrécissement survive aux closures
+  const state = createInitialState(seed);
+  state.timeMinutes = s.timeMinutes;
+  state.version = s.version;
+  if (s.clock && typeof s.clock.day === 'number' && typeof s.clock.minuteOfDay === 'number') {
+    state.clock = { day: s.clock.day, minuteOfDay: s.clock.minuteOfDay };
+  }
+  if (s.speed === 0 || s.speed === 1 || s.speed === 2 || s.speed === 3) state.speed = s.speed;
+  state.objects = s.objects.map((o) => ({ ...o, use: { ...o.use } }));
+  state.sims = s.sims.map((sim) => ({
+    ...createInitialState(seed).sims[0]!,
+    ...sim,
+    besoins: { ...sim.besoins },
+    moodlets: Array.isArray(sim.moodlets) ? sim.moodlets : [],
+    path: Array.isArray(sim.path) ? sim.path : [],
+    queue: Array.isArray(sim.queue) ? sim.queue : [],
+    pending: sim.pending ?? null,
+    current: sim.current ?? null,
+  }));
+  state.nav = buildNav(state.objects);
+  return state;
+}

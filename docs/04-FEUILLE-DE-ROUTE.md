@@ -4,22 +4,30 @@
 > Critères d'acceptation vérifiables (tests auto et/ou checklist appareil).
 > Détail des systèmes : `docs/01-RECHERCHE-SIMS4.md` §4 (priorisation).
 
-## M0 — Fondations ✅ (en cours, ce tour)
+## M0 — Fondations ✅
 - Documentation de cadrage complète (recherche, technique, architecture, décisions, route).
 - Squelette projet : Vite + TypeScript strict + Three.js + Vitest.
 - Cœur de simulation amorcé : horloge (vitesses), décroissance des besoins, humeur de base — **avec tests unitaires**.
 - Vue 3D minimale mais réelle : lot avec sol, éclairage, avatar placeholder, caméra orbitale tactile.
 - PWA : manifest + service worker + build `dist/` fonctionnel offline.
-- **Acceptance** : `npm ci && npm run typecheck && npm test && npm run build` verts ; preview offline OK.
+- **Acceptance** : `npm ci && npm run typecheck && npm test && npm run build` verts ; preview offline OK. ✅
 
-## M1 — Le lot jouable (walking sim)
-> Déjà livré en avance dans le M0.5 : déplacement au tap (ligne droite, borné au lot),
-> animation de marche, HUD paysage. Reste : pathfinding A*, objets et actions.
-- Terrain/grille de lot, déplacement du Sim au tap (pathfinding A*), file d'attente d'actions.
-- Objets interactifs de base (lit, frigo, douche, WC, TV, canapé…) avec actions réelles sur les besoins.
-- Horloge complète (pause/1×/2×/3×), cycle jour/nuit, HUD (portrait, 8 besoins, heure).
-- Sauvegarde IndexedDB : autosave + 3 slots + export/import JSON.
-- **Acceptance** : on joue 10 min de bout en bout sans crash ; kill/restart de l'app → reprise exacte ; tests de simulation (besoins, actions) verts.
+## M0.5 — Direction artistique & UX paysage ✅
+- Palette, ciel/brume, terrain texturé, maison + décor (arbres, rocher, banc, fleurs…), cycle jour/nuit.
+- HUD paysage (portrait, 8 besoins, heure, vitesses), caméra orbitale tactile, toasts d'aide.
+- **Acceptance** : typecheck + tests + build verts ; retours visuels de l'utilisateur validés (captures).
+
+## M1 — Le lot jouable (walking sim) ✅
+- Pathfinding A* sur grille (0,5 u, sans coupe d'angle), murs de maison + meubles bloquants,
+  **porte ouvrable** et coupe du toit/murs automatique quand le Sim est à l'intérieur.
+- Objets interactifs (lit, frigo, douche, WC, TV, canapé, banc…) : tap → feuille d'actions,
+  le Sim **y va, exécute l'action** (durée + effet réel sur les besoins), file d'attente annulable.
+- Tap au sol = déplacement + annulation des actions ; sauvegarde **IndexedDB (autosave)** :
+  visibilitychange/pagehide + toutes les 30 s → relance = reprise exacte.
+- **Acceptance** : typecheck + **60 tests** + build verts ; parcours complet testé en unit
+  (frigo → marche → repas → faim remonte ; file d'attente ; annulation ; sommeil ; roundtrip JSON).
+  Reste côté utilisateur : checklist appareil ci-dessous. *Reporté plus tard : 3 slots de
+  sauvegarde + export/import JSON (l'autosave unique couvre le besoin M1).*
 
 ## M2 — Autonomie et vie
 - IA utilitaire complète : autonomie basse/moyenne/haute, choix d'objets, variété.

@@ -1,9 +1,19 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette';
+import { HOUSE, type PlacedObject } from '../sim/objects';
 
-/** Décor du lot — direction artistique stylée chaude (palette unique).
- *  Tout est statique sauf : cycle jour/nuit, nuages, pollen (liés au temps de jeu).
- *  Budget : ~45 draw calls (instanciations pour herbe fleuries, clôture, arbres). */
+/** Décor du lot — direction artistique stylée (palette unique) + maison à
+ *  murs avec coupe automatique (toit/near-walls s'effacent, façon Sims).
+ *  Les placements viennent de sim/objects.ts (source unique de vérité). */
+
+interface WallEntry {
+  group: THREE.Group;
+  normal: THREE.Vector3;
+  center: THREE.Vector3;
+  /** Fenêtres/cadres : cachés quand le mur passe en coupe. */
+  content: THREE.Object3D[];
+  transparent: boolean;
+}
 
 interface CloudSeed {
   x: number;
@@ -21,7 +31,6 @@ function grassTexture(size = 512): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#7cb773';
   ctx.fillRect(0, 0, size, size);
-  // Taches d'herbe plus profondes (profondeur sans grille)
   for (let i = 0; i < 20; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
@@ -32,7 +41,6 @@ function grassTexture(size = 512): THREE.CanvasTexture {
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Herbettes
   for (let i = 0; i < 900; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
@@ -48,7 +56,6 @@ function grassTexture(size = 512): THREE.CanvasTexture {
   return tex;
 }
 
-/** Toit en pyramide rectangulaire (4 pans) — évite l'« étagère » carton. */
 function hipRoofGeometry(halfX: number, halfZ: number, height: number): THREE.BufferGeometry {
   const a: [number, number, number] = [0, height, 0];
   const c0: [number, number, number] = [-halfX, 0, halfZ];
@@ -56,10 +63,10 @@ function hipRoofGeometry(halfX: number, halfZ: number, height: number): THREE.Bu
   const c2: [number, number, number] = [halfX, 0, -halfZ];
   const c3: [number, number, number] = [-halfX, 0, -halfZ];
   const tris: Array<[[number, number, number], [number, number, number], [number, number, number]]> = [
-    [c0, c1, a], // avant (+z)
-    [c2, c3, a], // arrière (−z)
-    [c1, c2, a], // droite (+x)
-    [c3, c0, a], // gauche (−x)
+    [c0, c1, a],
+    [c2, c3, a],
+    [c1, c2, a],
+    [c3, c0, a],
   ];
   const positions: number[] = [];
   for (const t of tris) for (const v of t) positions.push(v[0], v[1], v[2]);
@@ -71,7 +78,7 @@ function hipRoofGeometry(halfX: number, halfZ: number, height: number): THREE.Bu
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
-// Couleurs réutilisées (zéro allocation dans updateLighting — docs/03 §7)
+// Couleurs réutilisées (zéro allocation dans updateLighting)
 const C_MOON = new THREE.Color(0x9db4ff);
 const C_SUN = new THREE.Color(0xfff1dd);
 const C_DUSK = new THREE.Color(0xffd9a8);
@@ -83,6 +90,8 @@ const NIGHT_TOP = new THREE.Color(PALETTE.skyNightTop);
 const NIGHT_BOTTOM = new THREE.Color(PALETTE.skyNightBottom);
 const tmpTop = new THREE.Color();
 const tmpBottom = new THREE.Color();
+const tmpVec = new THREE.Vector3();
+const HOUSE_CENTER = V(-6, 1.5, -5);
 
 export class LotView {
   readonly group = new THREE.Group();
@@ -94,9 +103,16 @@ export class LotView {
   private readonly skyUniforms: { top: { value: THREE.Color }; bottom: { value: THREE.Color } };
   private readonly stars: THREE.Points;
   private readonly starMat: THREE.PointsMaterial;
-  // Assignés par les build*() appelés depuis le constructeur
-  private windowsMat!: THREE.MeshStandardMaterial;
+  private readonly roof: THREE.Group;
+  private readonly walls: WallEntry[] = [];
+  private readonly ground: THREE.Mesh;
+  private readonly field: THREE.Mesh;
+  /** Groupes d'objets interactifs (userData.objId). */
+  private readonly furniture: THREE.Group[] = [];
+  /** Solides non interactifs (arbre…) — occlusent les taps, ignore le tap. */
+  private readonly solids: THREE.Object3D[] = [];
   private lampMat!: THREE.MeshStandardMaterial;
+  private windowGlassMat!: THREE.MeshStandardMaterial;
   private readonly cloudMat: THREE.MeshStandardMaterial;
   private readonly clouds: THREE.InstancedMesh;
   private readonly cloudSeeds: CloudSeed[];
@@ -105,13 +121,19 @@ export class LotView {
   private readonly pollenBase: Float32Array;
   private readonly pollenPhase: Float32Array;
   private pollenTime = 0;
+  private cutActive = false;
 
-  constructor(scene: THREE.Scene, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight) {
+  constructor(
+    scene: THREE.Scene,
+    sun: THREE.DirectionalLight,
+    hemi: THREE.HemisphereLight,
+    objects: readonly PlacedObject[],
+  ) {
     this.scene = scene;
     this.sun = sun;
     this.hemi = hemi;
 
-    // ---- Ciel dégradé (dôme) ----
+    // ---- Ciel ----
     this.skyUniforms = {
       top: { value: new THREE.Color(PALETTE.skyDayTop) },
       bottom: { value: new THREE.Color(PALETTE.skyDayBottom) },
@@ -122,10 +144,7 @@ export class LotView {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        uniforms: {
-          topColor: this.skyUniforms.top,
-          bottomColor: this.skyUniforms.bottom,
-        },
+        uniforms: { topColor: this.skyUniforms.top, bottomColor: this.skyUniforms.bottom },
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `
           uniform vec3 topColor; uniform vec3 bottomColor; varying vec3 vP;
@@ -139,15 +158,14 @@ export class LotView {
     this.sky.frustumCulled = false;
     this.group.add(this.sky);
 
-    // ---- Étoiles (nuit) ----
+    // ---- Étoiles ----
     const starPos = new Float32Array(90 * 3);
     for (let i = 0; i < 90; i++) {
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.random() * Math.PI * 0.42; // hémisphère supérieur
-      const r = 140;
-      starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
-      starPos[i * 3 + 1] = Math.cos(phi) * r;
-      starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+      const phi = Math.random() * Math.PI * 0.42;
+      starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * 140;
+      starPos[i * 3 + 1] = Math.cos(phi) * 140;
+      starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * 140;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
@@ -158,47 +176,41 @@ export class LotView {
       opacity: 0,
       depthWrite: false,
       fog: false,
-      sizeAttenuation: true,
     });
     this.stars = new THREE.Points(starGeo, this.starMat);
     this.stars.frustumCulled = false;
     this.group.add(this.stars);
 
-    // ---- Sol : herbe sans grille ----
-    const groundMat = new THREE.MeshStandardMaterial({
-      map: grassTexture(),
-      roughness: 1,
-      metalness: 0,
-    });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(32, 32), groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.group.add(ground);
+    // ---- Sol ----
+    this.ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(32, 32),
+      new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 1 }),
+    );
+    this.ground.rotation.x = -Math.PI / 2;
+    this.ground.receiveShadow = true;
+    this.ground.userData.isGround = true;
+    this.group.add(this.ground);
 
-    const field = new THREE.Mesh(
+    this.field = new THREE.Mesh(
       new THREE.PlaneGeometry(400, 400),
       new THREE.MeshStandardMaterial({ color: PALETTE.field, roughness: 1 }),
     );
-    field.rotation.x = -Math.PI / 2;
-    field.position.y = -0.03;
-    this.group.add(field);
+    this.field.rotation.x = -Math.PI / 2;
+    this.field.position.y = -0.03;
+    this.field.userData.isGround = true;
+    this.group.add(this.field);
 
-    // ---- Chemin en pierres (porche → portail) ----
-    this.buildPath();
-
-    // ---- Maison ----
+    // ---- Maison (murs + toit + porte) ----
+    this.roof = new THREE.Group();
     this.buildHouse();
 
-    // ---- Clôture ----
+    // ---- Chemin, clôture, végétation, meubles ----
+    this.buildPath();
     this.buildFence();
+    this.buildVegetation(objects);
+    this.buildFurniture(objects);
 
-    // ---- Végétation instanciée ----
-    this.buildVegetation();
-
-    // ---- Accessoires ----
-    this.buildProps();
-
-    // ---- Nuages + pollen (animés par le temps de jeu) ----
+    // ---- Nuages + pollen ----
     this.cloudSeeds = [
       { x: -34, y: 27, z: -18, sx: 3.4, sy: 1.1, sz: 2.0 },
       { x: -27, y: 28.5, z: -15, sx: 2.2, sy: 0.9, sz: 1.5 },
@@ -215,7 +227,6 @@ export class LotView {
       roughness: 1,
       emissive: 0xdfe8ff,
       emissiveIntensity: 0.3,
-      fog: true,
     });
     this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), this.cloudMat, this.cloudSeeds.length);
     this.clouds.frustumCulled = false;
@@ -234,13 +245,7 @@ export class LotView {
     pollenGeo.setAttribute('position', new THREE.BufferAttribute(this.pollenBase.slice(), 3));
     this.pollen = new THREE.Points(
       pollenGeo,
-      new THREE.PointsMaterial({
-        size: 0.09,
-        color: 0xfff3c4,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-      }),
+      new THREE.PointsMaterial({ size: 0.09, color: 0xfff3c4, transparent: true, opacity: 0.55, depthWrite: false }),
     );
     this.pollen.frustumCulled = false;
     this.group.add(this.pollen);
@@ -248,57 +253,27 @@ export class LotView {
     scene.add(this.group);
     this.refreshClouds();
     this.updateLighting(8 * 60);
+    this.updateCutawayInternals(false, null);
   }
 
-  // ------------------------------------------------------------------ builds
-
-  private buildPath(): void {
-    const stoneGeo = new THREE.CylinderGeometry(0.8, 0.85, 0.09, 10);
-    const stoneMat = new THREE.MeshStandardMaterial({ color: PALETTE.stone, roughness: 0.95 });
-    const points: Array<[number, number]> = [];
-    // Courbe de Bézier : porche (−6,−1.6) → portail (0,15.4)
-    const p0 = V(-6, 0, -1.6);
-    const p1 = V(-4.6, 0, 7);
-    const p2 = V(0, 0, 15.4);
-    for (let i = 0; i <= 15; i++) {
-      const t = i / 15;
-      const u = 1 - t;
-      const x = u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x;
-      const z = u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z;
-      points.push([x, z]);
-    }
-    const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, points.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    points.forEach(([x, z], i) => {
-      const sc = 0.62 + ((i * 37) % 10) * 0.028; // variations déterministes
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i * 0.7) % Math.PI);
-      s.set(sc, 1, sc * 0.88);
-      m.compose(V(x, 0.03, z), q, s);
-      stones.setMatrixAt(i, m);
-    });
-    stones.receiveShadow = true;
-    this.group.add(stones);
-  }
+  // ------------------------------------------------------------------ maison
 
   private buildHouse(): void {
-    const hx = -6;
-    const hz = -5;
-    const W = 7;
-    const D = 5;
     const H = 3;
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.92 });
+    const wallMatBase = { color: PALETTE.wall, roughness: 0.92, transparent: true, opacity: 1 } as const;
     const trimMat = new THREE.MeshStandardMaterial({ color: PALETTE.wallTrim, roughness: 0.9 });
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: PALETTE.roof,
-      roughness: 0.85,
-      side: THREE.DoubleSide,
-    });
+    const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.roof, roughness: 0.85, side: THREE.DoubleSide });
     const doorMat = new THREE.MeshStandardMaterial({ color: PALETTE.door, roughness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: PALETTE.glass,
+      roughness: 0.2,
+      metalness: 0.15,
+      emissive: PALETTE.windowGlow,
+      emissiveIntensity: 0,
+    });
+    this.windowGlassMat = glassMat;
 
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
+    const addStatic = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
@@ -307,88 +282,190 @@ export class LotView {
       return mesh;
     };
 
-    // Murs + soubassement
-    add(new THREE.BoxGeometry(W, H, D), wallMat, hx, H / 2, hz);
-    add(new THREE.BoxGeometry(W + 0.3, 0.32, D + 0.3), trimMat, hx, 0.16, hz);
+    // Soubassement + sol intérieur (visible en coupe)
+    addStatic(new THREE.BoxGeometry(7.3, 0.3, 5.3), trimMat, -6, 0.15, -5);
+    const floor = addStatic(
+      new THREE.BoxGeometry(6.8, 0.05, 4.8),
+      new THREE.MeshStandardMaterial({ color: 0xc9a97e, roughness: 0.9 }),
+      -6,
+      0.03,
+      -5,
+    );
+    floor.castShadow = false;
 
-    // Toit à4 pans avec débord
-    const roof = new THREE.Mesh(hipRoofGeometry(W / 2 + 0.55, D / 2 + 0.55, 2.1), roofMat);
-    roof.position.set(hx, H, hz);
-    roof.castShadow = true;
-    this.group.add(roof);
+    // Création d'un mur : boîte + fenêtres (cadre, verre, meneaux) groupés
+    const makeWall = (
+      cx: number,
+      cz: number,
+      sx: number,
+      sz: number,
+      normal: [number, number, number],
+      windows: Array<{ x: number; z: number; ry: number }>,
+    ): void => {
+      const g = new THREE.Group();
+      g.userData.ignore = true;
+      const mat = new THREE.MeshStandardMaterial(wallMatBase);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(sx, H, sz), mat);
+      box.position.set(cx, H / 2, cz);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      g.add(box);
+      const content: THREE.Object3D[] = [];
+      for (const w of windows) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.34, 0.1), trimMat);
+        frame.position.set(w.x, 1.78, w.z);
+        frame.rotation.y = w.ry;
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.16, 0.12), glassMat);
+        glass.position.copy(frame.position);
+        glass.rotation.y = w.ry;
+        const mv = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.16, 0.15), trimMat);
+        mv.position.copy(frame.position);
+        mv.rotation.y = w.ry;
+        const mh = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.07, 0.15), trimMat);
+        mh.position.copy(frame.position);
+        mh.rotation.y = w.ry;
+        g.add(frame, glass, mv, mh);
+        content.push(frame, glass, mv, mh);
+      }
+      this.group.add(g);
+      this.walls.push({
+        group: g,
+        normal: V(normal[0], normal[1], normal[2]),
+        center: V(cx, H / 2, cz),
+        content,
+        transparent: false,
+      });
+    };
 
-    // Cheminée + chapeau
-    add(new THREE.BoxGeometry(0.7, 2.4, 0.7), trimMat, hx + 2.1, 3.9, hz - 1.1);
-    add(new THREE.BoxGeometry(0.95, 0.26, 0.95), roofMat, hx + 2.1, 5.2, hz - 1.1);
+    // Murs (front en2 segments avec la porte au milieu)
+    makeWall(-8.085, -2.5, 2.83, 0.2, [0, 0, 1], [{ x: -8.3, z: -2.45, ry: 0 }]);
+    makeWall(-3.915, -2.5, 2.83, 0.2, [0, 0, 1], [{ x: -3.7, z: -2.45, ry: 0 }]);
+    makeWall(-6, -7.5, 7, 0.2, [0, 0, -1], [{ x: -6, z: -7.55, ry: Math.PI }]);
+    makeWall(-9.5, -5, 0.2, 5, [-1, 0, 0], [{ x: -9.45, z: -5, ry: -Math.PI / 2 }]);
+    makeWall(-2.5, -5, 0.2, 5, [1, 0, 0], [{ x: -2.45, z: -4.2, ry: Math.PI / 2 }]);
 
-    // Porte + encadrement + poignée + marches
-    add(new THREE.BoxGeometry(1.34, 2.3, 0.09), trimMat, hx, 1.15, hz + D / 2 + 0.03);
-    add(new THREE.BoxGeometry(1.1, 2.1, 0.13), doorMat, hx, 1.05, hz + D / 2 + 0.07);
-    const knob = add(new THREE.SphereGeometry(0.055, 8, 6), trimMat, hx + 0.38, 1.02, hz + D / 2 + 0.15);
-    knob.castShadow = false;
-    add(new THREE.BoxGeometry(2.1, 0.2, 1.2), trimMat, hx, 0.1, hz + D / 2 + 0.62);
-    add(new THREE.BoxGeometry(1.0, 0.06, 0.55), roofMat, hx, 0.23, hz + D / 2 + 0.55);
+    // Encadrement de porte (statique)
+    addStatic(new THREE.BoxGeometry(0.12, 2.4, 0.26), trimMat, -6.73, 1.2, -2.5);
+    addStatic(new THREE.BoxGeometry(0.12, 2.4, 0.26), trimMat, -5.27, 1.2, -2.5);
+    addStatic(new THREE.BoxGeometry(1.58, 0.16, 0.26), trimMat, -6, 2.42, -2.5);
 
-    // Fenêtres : cadres + verres instanciés (verre lumineux la nuit)
-    const frameGeo = new THREE.BoxGeometry(1.2, 1.34, 0.1);
-    const glassGeo = new THREE.BoxGeometry(1.02, 1.16, 0.12);
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: PALETTE.glass,
-      roughness: 0.2,
-      metalness: 0.15,
-      emissive: PALETTE.windowGlow,
-      emissiveIntensity: 0,
-    });
-    this.windowsMat = glassMat;
+    // Porte OUVERTE (pivote sur la gâche, vers l'extérieur)
+    const doorHinge = new THREE.Group();
+    doorHinge.position.set(-6.67, 0, -2.44);
+    doorHinge.rotation.y = -Math.PI / 2 + 0.18;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.13), doorMat);
+    panel.position.set(0.55, 1.35, 0);
+    panel.castShadow = true;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), trimMat);
+    knob.position.set(1.0, 1.3, 0.09);
+    doorHinge.add(panel, knob);
+    doorHinge.userData.ignore = true;
+    this.group.add(doorHinge);
 
-    const windowSlots: Array<{ x: number; z: number; ry: number }> = [
-      { x: hx - 2.3, z: hz + D / 2 + 0.05, ry: 0 },
-      { x: hx + 2.3, z: hz + D / 2 + 0.05, ry: 0 },
-      { x: hx, z: hz - D / 2 - 0.05, ry: Math.PI },
-      { x: hx - W / 2 - 0.05, z: hz, ry: -Math.PI / 2 },
-      { x: hx + W / 2 + 0.05, z: hz + 0.8, ry: Math.PI / 2 },
-    ];
-    const frames = new THREE.InstancedMesh(frameGeo, trimMat, windowSlots.length);
-    const glasses = new THREE.InstancedMesh(glassGeo, glassMat, windowSlots.length);
+    // Toit + cheminée (groupe unique : disparaît en coupe)
+    this.roof.userData.ignore = true;
+    const roofMesh = new THREE.Mesh(hipRoofGeometry(4.05, 3.05, 2.1), roofMat);
+    roofMesh.position.set(-6, 3, -5);
+    roofMesh.castShadow = true;
+    this.roof.add(roofMesh);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.4, 0.7), trimMat);
+    chimney.position.set(-3.9, 3.9, -6.1);
+    chimney.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.26, 0.95), roofMat);
+    cap.position.set(-3.9, 5.2, -6.1);
+    this.roof.add(chimney, cap);
+    this.group.add(this.roof);
+
+    // Marches + paillasson
+    addStatic(new THREE.BoxGeometry(2.1, 0.2, 1.2), trimMat, -6, 0.1, -1.9);
+    addStatic(new THREE.BoxGeometry(1.0, 0.06, 0.55), roofMat, -6, 0.23, -1.5);
+  }
+
+  // -------------------------------------------------------- coupe (cutaway)
+
+  /** Toit/murs enfoncés quand on approche ou quand le Sim est dedans.
+   *  Retourne true si la coupe est active. */
+  updateCutaway(camera: THREE.Camera, simInside: boolean): boolean {
+    const dist = camera.position.distanceTo(HOUSE_CENTER);
+    const cut = simInside || dist < 17;
+    if (cut !== this.cutActive) {
+      this.cutActive = cut;
+      this.updateCutawayInternals(cut, camera);
+      return true; // l'état a changé → à redessiner
+    }
+    if (cut) this.updateCutawayInternals(cut, camera);
+    return false;
+  }
+
+  private updateCutawayInternals(cut: boolean, camera: THREE.Camera | null): void {
+    this.roof.visible = !cut;
+    for (const w of this.walls) {
+      let facing = false;
+      if (cut && camera) {
+        tmpVec.copy(camera.position).sub(w.center).normalize();
+        facing = w.normal.dot(tmpVec) > 0.15;
+      }
+      const transparent = cut && facing;
+      w.transparent = transparent;
+      const mat = w.group.children[0] as THREE.Mesh | undefined;
+      const wallMat = mat?.material as THREE.MeshStandardMaterial | undefined;
+      if (wallMat) {
+        wallMat.opacity = transparent ? 0.12 : 1;
+        wallMat.depthWrite = !transparent;
+      }
+      // Fenêtres du mur : masquées en coupe (comme les Sims)
+      for (const c of w.content) c.visible = !transparent;
+    }
+  }
+
+  /** Cibles de tap selon l'état de coupe (les murs traversables sont exclus). */
+  tapTargets(cut: boolean): THREE.Object3D[] {
+    const list: THREE.Object3D[] = [this.ground, this.field, ...this.furniture, ...this.solids];
+    if (cut) {
+      for (const w of this.walls) if (!w.transparent) list.push(w.group);
+    } else {
+      list.push(this.roof);
+      for (const w of this.walls) list.push(w.group);
+    }
+    return list;
+  }
+
+  // ------------------------------------------------------------------ builds
+
+  private buildPath(): void {
+    const stoneGeo = new THREE.CylinderGeometry(0.8, 0.85, 0.09, 10);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: PALETTE.stone, roughness: 0.95 });
+    const points: Array<[number, number]> = [];
+    const p0 = V(-6, 0, -1.6);
+    const p1 = V(-4.6, 0, 7);
+    const p2 = V(0, 0, 15.4);
+    for (let i = 0; i <= 15; i++) {
+      const t = i / 15;
+      const u = 1 - t;
+      points.push([u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z]);
+    }
+    const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, points.length);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
-    const one = V(1, 1, 1);
-    windowSlots.forEach((slot, i) => {
-      q.setFromAxisAngle(V(0, 1, 0), slot.ry);
-      m.compose(V(slot.x, 1.78, slot.z), q, one);
-      frames.setMatrixAt(i, m);
-      glasses.setMatrixAt(i, m);
+    const s = new THREE.Vector3();
+    points.forEach(([x, z], i) => {
+      const sc = 0.62 + ((i * 37) % 10) * 0.028;
+      q.setFromAxisAngle(V(0, 1, 0), (i * 0.7) % Math.PI);
+      s.set(sc, 1, sc * 0.88);
+      m.compose(V(x, 0.03, z), q, s);
+      stones.setMatrixAt(i, m);
     });
-    frames.castShadow = true;
-    this.group.add(frames, glasses);
-
-    // Meneaux (croix blanche) : détail qui casse le « bloc » des fenêtres
-    const muntinV = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.07, 1.16, 0.15),
-      trimMat,
-      windowSlots.length,
-    );
-    const muntinH = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1.02, 0.07, 0.15),
-      trimMat,
-      windowSlots.length,
-    );
-    windowSlots.forEach((slot, i) => {
-      q.setFromAxisAngle(V(0, 1, 0), slot.ry);
-      m.compose(V(slot.x, 1.78, slot.z), q, one);
-      muntinV.setMatrixAt(i, m);
-      muntinH.setMatrixAt(i, m);
-    });
-    this.group.add(muntinV, muntinH);
+    stones.receiveShadow = true;
+    this.group.add(stones);
   }
 
   private buildFence(): void {
-    const H = 16; // demi-côté
+    const H = 16;
     const postGeo = new THREE.BoxGeometry(0.15, 1.05, 0.15);
     const capGeo = new THREE.BoxGeometry(0.21, 0.09, 0.21);
     const fenceMat = new THREE.MeshStandardMaterial({ color: PALETTE.fence, roughness: 0.95 });
 
-    const posts: Array<[number, number, number]> = []; // x, z, scale
+    const posts: Array<[number, number, number]> = [];
     const gate = 1.8;
     for (let x = -H; x <= H + 0.01; x += 2) {
       posts.push([x, -H, 1]);
@@ -412,16 +489,14 @@ export class LotView {
     postMesh.castShadow = true;
     this.group.add(postMesh, capMesh);
 
-    // Rails (instanciés : géométrie unité, échelle = longueur)
     const railGeo = new THREE.BoxGeometry(1, 0.11, 0.07);
     const rails: Array<{ x: number; z: number; len: number; ry: number; y: number }> = [];
-    const ys = [0.45, 0.82];
-    for (const y of ys) {
-      rails.push({ x: 0, z: -H, len: 32, ry: 0, y }); // dos
-      rails.push({ x: -H, z: 0, len: 32, ry: Math.PI / 2, y }); // gauche
-      rails.push({ x: H, z: 0, len: 32, ry: Math.PI / 2, y }); // droite
-      rails.push({ x: (-H - gate) / 2, z: H, len: H - gate, ry: 0, y }); // avant gauche
-      rails.push({ x: (H + gate) / 2, z: H, len: H - gate, ry: 0, y }); // avant droite
+    for (const y of [0.45, 0.82]) {
+      rails.push({ x: 0, z: -H, len: 32, ry: 0, y });
+      rails.push({ x: -H, z: 0, len: 32, ry: Math.PI / 2, y });
+      rails.push({ x: H, z: 0, len: 32, ry: Math.PI / 2, y });
+      rails.push({ x: (-H - gate) / 2, z: H, len: H - gate, ry: 0, y });
+      rails.push({ x: (H + gate) / 2, z: H, len: H - gate, ry: 0, y });
     }
     const railMesh = new THREE.InstancedMesh(railGeo, fenceMat, rails.length);
     rails.forEach((r, i) => {
@@ -433,57 +508,62 @@ export class LotView {
     this.group.add(railMesh);
   }
 
-  private buildVegetation(): void {
-    const trees: Array<[number, number, number]> = [
-      [10, -10, 1.2],
-      [12.5, 8, 0.95],
-      [-12.5, 9.5, 1.1],
-      [-2.5, 13, 0.85],
-      [13.5, -4, 1.0],
-      [-13, -12.5, 1.15],
-      [7.5, 12.5, 0.8],
-      [-10.5, 13.5, 0.9],
-    ];
+  private buildVegetation(objects: readonly PlacedObject[]): void {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const color = new THREE.Color();
 
-    // Troncs
+    const trees = objects.filter((o) => o.typeId === 'arbre');
     const trunkGeo = new THREE.CylinderGeometry(0.17, 0.26, 1.5, 6);
     const trunkMat = new THREE.MeshStandardMaterial({ color: PALETTE.trunk, roughness: 1 });
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    trees.forEach(([x, z, s], i) => {
-      m.compose(V(x, 0.75 * s, z), q, V(s, s, s));
+    trees.forEach((t, i) => {
+      const s = 1;
+      m.compose(V(t.x, 0.75 * s, t.z), q, V(s, s, s));
       trunks.setMatrixAt(i, m);
     });
     trunks.castShadow = true;
     this.group.add(trunks);
 
-    // Feuillages (3 boules par arbre, nuances variées)
     const leafGeo = new THREE.IcosahedronGeometry(1, 1);
     const leafMat = new THREE.MeshStandardMaterial({ roughness: 1 });
-    const blobs: Array<[number, number, number, number, number]> = []; // x,y,z,scale,colorIdx
+    const leafColors = [PALETTE.leaf, PALETTE.leafLight, PALETTE.leafDeep];
     const offsets: Array<[number, number, number, number]> = [
       [0, 2.3, 0, 1.4],
       [0.75, 1.75, 0.3, 0.95],
       [-0.65, 1.85, -0.4, 0.9],
     ];
-    const leafColors = [PALETTE.leaf, PALETTE.leafLight, PALETTE.leafDeep];
-    for (const [tx, tz, s] of trees) {
+    const blobs: Array<[number, number, number, number, number]> = [];
+    trees.forEach((t, ti) => {
       offsets.forEach(([ox, oy, oz, os], j) => {
-        blobs.push([tx + ox * s, oy * s, tz + oz * s, os * s, (j + Math.round(tx)) % 3 < 0 ? 0 : Math.abs((j + Math.round(tx)) % 3)]);
+        blobs.push([t.x + ox, oy, t.z + oz, os, Math.abs(j + ti) % 3]);
       });
-    }
+    });
     const foliage = new THREE.InstancedMesh(leafGeo, leafMat, blobs.length);
-    const color = new THREE.Color();
     blobs.forEach(([x, y, z, s, ci], i) => {
       m.compose(V(x, y, z), q, V(s, s * 0.92, s));
       foliage.setMatrixAt(i, m);
-      color.setHex(leafColors[Math.abs(ci) % 3]!);
+      color.setHex(leafColors[ci]!);
       foliage.setColorAt(i, color);
     });
     foliage.castShadow = true;
     foliage.instanceColor!.needsUpdate = true;
     this.group.add(foliage);
+
+    // Rochers
+    const rocks = objects.filter((o) => o.typeId === 'rocher');
+    const rockGeo = new THREE.DodecahedronGeometry(0.55, 0);
+    const rockMat = new THREE.MeshStandardMaterial({ color: PALETTE.rock, roughness: 1 });
+    const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length);
+    rocks.forEach((r, i) => {
+      q.setFromAxisAngle(V(0, 1, 0), i * 1.3);
+      m.compose(V(r.x, 0.28, r.z), q, V(1, 0.7, 1));
+      rockMesh.setMatrixAt(i, m);
+    });
+    q.identity();
+    rockMesh.castShadow = true;
+    this.group.add(rockMesh);
+    for (const r of rocks) this.solids.push(rockMesh); // occlusion de tap (approx.)
 
     // Buissons
     const bushGeo = new THREE.IcosahedronGeometry(0.62, 1);
@@ -509,27 +589,23 @@ export class LotView {
     bushes.instanceColor!.needsUpdate = true;
     this.group.add(bushes);
 
-    // Fleurs en **bouquets** (jamais éparpillées : ça doit lire comme un jardin)
+    // Fleurs en bouquets
     const flowerGeo = new THREE.IcosahedronGeometry(0.13, 0);
     const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
     const flowerColors = [0xf2a0c0, 0xf2d06a, 0xf5f0e6, 0xf28a6a];
     const flowers: Array<[number, number]> = [];
     const bouquet = (cx: number, cz: number, n: number, seed: number): void => {
       for (let i = 0; i < n; i++) {
-        const a = (seed * 1.7 + i * 2.399) % (Math.PI * 2); // répartition naturelle
+        const a = (seed * 1.7 + i * 2.399) % (Math.PI * 2);
         const r = 0.12 + ((seed * 13 + i * 7) % 9) * 0.032;
         flowers.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
       }
     };
-    // Devanture de la maison
-    const houseBlooms: Array<[number, number, number]> = [
+    const blooms: Array<[number, number, number]> = [
       [-9.6, -1.75, 5],
       [-8.5, -1.85, 4],
       [-4.9, -1.8, 4],
       [-3.8, -1.7, 5],
-    ];
-    // Le long du chemin (de part et d'autre)
-    const pathBlooms: Array<[number, number, number]> = [
       [-4.4, 2.0, 4],
       [-6.9, 3.2, 4],
       [-2.6, 6.5, 5],
@@ -540,8 +616,7 @@ export class LotView {
       [-3.5, 14.7, 4],
       [6.2, 14.4, 4],
     ];
-    houseBlooms.forEach(([x, z, n], i) => bouquet(x, z, n, i + 1));
-    pathBlooms.forEach(([x, z, n], i) => bouquet(x, z, n, i + 7));
+    blooms.forEach(([x, z, n], i) => bouquet(x, z, n, i + 1));
     const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowers.length);
     flowers.forEach(([x, z], i) => {
       const s = 0.85 + ((i * 17) % 7) * 0.07;
@@ -553,30 +628,11 @@ export class LotView {
     flowerMesh.instanceColor!.needsUpdate = true;
     this.group.add(flowerMesh);
 
-    // Rochers
-    const rockGeo = new THREE.DodecahedronGeometry(0.55, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: PALETTE.rock, roughness: 1 });
-    const rocks = new THREE.InstancedMesh(rockGeo, rockMat, 3);
-    const rockSpots: Array<[number, number, number]> = [
-      [6.4, 13.4, 0.8],
-      [-13.6, -12.8, 1.1],
-      [14.2, -13.5, 0.7],
-    ];
-    rockSpots.forEach(([x, z, s], i) => {
-      q.setFromAxisAngle(V(0, 1, 0), i * 1.3);
-      m.compose(V(x, 0.25 * s, z), q, V(s, s * 0.7, s));
-      rocks.setMatrixAt(i, m);
-    });
-    q.identity();
-    rocks.castShadow = true;
-    this.group.add(rocks);
-
-    // Collines lointaines : un horizon qui respire (fini la bande vide)
+    // Collines lointaines
     const hillGeo = new THREE.IcosahedronGeometry(1, 2);
     const hillMat = new THREE.MeshStandardMaterial({ color: 0x5f9068, roughness: 1 });
     const hills = new THREE.InstancedMesh(hillGeo, hillMat, 4);
     const hillSpots: Array<[number, number, number, number, number]> = [
-      // x, z, largeur, hauteur, rotation
       [-95, -60, 58, 16, 0.3],
       [85, -90, 68, 19, 1.2],
       [-75, 100, 52, 14, 2.1],
@@ -591,59 +647,133 @@ export class LotView {
     this.group.add(hills);
   }
 
-  private buildProps(): void {
+  private buildFurniture(objects: readonly PlacedObject[]): void {
     const woodMat = new THREE.MeshStandardMaterial({ color: PALETTE.wood, roughness: 0.9 });
     const woodDeepMat = new THREE.MeshStandardMaterial({ color: PALETTE.woodDeep, roughness: 0.9 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.7, metalness: 0.3 });
 
-    const add = (
-      geo: THREE.BufferGeometry,
-      mat: THREE.Material,
-      x: number,
-      y: number,
-      z: number,
-      parent: THREE.Object3D = this.group,
-    ): THREE.Mesh => {
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
+    const mesh = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
     };
 
-    // Banc au bord du chemin — face à la caméra (on voit l'assise, pas le dossier)
-    const bench = new THREE.Group();
-    bench.position.set(4.8, 0, 9.6);
-    bench.rotation.y = -2.35;
-    add(new THREE.BoxGeometry(1.7, 0.12, 0.55), woodMat, 0, 0.44, 0, bench);
-    const back = add(new THREE.BoxGeometry(1.7, 0.5, 0.1), woodMat, 0, 0.78, 0.26, bench);
-    back.rotation.x = -0.12;
-    add(new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, -0.7, 0.22, 0, bench);
-    add(new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, 0.7, 0.22, 0, bench);
-    this.group.add(bench);
+    for (const obj of objects) {
+      const g = new THREE.Group();
+      g.position.set(obj.x, 0, obj.z);
+      if (obj.rot) g.rotation.y = obj.rot;
+      let interactive = false;
 
-    // Réverbère près du portail (allume la nuit)
-    add(new THREE.CylinderGeometry(0.13, 0.18, 0.3, 8), darkMat, 2.7, 0.15, 14.6);
-    add(new THREE.CylinderGeometry(0.055, 0.08, 2.3, 8), darkMat, 2.7, 1.3, 14.6);
-    this.lampMat = new THREE.MeshStandardMaterial({
-      color: 0xfff2cf,
-      emissive: PALETTE.windowGlow,
-      emissiveIntensity: 0,
-      roughness: 0.4,
-    });
-    add(new THREE.SphereGeometry(0.21, 10, 8), this.lampMat, 2.7, 2.55, 14.6).castShadow = false;
-    add(new THREE.ConeGeometry(0.3, 0.28, 8), darkMat, 2.7, 2.78, 14.6);
+      switch (obj.typeId) {
+        case 'lit': {
+          mesh(g, new THREE.BoxGeometry(1.6, 0.4, 1.9), woodDeepMat, 0, 0.2, 0);
+          mesh(g, new THREE.BoxGeometry(1.5, 0.24, 1.8), new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 1 }), 0, 0.52, 0);
+          mesh(g, new THREE.BoxGeometry(0.55, 0.14, 0.35), new THREE.MeshStandardMaterial({ color: 0xdfe7f5, roughness: 1 }), 0, 0.7, -0.6);
+          interactive = true;
+          break;
+        }
+        case 'frigo': {
+          mesh(g, new THREE.BoxGeometry(0.9, 1.85, 0.9), new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5, metalness: 0.2 }), 0, 0.925, 0);
+          mesh(g, new THREE.BoxGeometry(0.06, 0.5, 0.08), darkMat, 0.32, 1.2, 0.47);
+          mesh(g, new THREE.BoxGeometry(0.86, 0.03, 0.03), darkMat, 0, 1.35, 0.46);
+          interactive = true;
+          break;
+        }
+        case 'douche': {
+          mesh(g, new THREE.BoxGeometry(1.25, 0.14, 1.15), new THREE.MeshStandardMaterial({ color: 0xcfd6dd, roughness: 0.6 }), 0, 0.07, 0);
+          const glass = mesh(
+            g,
+            new THREE.BoxGeometry(0.05, 1.9, 1.15),
+            new THREE.MeshStandardMaterial({ color: 0xbfe0ef, transparent: true, opacity: 0.35, roughness: 0.1 }),
+            -0.58,
+            1.05,
+            0,
+          );
+          glass.castShadow = false;
+          mesh(g, new THREE.BoxGeometry(0.09, 2.0, 0.09), darkMat, 0.55, 1.0, -0.5);
+          mesh(g, new THREE.BoxGeometry(0.3, 0.08, 0.2), darkMat, 0.4, 2.0, -0.42);
+          interactive = true;
+          break;
+        }
+        case 'wc': {
+          mesh(g, new THREE.BoxGeometry(0.5, 0.42, 0.65), new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.4 }), 0, 0.21, 0);
+          mesh(g, new THREE.BoxGeometry(0.5, 0.55, 0.16), new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.4 }), 0, 0.68, -0.32);
+          mesh(g, new THREE.BoxGeometry(0.46, 0.06, 0.6), new THREE.MeshStandardMaterial({ color: 0xd7dbe2, roughness: 0.5 }), 0, 0.45, 0.02);
+          interactive = true;
+          break;
+        }
+        case 'tv': {
+          mesh(g, new THREE.BoxGeometry(1.4, 0.45, 0.4), woodMat, 0, 0.225, 0);
+          const screen = mesh(
+            g,
+            new THREE.BoxGeometry(1.3, 0.78, 0.07),
+            new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.3, emissive: 0x1c2a4a, emissiveIntensity: 0.5 }),
+            0,
+            1.05,
+            0,
+          );
+          screen.castShadow = false;
+          interactive = true;
+          break;
+        }
+        case 'canape': {
+          const sofaMat = new THREE.MeshStandardMaterial({ color: 0x6f83a6, roughness: 0.95 });
+          mesh(g, new THREE.BoxGeometry(1.9, 0.42, 0.85), sofaMat, 0, 0.31, 0);
+          mesh(g, new THREE.BoxGeometry(1.9, 0.55, 0.22), sofaMat, 0, 0.78, -0.32);
+          mesh(g, new THREE.BoxGeometry(0.2, 0.5, 0.85), sofaMat, -0.85, 0.5, 0);
+          mesh(g, new THREE.BoxGeometry(0.2, 0.5, 0.85), sofaMat, 0.85, 0.5, 0);
+          interactive = true;
+          break;
+        }
+        case 'banc': {
+          mesh(g, new THREE.BoxGeometry(1.7, 0.12, 0.55), woodMat, 0, 0.44, 0);
+          const back = mesh(g, new THREE.BoxGeometry(1.7, 0.5, 0.1), woodMat, 0, 0.78, 0.26);
+          back.rotation.x = -0.12;
+          mesh(g, new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, -0.7, 0.22, 0);
+          mesh(g, new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, 0.7, 0.22, 0);
+          interactive = true;
+          break;
+        }
+        case 'reverbere': {
+          mesh(g, new THREE.CylinderGeometry(0.13, 0.18, 0.3, 8), darkMat, 0, 0.15, 0);
+          mesh(g, new THREE.CylinderGeometry(0.055, 0.08, 2.3, 8), darkMat, 0, 1.3, 0);
+          this.lampMat = new THREE.MeshStandardMaterial({
+            color: 0xfff2cf,
+            emissive: PALETTE.windowGlow,
+            emissiveIntensity: 0,
+            roughness: 0.4,
+          });
+          mesh(g, new THREE.SphereGeometry(0.21, 10, 8), this.lampMat, 0, 2.55, 0).castShadow = false;
+          mesh(g, new THREE.ConeGeometry(0.3, 0.28, 8), darkMat, 0, 2.78, 0);
+          break;
+        }
+        case 'boite': {
+          mesh(g, new THREE.BoxGeometry(0.13, 1.0, 0.13), woodDeepMat, 0, 0.5, 0);
+          mesh(g, new THREE.BoxGeometry(0.42, 0.3, 0.62), new THREE.MeshStandardMaterial({ color: PALETTE.roof, roughness: 0.8 }), 0, 1.15, 0);
+          mesh(g, new THREE.BoxGeometry(0.05, 0.2, 0.04), new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.7 }), 0.23, 1.28, -0.15);
+          break;
+        }
+        default:
+          break; // arbres/rochers : gérés par buildVegetation
+      }
 
-    // Boîte aux lettres
-    add(new THREE.BoxGeometry(0.13, 1.0, 0.13), woodDeepMat, -2.7, 0.5, 14.9);
-    add(new THREE.BoxGeometry(0.42, 0.3, 0.62), new THREE.MeshStandardMaterial({ color: PALETTE.roof, roughness: 0.8 }), -2.7, 1.15, 14.9);
-    add(new THREE.BoxGeometry(0.05, 0.2, 0.04), new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.7 }), -2.47, 1.28, 14.75);
+      if (g.children.length === 0) continue; // arbre/rocher : gérés par buildVegetation
+      if (interactive) {
+        g.userData.objId = obj.id;
+        this.furniture.push(g);
+      } else {
+        g.userData.ignore = true;
+        this.solids.push(g);
+      }
+      this.group.add(g);
+    }
   }
 
   // ------------------------------------------------------------- animation
 
-  /** Fait avancer nuages et pollen (appelé quand le temps de jeu avance). */
   advanceTime(simMinutes: number): void {
     this.cloudOffset += simMinutes * 0.05;
     this.pollenTime += simMinutes;
@@ -654,8 +784,7 @@ export class LotView {
     for (let i = 0; i < this.pollenPhase.length; i++) {
       const base = i * 3;
       arr[base] = this.pollenBase[base]! + Math.sin(this.pollenTime * 0.08 + this.pollenPhase[i]!) * 1.2;
-      arr[base + 1] =
-        this.pollenBase[base + 1]! + Math.sin(this.pollenTime * 0.25 + this.pollenPhase[i]!) * 0.45;
+      arr[base + 1] = this.pollenBase[base + 1]! + Math.sin(this.pollenTime * 0.25 + this.pollenPhase[i]!) * 0.45;
       arr[base + 2] = this.pollenBase[base + 2]! + Math.cos(this.pollenTime * 0.06 + this.pollenPhase[i]!) * 1.2;
     }
     pos.needsUpdate = true;
@@ -674,7 +803,6 @@ export class LotView {
     this.clouds.instanceMatrix.needsUpdate = true;
   }
 
-  /** Éclairage selon l'heure de jeu — ciel, soleil, fenêtres, lampes, étoiles. */
   updateLighting(minuteOfDay: number): void {
     const t = minuteOfDay / 1440;
     const sunAngle = (t - 0.25) * Math.PI * 2;
@@ -682,13 +810,11 @@ export class LotView {
     const dusk = 1 - Math.min(1, Math.abs(daylight - 0.22) * 3.2);
     const night = 1 - daylight;
 
-    // Soleil : reste au-dessus de l'horizon (lune douce la nuit)
     this.sun.position.set(Math.cos(sunAngle) * 26, 9 + daylight * 22, 12);
     this.sun.intensity = 0.22 + daylight * 1.55;
     this.sun.color.copy(C_MOON).lerp(C_SUN, daylight).lerp(C_DUSK, dusk * 0.5);
     this.hemi.intensity = 0.3 + daylight * 0.62;
 
-    // Ciel : nuit → crépuscule → jour
     const duskMix = Math.min(1, dusk * 1.15);
     tmpTop.copy(NIGHT_TOP).lerp(DUSK_TOP, duskMix).lerp(DAY_TOP, daylight);
     tmpBottom.copy(NIGHT_BOTTOM).lerp(DUSK_BOTTOM, duskMix).lerp(DAY_BOTTOM, daylight);
@@ -697,10 +823,9 @@ export class LotView {
     if (this.scene.fog) (this.scene.fog as THREE.Fog).color.copy(tmpBottom);
     if (this.scene.background instanceof THREE.Color) this.scene.background.copy(tmpBottom);
 
-    // Vie nocturne : fenêtres, réverbère, étoiles, nuages
     const glow = Math.pow(night, 1.4);
-    this.windowsMat.emissiveIntensity = glow * 1.05;
-    this.lampMat.emissiveIntensity = glow * 1.5;
+    this.windowGlassMat.emissiveIntensity = glow * 1.05;
+    if (this.lampMat) this.lampMat.emissiveIntensity = glow * 1.5;
     this.starMat.opacity = Math.max(0, night - 0.35) * 1.4;
     this.cloudMat.emissiveIntensity = 0.06 + daylight * 0.3;
   }

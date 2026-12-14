@@ -2,11 +2,39 @@
  *  Toute mutation passe par apply(commande) ou step(minutes) (docs/03 §3). */
 
 import { advanceClock, initialClock, type ClockState } from './clock';
-import { decayNeeds, initialNeeds, type Needs } from './needs';
+import { decayNeeds, initialNeeds, type Needs, addNeed } from './needs';
 import { dominantEmotion, refreshMood, type Emotion, type Moodlet } from './mood';
+import {
+  DEFAULT_OBJECTS,
+  findObjectType,
+  findPlaced,
+  type ActionDef,
+  type PlacedObject,
+} from './objects';
+import { buildNav, findPath, nearestWalkable, type NavGrid, type Vec2 } from './nav';
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
 export const SAVE_VERSION = 1;
+
+/** Vitesse de marche en unités par minute de jeu. */
+export const WALK_UNITS_PER_MINUTE = 1.6;
+
+/** Limites du lot jouable (demi-côté). */
+export const LOT_HALF = 15.2;
+
+/** Proximité (unités) pour commencer l'utilisation d'un objet. */
+const USE_DISTANCE = 0.75;
+
+export interface PendingAction {
+  objectId: string;
+  actionId: string;
+}
+
+export interface CurrentAction extends PendingAction {
+  /** Minutes restantes. */
+  remaining: number;
+  total: number;
+}
 
 export interface SimState {
   id: string;
@@ -18,38 +46,46 @@ export interface SimState {
   moodlets: Moodlet[];
   /** Dérivée — recalculée à chaque step. */
   emotion: Emotion;
-  /** Position logique sur le terrain (unités de grille, y = hauteur ignorée). */
+  /** Position logique sur le terrain. */
   x: number;
   z: number;
-  /** Cible de déplacement (null = immobile). */
+  /** Cible finale (direction/regard) — null = immobile. */
   targetX: number | null;
   targetZ: number | null;
+  /** Itinéraire restant à suivre (waypoints). */
+  path: Vec2[];
+  /** Action en attente (chemin vers l'objet en cours). */
+  pending: PendingAction | null;
+  /** Action en cours de réalisation. */
+  current: CurrentAction | null;
+  /** File d'attente d'actions. */
+  queue: PendingAction[];
 }
 
 export interface GameState {
   version: number;
-  /** Minutes absolues depuis le début de la partie (usage moodlets/événements). */
+  /** Minutes absolues depuis le début de la partie. */
   timeMinutes: number;
   clock: ClockState;
-  /** Vitesse : 0 pause, 1 normal, 2 rapide, 3 ultra (multiplieurs dans clock.ts). */
+  /** Vitesse : 0 pause, 1 normal, 2 rapide, 3 ultra. */
   speed: 0 | 1 | 2 | 3;
   sims: SimState[];
-  /** Seed du RNG de la partie — dans la sauvegarde pour rejouabilité. */
+  /** Objets posés sur le lot (serialisés). */
+  objects: PlacedObject[];
+  /** Seed du RNG de la partie. */
   seed: number;
+  /** Grille de navigation — construite après chargement, jamais sérialisée. */
+  nav: NavGrid;
 }
 
 export type Command =
   | { type: 'setSpeed'; speed: 0 | 1 | 2 | 3 }
-  | { type: 'moveSim'; simId: string; x: number; z: number }
-  | { type: 'moveSimTo'; simId: string; x: number; z: number };
-
-/** Limites du lot jouable (demi-côté :32 unités de large). */
-export const LOT_HALF = 15.2;
-
-/** Vitesse de marche en unités par minute de jeu (1,6 u/min ≈ pas naturel). */
-export const WALK_UNITS_PER_MINUTE = 1.6;
+  | { type: 'moveSimTo'; simId: string; x: number; z: number }
+  | { type: 'enqueueAction'; simId: string; objectId: string; actionId: string }
+  | { type: 'cancelActions'; simId: string };
 
 export function createInitialState(seed: number, playerName = 'Alex'): GameState {
+  const objects = DEFAULT_OBJECTS.map((o) => ({ ...o, use: { ...o.use } }));
   const sim: SimState = {
     id: 'sim-1',
     nom: playerName,
@@ -62,6 +98,10 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     z: 4,
     targetX: null,
     targetZ: null,
+    path: [],
+    pending: null,
+    current: null,
+    queue: [],
   };
   return {
     version: SAVE_VERSION,
@@ -69,7 +109,9 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     clock: initialClock(),
     speed: 1,
     sims: [sim],
+    objects,
     seed,
+    nav: buildNav(objects),
   };
 }
 
@@ -77,36 +119,97 @@ export function findSim(state: GameState, simId: string): SimState | undefined {
   return state.sims.find((s) => s.id === simId);
 }
 
+/** Définition d'une action pour un objet posé (null si inconnue). */
+export function actionFor(objects: readonly PlacedObject[], objectId: string, actionId: string): { def: ActionDef; placed: PlacedObject } | null {
+  const placed = findPlaced(objects, objectId);
+  if (!placed) return null;
+  const type = findObjectType(placed.typeId);
+  const def = type.actions.find((a) => a.id === actionId);
+  if (!def) return null;
+  return { def, placed };
+}
+
+// ------------------------------------------------------------------ commandes
+
 /** Point d'entrée unique des mutations externes (UI, IA). */
 export function apply(state: GameState, cmd: Command): void {
   switch (cmd.type) {
     case 'setSpeed':
       state.speed = cmd.speed;
       break;
-    case 'moveSim': {
+    case 'moveSimTo': {
       const sim = findSim(state, cmd.simId);
-      if (sim) {
-        sim.x = clampLot(cmd.x);
-        sim.z = clampLot(cmd.z);
+      if (!sim) break;
+      // Un déplacement joueur annule les actions en cours et la file.
+      cancelActionsOf(sim);
+      const x = Math.max(-LOT_HALF, Math.min(LOT_HALF, cmd.x));
+      const z = Math.max(-LOT_HALF, Math.min(LOT_HALF, cmd.z));
+      // Le point exact du tap peut être dans un obstacle : on vise le
+      // marchable le plus proche (bord de lot, meuble, arbre…).
+      const goal = nearestWalkable(state.nav, x, z);
+      const path = goal ? findPath(state.nav, { x: sim.x, z: sim.z }, goal) : [];
+      if (goal && path.length > 0) {
+        sim.path = path;
+        sim.targetX = goal.x;
+        sim.targetZ = goal.z;
+      } else {
         sim.targetX = null;
         sim.targetZ = null;
       }
       break;
     }
-    case 'moveSimTo': {
+    case 'enqueueAction': {
       const sim = findSim(state, cmd.simId);
-      if (sim) {
-        sim.targetX = clampLot(cmd.x);
-        sim.targetZ = clampLot(cmd.z);
-      }
+      if (!sim) break;
+      const found = actionFor(state.objects, cmd.objectId, cmd.actionId);
+      if (!found) break;
+      sim.queue.push({ objectId: cmd.objectId, actionId: cmd.actionId });
+      pump(state, sim);
+      break;
+    }
+    case 'cancelActions': {
+      const sim = findSim(state, cmd.simId);
+      if (sim) cancelActionsOf(sim);
       break;
     }
   }
 }
 
-function clampLot(v: number): number {
-  return Math.max(-LOT_HALF, Math.min(LOT_HALF, v));
+function cancelActionsOf(sim: SimState): void {
+  sim.queue.length = 0;
+  sim.pending = null;
+  sim.current = null;
+  sim.path = [];
+  sim.targetX = null;
+  sim.targetZ = null;
 }
+
+/** Prend la prochaine action de la file et lance le chemin vers l'objet. */
+function pump(state: GameState, sim: SimState): void {
+  if (sim.current || sim.pending || sim.queue.length === 0) return;
+  const next = sim.queue.shift()!;
+  const found = actionFor(state.objects, next.objectId, next.actionId);
+  if (!found) {
+    pump(state, sim); // action invalide : on enchaîne avec la suivante
+    return;
+  }
+  const goal = nearestWalkable(state.nav, found.placed.use.x, found.placed.use.z);
+  const path = goal ? findPath(state.nav, { x: sim.x, z: sim.z }, goal) : [];
+  if (path.length === 0 && !isNearUse(sim, found.placed.use)) {
+    pump(state, sim); // inaccessible : on abandonne cette action
+    return;
+  }
+  sim.pending = next;
+  sim.path = path;
+  sim.targetX = goal ? goal.x : found.placed.use.x;
+  sim.targetZ = goal ? goal.z : found.placed.use.z;
+}
+
+function isNearUse(sim: SimState, use: Vec2): boolean {
+  return Math.hypot(sim.x - use.x, sim.z - use.z) <= USE_DISTANCE;
+}
+
+// ------------------------------------------------------------------- simulation
 
 /** Avance la simulation de `minutes` de jeu (appelé par la boucle principale). */
 export function step(state: GameState, minutes: number): void {
@@ -115,30 +218,85 @@ export function step(state: GameState, minutes: number): void {
   state.clock = advanceClock(state.clock, minutes);
   for (const sim of state.sims) {
     decayNeeds(sim.besoins, minutes);
-    moveToward(sim, minutes);
+    followPath(state, sim, minutes);
+    if (sim.current) tickAction(state, sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
   }
 }
 
-/** Déplacement continu vers la cible (aucun dépassement). */
-function moveToward(sim: SimState, minutes: number): void {
-  if (sim.targetX === null || sim.targetZ === null) return;
-  const dx = sim.targetX - sim.x;
-  const dz = sim.targetZ - sim.z;
-  const dist = Math.hypot(dx, dz);
-  const maxStep = WALK_UNITS_PER_MINUTE * minutes;
-  if (dist <= maxStep) {
-    sim.x = sim.targetX;
-    sim.z = sim.targetZ;
+function followPath(state: GameState, sim: SimState, minutes: number): void {
+  if (sim.path.length === 0) {
+    if (sim.pending && !sim.current) tryStartPending(state, sim);
+    return;
+  }
+  let budget = WALK_UNITS_PER_MINUTE * minutes;
+  while (budget > 0 && sim.path.length > 0) {
+    const wp = sim.path[0]!;
+    const dx = wp.x - sim.x;
+    const dz = wp.z - sim.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist <= budget) {
+      sim.x = wp.x;
+      sim.z = wp.z;
+      budget -= dist;
+      sim.path.shift();
+    } else {
+      sim.x += (dx / dist) * budget;
+      sim.z += (dz / dist) * budget;
+      budget = 0;
+    }
+  }
+  if (sim.path.length === 0) {
     sim.targetX = null;
     sim.targetZ = null;
-  } else if (dist > 1e-9) {
-    sim.x += (dx / dist) * maxStep;
-    sim.z += (dz / dist) * maxStep;
+    if (sim.pending && !sim.current) tryStartPending(state, sim);
   }
 }
 
-/** Durée de vie d'un jour de jeu complet (réinitialise les compteurs d'âge). */
+function tryStartPending(state: GameState, sim: SimState): void {
+  const pending = sim.pending;
+  if (!pending) return;
+  const found = actionFor(state.objects, pending.objectId, pending.actionId);
+  if (!found || !isNearUse(sim, found.placed.use)) {
+    // Jamais arrivé (ou objet disparu) : on abandonne proprement
+    sim.pending = null;
+    sim.targetX = null;
+    sim.targetZ = null;
+    pump(state, sim);
+    return;
+  }
+  sim.current = {
+    objectId: pending.objectId,
+    actionId: pending.actionId,
+    remaining: found.def.durationMin,
+    total: found.def.durationMin,
+  };
+  sim.pending = null;
+}
+
+function tickAction(state: GameState, sim: SimState, minutes: number): void {
+  const cur = sim.current!;
+  const found = actionFor(state.objects, cur.objectId, cur.actionId);
+  if (!found) {
+    sim.current = null;
+    pump(state, sim);
+    return;
+  }
+  // Effets répartis proportionnellement au temps passé
+  const progress = Math.min(minutes, cur.remaining) / cur.total;
+  for (const [key, total] of Object.entries(found.def.effects)) {
+    if (typeof total === 'number') {
+      addNeed(sim.besoins, key as keyof Needs, total * progress);
+    }
+  }
+  cur.remaining -= minutes;
+  if (cur.remaining <= 0) {
+    sim.current = null;
+    pump(state, sim);
+  }
+}
+
+/** Durée de vie d'un jour de jeu complet (reset des compteurs d'âge). */
 export function onNewDay(state: GameState): void {
   for (const sim of state.sims) sim.ageDays += 1;
 }

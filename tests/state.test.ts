@@ -93,12 +93,13 @@ describe('GameState : commandes et step', () => {
     expect(state.speed).toBe(3);
   });
 
-  it('moveSim déplace le Sim si le bloc existe, ignore sinon', () => {
+  it('un identifiant de Sim inconnu est ignoré sans planter', () => {
     const state = createInitialState(1);
-    apply(state, { type: 'moveSim', simId: 'sim-1', x: 10, z: 3 });
-    expect(findSim(state, 'sim-1')!.x).toBe(10);
-    apply(state, { type: 'moveSim', simId: 'inconnu', x: 0, z: 0 });
+    apply(state, { type: 'moveSimTo', simId: 'inconnu', x: 5, z: 5 });
+    apply(state, { type: 'enqueueAction', simId: 'inconnu', objectId: 'o-frigo', actionId: 'manger' });
+    apply(state, { type: 'cancelActions', simId: 'inconnu' });
     expect(state.sims).toHaveLength(1);
+    expect(state.sims[0]!.path).toHaveLength(0);
   });
 
   it('état sérialisable (snapshot de sauvegarde)', () => {
