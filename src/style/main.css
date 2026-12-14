@@ -181,6 +181,9 @@ body {
 .sim-card {
   width: min(430px, calc(100vw - 24px));
   padding: 7px 12px 9px;
+  /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
+     sol et le Sim se met à marcher au lieu de dérouler les besoins). */
+  pointer-events: auto;
 }
 
 .sim-grab {
@@ -572,6 +575,9 @@ body {
   box-shadow: var(--shadow);
   padding: 10px 12px 12px;
   z-index: 5;
+  /* Le panneau absorbe ses taps (ne pas laisser un tap de menu traverser
+     jusqu'au sol et déplacer le Sim). */
+  pointer-events: auto;
   animation: sheet-up 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);

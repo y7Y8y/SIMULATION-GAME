@@ -215,6 +215,30 @@ miniaturiser, barres latérales ou déroulantes, p'tits icônes », et surtout :
 **Conséquences** : les besoins sont repliés au chargement (tap pour les voir) ;
 la file se vide en tournant — la ✕ de l'action annule tout (fichier compris).
 
+## D16 — Porte automatique type Sims + taps HUD captés + gestes alignés Sims Mobile (2026-12-13)
+**Retour** : « la porte est toujours ouverte ? pourquoi ? », « on peut pas
+déplacer le cadre », « la barre des besoins… on veut la dérouler et ça se
+déplace » + demande de recherche des commandes caméra des Sims.
+**Recherche** (Sims Mobile / FreePlay / MySims / Sims 4) :
+- **Mobile (la référence)** : **un doigt = déplacer** la vue, **pincer =
+  zoom**, **deux doigts (torsion/glissé) = pivoter** ; MySims : deux doigts
+  maintenus = reset caméra.
+- **Sims 4 PC** : glisser gauche = déplacer, molette = zoom, Q/E ou clic
+  droit = pivoter, **Entrée/N = centrer sur le Sim**.
+→ Notre mapping est **déjà aligné** sur la référence mobile ; on reaffiche
+l'aide (`sim.hint.camera.v2`) avec cette formulation.
+**Choix** :
+- **Porte d'entrée automatique** (type Sims) : **fermée par défaut**, elle
+  s'ouvre quand le Sim approche (≈2,4 m) et se referme derrière lui. Charnière
+  à l'arête de l'ouverture, feuille calée derrière le plan du mur → aucun
+  angle de balayage n'entre dans la maçonnerie ; le trou reste marchable
+  (le path ne dépend jamais de la porte). Masquée en coupe (comme le toit).
+- **Fiche Sim : le tap traversait** — `#hud` n'autorise que les boutons, le
+  tap sur l'en-tête tombait jusqu'au sol et **faisait marcher le Sim** au lieu
+  de dérouler les besoins → `.sim-card` et `.object-sheet` captent leurs taps.
+**Conséquences** : plus aucun tap « fantôme » sur les panneaux ; la porte peut
+cligner brièvement si le Sim spawn dessus (path inchangé).
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - **Orientation canapé ↔ télé** : le canapé regarde la porte (layout actuel) ;

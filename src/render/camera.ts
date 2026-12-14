@@ -203,8 +203,14 @@ export class OrbitCamera {
 
   private onTouchMove = (e: TouchEvent): void => {
     e.preventDefault();
-    if (e.touches.length === 1 && this.lastTouch) {
+    if (e.touches.length === 1) {
       const t = e.touches[0]!;
+      // Baseline manquante (touchstart raté) : on se cale sur la position
+      // courante — le prochain move déplacera la vue, jamais de blocage.
+      if (!this.lastTouch) {
+        this.lastTouch = { x: t.clientX, y: t.clientY };
+        return;
+      }
       const dx = t.clientX - this.lastTouch.x;
       const dy = t.clientY - this.lastTouch.y;
       this.lastTouch = { x: t.clientX, y: t.clientY };

@@ -113,6 +113,8 @@ export class LotView {
   private readonly solids: THREE.Object3D[] = [];
   private lampMat!: THREE.MeshStandardMaterial;
   private windowGlassMat!: THREE.MeshStandardMaterial;
+  /** Porte d'entrée : fermée par défaut, s'ouvre quand le Sim approche. */
+  private doorHinge!: THREE.Group;
   private readonly cloudMat: THREE.MeshStandardMaterial;
   private readonly clouds: THREE.InstancedMesh;
   private readonly cloudSeeds: CloudSeed[];
@@ -487,20 +489,23 @@ export class LotView {
     // seul trait, même en coupe (comme l'encadrement, il tient au seuil).
     addStatic(new THREE.BoxGeometry(1.4, 0.16, 0.05), trimWhite, -6, 2.92, -2.38);
 
-    // Porte OUVERTE posée à plat contre le mur intérieur (hors des cellules
-    // de marche) : avant, la feuille sortait dans le jardin en travers du
-    // chemin — le Sim la traversait en entrant.
+    // Porte d'entrée : FERMÉE par défaut, elle s'ouvre toute seule quand le
+    // Sim approche (comme dans The Sims) et se referme derrière lui. Le trou
+    // de porte reste toujours marchable — la porte ne bloque jamais le path.
+    // Charnière à l'arête gauche de l'ouverture, feuille calée derrière le
+    // plan du mur : aucun angle de balayage n'entre dans la maçonnerie.
     const doorHinge = new THREE.Group();
-    doorHinge.position.set(-6.79, 0, -2.67);
-    doorHinge.rotation.y = Math.PI;
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.13), doorMat);
-    panel.position.set(0.55, 1.35, 0);
+    doorHinge.position.set(-6.67, 0, -2.67);
+    doorHinge.rotation.y = 0; // fermée : le feuille remplit l'ouverture
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.34, 2.06, 0.13), doorMat);
+    panel.position.set(0.67, 1.31, 0);
     panel.castShadow = true;
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), trimMat);
-    knob.position.set(1.0, 1.3, 0.09);
+    knob.position.set(1.22, 1.15, 0.09);
     doorHinge.add(panel, knob);
     doorHinge.userData.ignore = true;
     this.group.add(doorHinge);
+    this.doorHinge = doorHinge;
 
     // Toit + cheminée (groupe unique : disparaît en coupe)
     this.roof.userData.ignore = true;
@@ -591,6 +596,9 @@ export class LotView {
 
   private updateCutawayInternals(cut: boolean, camera: THREE.Camera | null): void {
     this.roof.visible = !cut;
+    // La porte suit le toit en coupe : elle ne flotte pas devant un mur devenu
+    // fantôme.
+    if (this.doorHinge) this.doorHinge.visible = !cut;
     for (const w of this.walls) {
       let facing = false;
       if (cut && camera) {
@@ -1087,6 +1095,24 @@ export class LotView {
       this.clouds.setMatrixAt(i, m);
     });
     this.clouds.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Porte d'entrée : ouvre à l'approche du Sim (≈2,4 m), se referme
+   *  derrière lui — comportement The Sims. Renvoie true si elle a bougé. */
+  updateDoor(dt: number, simX: number, simZ: number): boolean {
+    if (!this.doorHinge) return false;
+    const dx = simX + 6; // centre de l'ouverture : (-6, -2,5)
+    const dz = simZ + 2.5;
+    const target = dx * dx + dz * dz < 2.4 * 2.4 ? Math.PI : 0;
+    const cur = this.doorHinge.rotation.y;
+    const diff = target - cur;
+    if (Math.abs(diff) < 0.003) {
+      if (cur === target) return false;
+      this.doorHinge.rotation.y = target;
+      return true;
+    }
+    this.doorHinge.rotation.y = cur + diff * Math.min(1, dt * 5);
+    return true;
   }
 
   updateLighting(minuteOfDay: number): void {

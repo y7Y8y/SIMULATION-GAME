@@ -286,6 +286,12 @@ export class GameApp {
     }
     this.cutActive = this.lot.cutawayActive;
 
+    // Porte d'entrée : s'ouvre à l'approche du Sim, se referme derrière.
+    if (simCam && this.lot.updateDoor(dt, simCam.x, simCam.z)) {
+      this.dirty = true;
+      this.gameRenderer.markShadowsDirty();
+    }
+
     // 2bis. Feedback : anneau vert sur l'objet focalisé + marqueur du tap
     const sim0 = this.state.sims[0];
     const focusId = this.sheetObjId ?? sim0?.current?.objectId ?? sim0?.pending?.objectId ?? null;

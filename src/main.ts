@@ -106,14 +106,15 @@ async function boot(): Promise<void> {
     setTimeout(() => bootScreen.remove(), 500);
   }
 
-  // Aide caméra (une seule fois) : le mapping des gestes.
+  // Aide caméra (une seule fois) : le mapping des gestes, dans l'ordre où
+  // on les utilise — aligné sur les Sims Mobile / FreePlay.
   try {
-    if (!localStorage.getItem('sim.hint.camera.v1')) {
-      localStorage.setItem('sim.hint.camera.v1', '1');
+    if (!localStorage.getItem('sim.hint.camera.v2')) {
+      localStorage.setItem('sim.hint.camera.v2', '1');
       setTimeout(() => {
         const portrait = window.innerHeight > window.innerWidth;
         app.showToast(
-          'Un doigt = déplacer la vue · deux doigts = pivoter · pincer = zoom · 🎯 ou tap sur le Sim = centrage' +
+          'Glisse un doigt = déplacer la vue · deux doigts = pivoter · pince = zoom · 🎯 = centrer sur le Sim' +
             (portrait ? ' · 📱 paysage = champ plus large' : ''),
           8000,
         );
