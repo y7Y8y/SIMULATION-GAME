@@ -163,6 +163,9 @@ body {
   font-weight: 650;
   min-width: 42px;
   min-height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
@@ -192,6 +195,16 @@ body {
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.22);
   margin: 0 auto 6px;
+  transition: background 0.3s ease;
+}
+
+/* Alerte besoin sur la poignée (fiche repliée) — repérable d'un coup d'œil. */
+.sim-grab[data-state='jaune'] {
+  background: var(--warn);
+}
+
+.sim-grab[data-state='rouge'] {
+  background: var(--bad);
 }
 
 .sim-header {
@@ -479,6 +492,7 @@ body {
 /* ---------- Ligne d'action (M1) : progression + annulation ---------- */
 .action-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 7px;
@@ -538,17 +552,7 @@ body {
   background: rgba(242, 109, 109, 0.4);
 }
 
-/* File d'actions en attente : petites icônes carrées. */
-.queue-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 6px;
-}
-
-.queue-row[hidden] {
-  display: none;
-}
+/* Pastilles de file : dans la ligne d'action (une seule rangée). */
 
 .q-chip {
   display: grid;

@@ -6,7 +6,7 @@
  *  - le shell et les ressources de1re page sont pré-cachés sur demande
  *    (message 'precache' envoyé par l'app une fois la page contrôlée).
  */
-const CACHE_VERSION = 'sim-v18';
+const CACHE_VERSION = 'sim-v19';
 const SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -8,6 +8,7 @@ export interface ActionDef {
   id: string;
   label: string;
   /** Icône emoji (feuille d'actions, ligne d'action). */
+  /** Clé de glyphe dessiné (GLYPHS du HUD) — jamais d'emoji. */
   icon?: string;
   /** Durée en minutes de jeu. */
   durationMin: number;
@@ -79,8 +80,8 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'manger', label: 'Manger', icon: '🍽️', durationMin: 30, effects: { faim: 45 } },
-      { id: 'encas', label: 'Prendre un encas', icon: '🥪', durationMin: 10, effects: { faim: 18 } },
+      { id: 'manger', label: 'Manger', icon: 'repas', durationMin: 30, effects: { faim: 45 } },
+      { id: 'encas', label: 'Prendre un encas', icon: 'encas', durationMin: 10, effects: { faim: 18 } },
     ],
   },
   lit: {
@@ -91,8 +92,8 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'dormir', label: 'Dormir', icon: '😴', durationMin: 420, effects: { energie: 100, confort: 25 } },
-      { id: 'sieste', label: 'Faire une sieste', icon: '💤', durationMin: 120, effects: { energie: 45 } },
+      { id: 'dormir', label: 'Dormir', icon: 'lit', durationMin: 420, effects: { energie: 100, confort: 25 } },
+      { id: 'sieste', label: 'Faire une sieste', icon: 'lit', durationMin: 120, effects: { energie: 45 } },
     ],
   },
   douche: {
@@ -103,7 +104,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'seDoucher', label: 'Se doucher', icon: '🚿', durationMin: 25, effects: { hygiene: 90, confort: 8 } },
+      { id: 'seDoucher', label: 'Se doucher', icon: 'douche', durationMin: 25, effects: { hygiene: 90, confort: 8 } },
     ],
   },
   wc: {
@@ -113,7 +114,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     d: 0.8,
     solid: true,
     inside: true,
-    actions: [{ id: 'toilettes', label: 'Aller aux toilettes', icon: '🚽', durationMin: 6, effects: { vessie: 100 } }],
+    actions: [{ id: 'toilettes', label: 'Aller aux toilettes', icon: 'wc', durationMin: 6, effects: { vessie: 100 } }],
   },
   tv: {
     typeId: 'tv',
@@ -123,7 +124,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'tv', label: 'Regarder la télé', icon: '📺', durationMin: 90, effects: { divertissement: 65, confort: 5 } },
+      { id: 'tv', label: 'Regarder la télé', icon: 'tv', durationMin: 90, effects: { divertissement: 65, confort: 5 } },
     ],
   },
   canape: {
@@ -134,7 +135,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'asseoir', label: "S'asseoir", icon: '🪑', durationMin: 45, effects: { confort: 45, divertissement: 10 } },
+      { id: 'asseoir', label: "S'asseoir", icon: 'chaise', durationMin: 45, effects: { confort: 45, divertissement: 10 } },
     ],
   },
   banc: {
@@ -145,7 +146,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: false,
     actions: [
-      { id: 'asseoir', label: "S'asseoir", icon: '🪑', durationMin: 45, effects: { confort: 40, divertissement: 8 } },
+      { id: 'asseoir', label: "S'asseoir", icon: 'chaise', durationMin: 45, effects: { confort: 40, divertissement: 8 } },
     ],
   },
   // Décor bloquant (pas d'action)

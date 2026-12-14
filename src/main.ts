@@ -107,11 +107,11 @@ async function boot(): Promise<void> {
   }
 
   // Version chargée (une fois par version) : preuve visible que le nouveau
-  // build tourne — les stats affichent aussi « · v17 ».
+  // build tourne — les stats affichent aussi « · v19 ».
   try {
-    if (localStorage.getItem('sim.build') !== 'v18') {
-      localStorage.setItem('sim.build', 'v18');
-      setTimeout(() => app.showToast('Version sim-v18 chargée', 2400), 600);
+    if (localStorage.getItem('sim.build') !== 'v19') {
+      localStorage.setItem('sim.build', 'v19');
+      setTimeout(() => app.showToast('Version sim-v19 chargée', 2400), 600);
     }
   } catch {
     // stockage indisponible : rien
@@ -125,8 +125,8 @@ async function boot(): Promise<void> {
       setTimeout(() => {
         const portrait = window.innerHeight > window.innerWidth;
         app.showToast(
-          'Glisse un doigt = déplacer la vue · deux doigts = pivoter · pince = zoom · 🎯 = centrer sur le Sim' +
-            (portrait ? ' · 📱 paysage = champ plus large' : ''),
+          'Glisse un doigt = déplacer la vue · deux doigts = pivoter · pince = zoom · le bouton cible = centrage sur le Sim' +
+            (portrait ? ' · en paysage, champ plus large' : ''),
           8000,
         );
       }, 4000);

@@ -254,6 +254,33 @@ elles toutes s'annulent ? »
 l'autoHold de60 min est conservé à l'annulation (l'autonomie ne rejoue pas
 l'action annulée).
 
+## D18 — Interface alignée Sims 4 : zéro emoji, glyphes dessinés, file dans la fiche (2026-12-13)
+**Retour** : « les emojis et symboles (bouton pause…) ne sont pas propres à
+notre jeu », « avancement et temps rétractables ? ou avec les aspects
+d'Alex ? », « comment c'est disposé dans Sims 4 ? »
+**Recherche (IGN, GameFAQs, guide EA)** — disposition Sims 4 :
+- **file d'actions en bas à gauche** : action en cours + file au-dessus,
+  **annulation au tap sur l'icône** ;
+- **portrait + humeur + moodlets** juste à droite de la file ;
+- **contrôles de temps + heure au centre bas, toujours visibles** (jamais
+  repliés) ;
+- **panneaux (besoins…) en bas à droite** : boutons-icônes qui **changent de
+  couleur quand un besoin est critique** (indicateur sans ouvrir le panneau) ;
+- **zéro emoji** dans l'interface : glyphes vectoriels.
+**Choix (adaptés mobile)** :
+- **Pause/vitesses en glyphes SVG** (pause + 1/2/3 triangles, comme TS4) ;
+  **icônes d'action = clés de glyphes dessinés** (assiette, sandwich, lit,
+  douche, goutte, écran, chaise) — les emojis venaient des données, plus
+  aucun dans l'UI ni dans l'aide.
+- **File + progression sur une seule ligne dans la fiche** (même catégorie
+  que les besoins, repliable au tap de l'en-tête) : `[libellé][progression]
+  [✕][pastilles]`.
+- **Temps toujours visible** (fidèle à TS4) ; la **poignée de la fiche prend
+  la couleur du besoin le plus bas** (vert/orange/rouge) : alerte TS4-style
+  même fiche repliée.
+**Conséquences** : `icon` des données = clé de glyphe (plus un emoji) ;
+`.queue-row` supprimé (pastilles dans la ligne d'action).
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - **Orientation canapé ↔ télé** : le canapé regarde la porte (layout actuel) ;

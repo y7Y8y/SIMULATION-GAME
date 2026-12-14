@@ -1,7 +1,9 @@
-/** HUD paysage : horloge, vitesses, portrait, 8 besoins, émotion,
- *  ligne d'action (annulable) et feuille d'actions d'un objet.
+/** HUD : horloge, vitesses, portrait, 8 besoins, émotion, ligne d'action
+ *  (libellé + progression + ✕ + pastilles de file) et feuille d'actions.
  *  DOM pur — lecture de l'état uniquement (docs/03 §3).
- *  Mises à jour différées : on ne touche au DOM que si une valeur affichée change. */
+ *  Mises à jour différées : on ne touche au DOM que si une valeur affichée
+ *  change. Zéro emoji : glyphes vectoriels dessinés (identité du jeu,
+ *  disposition inspirée des Sims 4 — voir docs/05 D18). */
 
 import { formatTime } from '../sim/clock';
 import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
@@ -37,10 +39,29 @@ const EMOTION_LABELS: Record<Emotion, string> = {
   ennuyeux: 'Ennuyé',
 };
 
-const SPEED_LABELS = ['⏸', '1×', '3×', '8×'] as const;
+/** Vitesses : glyphes type Sims 4 (pause + 1/2/3 triangles), pas d'emoji. */
+const SPEED_SVG: readonly string[] = [
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><rect x="3.6" y="2.8" width="3" height="10.4" rx="1"/><rect x="9.4" y="2.8" width="3" height="10.4" rx="1"/></svg>',
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M4.6 3v10l8-5z"/></svg>',
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M2.2 3.4v9.2l5.6-4.6zM8.4 3.4v9.2l5.6-4.6z"/></svg>',
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M0.9 3.8v8.4l4.4-4.2zM5.8 3.8v8.4l4.4-4.2zM10.7 3.8v8.4l4.4-4.2z"/></svg>',
+];
+const SPEED_NAMES: readonly string[] = ['Pause', 'Vitesse 1×', 'Vitesse 3×', 'Vitesse 8×'];
 
-/** Couleurs d'humeur — carré + texte (une pastille par émotion ? non :
- *  on garde un point carré discret, la typo fait le reste). */
+/** Glyphes d'action — clés posées dans `icon` (src/sim/objects.ts). */
+const GLYPH_ATTRS =
+  'viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
+const GLYPHS: Record<string, string> = {
+  repas: `<svg ${GLYPH_ATTRS}><circle cx="8" cy="8" r="5.4"/><circle cx="8" cy="8" r="2.7"/></svg>`,
+  encas: `<svg ${GLYPH_ATTRS}><path d="M2.6 12.6h10.8L8 3.4z"/><path d="M4.9 9.6h6.2"/></svg>`,
+  lit: `<svg ${GLYPH_ATTRS}><path d="M2.6 12.6V5.6M2.6 9.8h10.8v2.8M13.4 9.8v2.8M4.2 9.8V8h3v1.8"/></svg>`,
+  douche: `<svg ${GLYPH_ATTRS}><path d="M8 2.4v1.8M4.6 7.6Q8 3.4 11.4 7.6M4.6 7.6h6.8M6.2 9.8v1.5M8 10.2v1.8M9.8 9.8v1.5"/></svg>`,
+  wc: `<svg ${GLYPH_ATTRS}><path d="M8 2.8c2.7 3.4 4.1 5.6 4.1 7.4a4.1 4.1 0 0 1-8.2 0c0-1.8 1.4-4 4.1-7.4z"/></svg>`,
+  tv: `<svg ${GLYPH_ATTRS}><rect x="2.4" y="3.8" width="11.2" height="7.2" rx="1.2"/><path d="M6 13.4h4"/></svg>`,
+  chaise: `<svg ${GLYPH_ATTRS}><path d="M4.6 3.6v9.2M4.6 8.6h6.8M11.4 8.6v4.2"/></svg>`,
+};
+
+/** Couleurs d'humeur — carré + texte (pas de pastille). */
 const EMOTION_COLORS: Record<Emotion, string> = {
   bien: '#9db8ff',
   content: '#6fe3b4',
@@ -72,6 +93,7 @@ export interface ActionChoice {
   id: string;
   label: string;
   durationMin: number;
+  /** Clé de glyphe (GLYPHS) — jamais un emoji. */
   icon?: string | undefined;
 }
 
@@ -84,7 +106,7 @@ export class Hud {
   private readonly moodDot: HTMLElement;
   private readonly nameEl: HTMLElement;
   private readonly avatarEl: HTMLElement;
-  private readonly queueRow: HTMLElement;
+  private readonly grabEl: HTMLElement;
   private readonly speedButtons: HTMLButtonElement[];
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
@@ -101,7 +123,7 @@ export class Hud {
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
-  /** Recentrage caméra sur le Sim (bouton 🎯). */
+  /** Recentrage caméra sur le Sim (bouton cible). */
   onCenterSim: (() => void) | null = null;
 
   // Cache des valeurs affichées (DOM write seulement si changement)
@@ -111,7 +133,7 @@ export class Hud {
   private lastEmotion = '';
   private lastInitial = '';
   private lastActionKey = '';
-  private lastQueueKey = '';
+  private lastGrabState = '';
   private readonly lastNeeds = new Map<NeedKey, string>();
 
   constructor(root: HTMLElement) {
@@ -129,12 +151,12 @@ export class Hud {
     clock.append(this.clockIcon, clockText);
 
     const speeds = el('div', 'card speed-controls');
-    this.speedButtons = SPEED_LABELS.map((label, i) => {
+    this.speedButtons = SPEED_SVG.map((svg, i) => {
       const b = document.createElement('button');
       b.className = 'speed-btn';
       b.type = 'button';
-      b.textContent = label;
-      b.setAttribute('aria-label', `Vitesse ${label}`);
+      b.innerHTML = svg;
+      b.setAttribute('aria-label', SPEED_NAMES[i] ?? 'Vitesse');
       b.addEventListener('click', () => this.onSpeedChange?.(i as 0 | 1 | 2 | 3));
       speeds.append(b);
       return b;
@@ -143,8 +165,9 @@ export class Hud {
 
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
-    // Poignée : signale que la fiche se déroule (besoins) au tap.
-    const grab = el('div', 'sim-grab');
+    // Poignée : se déroule les besoins au tap — et prend la couleur du
+    // besoin le plus bas (alerte type Sims 4, fiche repliée).
+    this.grabEl = el('div', 'sim-grab');
     const header = el('div', 'sim-header');
     this.avatarEl = el('span', 'avatar-dot', '');
     const titleBlock = el('div', 'sim-title');
@@ -174,11 +197,7 @@ export class Hud {
 
     this.actionLine = el('div', 'action-line');
     this.actionLine.hidden = true;
-    // File d'actions : les taps s'empilent déjà dans le moteur — on affiche
-    // enfin la suite sous forme de petites icônes.
-    this.queueRow = el('div', 'queue-row');
-    this.queueRow.hidden = true;
-    simCard.append(grab, header, this.actionLine, this.queueRow, needs);
+    simCard.append(this.grabEl, header, this.actionLine, needs);
     bottom.append(simCard);
 
     this.debugEl = el('div', 'debug-stats', '');
@@ -249,8 +268,10 @@ export class Hud {
       this.emotionEl.style.color = color;
       this.moodDot.style.background = color;
     }
+    let worst = 100;
     for (const key of NEED_KEYS) {
       const v = sim.besoins[key];
+      if (v < worst) worst = v;
       const w = `${Math.round(v)}`;
       if (this.lastNeeds.get(key) === w) continue;
       this.lastNeeds.set(key, w);
@@ -259,6 +280,12 @@ export class Hud {
       fill.style.width = `${w}%`;
       const st = needState(v);
       if (row.dataset.state !== st) row.dataset.state = st;
+    }
+    // Poignée = alerte besoin (indicateur TS4-style fiche repliée).
+    const grabState = needState(worst);
+    if (grabState !== this.lastGrabState) {
+      this.lastGrabState = grabState;
+      this.grabEl.dataset.state = grabState;
     }
 
     this.renderActionLine(state);
@@ -273,28 +300,6 @@ export class Hud {
       return;
     }
 
-    // File d'attente : petites icônes (une par action empilée).
-    const queueKey = sim.queue.map((q) => `${q.objectId}:${q.actionId}`).join('|');
-    if (queueKey !== this.lastQueueKey) {
-      this.lastQueueKey = queueKey;
-      this.queueRow.innerHTML = '';
-      for (const q of sim.queue) {
-        const placed = findPlaced(state.objects, q.objectId);
-        const type = placed ? findObjectType(placed.typeId) : null;
-        const action = type?.actions.find((a) => a.id === q.actionId);
-        if (!action?.icon) continue;
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'q-chip';
-        chip.textContent = action.icon;
-        chip.title = `${type?.label ?? ''} — ${action.label}`;
-        chip.setAttribute('aria-label', `Retirer : ${action.label}`);
-        chip.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
-        this.queueRow.append(chip);
-      }
-      this.queueRow.hidden = sim.queue.length === 0;
-    }
-
     let key: string;
     let text: string;
     let progress: number | null = null;
@@ -304,14 +309,13 @@ export class Hud {
       const type = placed ? findObjectType(placed.typeId) : null;
       const action = type?.actions.find((a) => a.id === sim.current!.actionId);
       key = `cur:${sim.current.objectId}:${sim.current.actionId}`;
-      text = `${action?.icon ? action.icon + ' ' : ''}${type?.label ?? 'Action'} — ${action?.label ?? sim.current.actionId}`;
+      text = `${type?.label ?? 'Action'} — ${action?.label ?? sim.current.actionId}`;
       progress = 1 - sim.current.remaining / sim.current.total;
     } else if (sim.pending) {
       const placed = findPlaced(state.objects, sim.pending.objectId);
       const type = placed ? findObjectType(placed.typeId) : null;
-      const action = type?.actions.find((a) => a.id === sim.pending!.actionId);
       key = `pen:${sim.pending.objectId}:${sim.pending.actionId}`;
-      text = `${action?.icon ? action.icon + ' ' : ''}${type?.label ?? 'Action'} — en route…`;
+      text = `${type?.label ?? 'Action'} — en route…`;
     } else if (sim.path.length > 0) {
       key = 'walk';
       text = 'Déplacement…';
@@ -327,8 +331,12 @@ export class Hud {
       return;
     }
 
-    if (key !== this.lastActionKey) {
-      this.lastActionKey = key;
+    // Une SEULE rangée : libellé + progression + ✕ + pastilles de file
+    // (disposition Sims 4, dans la fiche repliable).
+    const queueKey = sim.queue.map((q) => `${q.objectId}:${q.actionId}`).join('|');
+    const fullKey = `${key}|${queueKey}`;
+    if (fullKey !== this.lastActionKey) {
+      this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
       const label = el('span', 'action-text', text);
       const bar = el('span', 'action-progress');
@@ -342,6 +350,21 @@ export class Hud {
       cancel.textContent = '✕';
       cancel.addEventListener('click', () => this.onCancelCurrent?.());
       this.actionLine.append(label, bar, cancel);
+      for (const q of sim.queue) {
+        const placed = findPlaced(state.objects, q.objectId);
+        const type = placed ? findObjectType(placed.typeId) : null;
+        const action = type?.actions.find((a) => a.id === q.actionId);
+        const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
+        if (!action || !glyph) continue;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'q-chip';
+        chip.innerHTML = glyph;
+        chip.title = `${type?.label ?? ''} — ${action.label}`;
+        chip.setAttribute('aria-label', `Retirer : ${action.label}`);
+        chip.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
+        this.actionLine.append(chip);
+      }
       this.actionLine.hidden = false;
     }
     if (progress !== null) {
@@ -361,7 +384,12 @@ export class Hud {
       btn.className = 'object-action';
       const dur = action.durationMin > 0 ? `${action.durationMin} min` : 'immédiat';
       const left = el('span', 'oa-left', '');
-      if (action.icon) left.append(el('span', 'oa-icon', action.icon));
+      const glyph = action.icon ? GLYPHS[action.icon] : undefined;
+      if (glyph) {
+        const g = el('span', 'oa-icon');
+        g.innerHTML = glyph;
+        left.append(g);
+      }
       left.append(el('span', 'oa-label', action.label));
       const time = el('span', 'oa-dur', dur);
       btn.append(left, time);
@@ -377,9 +405,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v18 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v19 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v18`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v19`;
   }
 }
 
