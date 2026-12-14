@@ -87,8 +87,11 @@ export class OrbitCamera {
         // Sous le seuil : on ne fait encore rien (un tap ne doit pas faire bouger la caméra).
       } else {
         this.tapInfo = null;
-        this.velAzimuth -= dx * 0.006;
-        this.velPolar -= dy * 0.005;
+        // Sensibilité volontairement mesurée : une rotation = un geste court,
+        // et l'amortissement (update) s'arrête vite — sinon la caméra continue
+        // de tourner après le doigt levé et on perd le cadre.
+        this.velAzimuth -= dx * 0.0042;
+        this.velPolar -= dy * 0.0035;
         this.emit();
       }
     } else if (this.pointers.size === 2) {
@@ -98,7 +101,7 @@ export class OrbitCamera {
       if (!a || !b) return;
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       if (this.pinchDist > 0) {
-        this.velZoom -= (dist - this.pinchDist) * 0.03;
+        this.velZoom -= (dist - this.pinchDist) * 0.016;
         this.emit();
       }
       this.pinchDist = dist;
@@ -138,7 +141,7 @@ export class OrbitCamera {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
-    this.velZoom += e.deltaY * 0.01;
+    this.velZoom += e.deltaY * 0.02;
     this.emit();
   };
 
@@ -147,8 +150,10 @@ export class OrbitCamera {
     let moving = false;
     if (Math.abs(this.velAzimuth) > 1e-5 || Math.abs(this.velPolar) > 1e-5) {
       this.azimuth += this.velAzimuth;
-      this.polar = THREE.MathUtils.clamp(this.polar + this.velPolar, 0.25, 1.45);
-      const damp = Math.pow(0.0015, dtSeconds); // amortissement exponentiel
+      this.polar = THREE.MathUtils.clamp(this.polar + this.velPolar, 0.3, 1.38);
+      // Amortissement court : la caméra s'arrête quasi aussitôt le doigt levé
+      // (0,4 s) — fluide pendant le geste, aucune rotation résiduelle.
+      const damp = Math.pow(0.00008, dtSeconds);
       this.velAzimuth *= damp;
       this.velPolar *= damp;
       moving = true;
@@ -157,7 +162,7 @@ export class OrbitCamera {
     }
     if (Math.abs(this.velZoom) > 1e-4) {
       this.distance = THREE.MathUtils.clamp(this.distance + this.velZoom, 8, 45);
-      this.velZoom *= Math.pow(0.0015, dtSeconds);
+      this.velZoom *= Math.pow(0.00008, dtSeconds);
       moving = true;
       this.apply();
       this.emit();

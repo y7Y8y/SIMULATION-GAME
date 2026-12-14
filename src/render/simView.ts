@@ -39,8 +39,10 @@ export class SimView {
   private phase = 0;
   private facing = 0;
   private lastEmotion = '';
-  /**0 = debout,1 = assis (pose d'action « asseoir »), easing entre les deux. */
+  /**0 = debout,1 = assis (action « asseoir »), easing entre les deux. */
   private sitT = 0;
+  /**0 = debout,1 = couché (actions « dormir »/« sieste »), easing. */
+  private lieT = 0;
 
   constructor(scene: THREE.Scene, sim: SimState) {
     const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
@@ -169,8 +171,10 @@ export class SimView {
       changed = true;
     }
 
-    // Pose « assis » quand une action asseoir est en cours (banc, canapé)
-    const wantSit = sim.current?.actionId === 'asseoir' ? 1 : 0;
+    // Poses d'action : assis (banc/canapé) ou couché (lit)
+    const actionId = sim.current?.actionId;
+    const wantSit = actionId === 'asseoir' ? 1 : 0;
+    const wantLie = actionId === 'dormir' || actionId === 'sieste' ? 1 : 0;
 
     // En pause, la position n'avance pas → pas de marche sur place.
     if (moved && sim.targetX !== null && sim.targetZ !== null) {
@@ -193,6 +197,7 @@ export class SimView {
       changed = true;
     } else if (
       wantSit === 0 &&
+      wantLie === 0 &&
       (this.legL.rotation.x !== 0 ||
         this.armL.rotation.x !== 0 ||
         this.rig.position.y !== 0 ||
@@ -223,6 +228,24 @@ export class SimView {
       this.rig.position.y = -0.3 * e;
       this.rig.rotation.x = 0.1 * e;
       if (Math.abs(this.sitT - prev) > 1e-4) changed = true;
+    }
+
+    // Pose couchée (dormir/sieste) : corps allongé, surélevé à la hauteur
+    // du matelas, la tête vers le haut du lit (le Sim arrive au pied).
+    if (wantLie === 1 || this.lieT > 0.001) {
+      const prev = this.lieT;
+      this.lieT = prev + (wantLie - prev) * Math.min(1, dtSeconds * 6);
+      if (wantLie === 0 && this.lieT < 0.002) this.lieT = 0;
+      const e = this.lieT;
+      this.legL.rotation.x = 0;
+      this.legR.rotation.x = 0;
+      this.armL.rotation.x = 0;
+      this.armR.rotation.x = 0;
+      this.armL.rotation.z = 0.22 * e;
+      this.armR.rotation.z = -0.22 * e;
+      this.rig.position.y = 0.5 * e;
+      this.rig.rotation.x = -1.47 * e;
+      if (Math.abs(this.lieT - prev) > 1e-4) changed = true;
     }
 
     return changed;

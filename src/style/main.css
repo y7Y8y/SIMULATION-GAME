@@ -319,8 +319,11 @@ body {
 .toast {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 18px);
-  transform: translate(-50%, 12px);
+  /* En haut, sous la barre horloge : jamais par-dessus la carte du Sim
+     ni la feuille d'actions en bas. */
+  top: calc(var(--safe-top) + 74px);
+  bottom: auto;
+  transform: translate(-50%, -12px);
   background: var(--surface);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -342,6 +345,14 @@ body {
 .toast.visible {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* Feuille d'actions ouverte : la carte du Sim est masquée — plus de
+   superposition carte / feuille / rangée d'action en bas de l'écran. */
+.sheet-open .sim-card {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* ---------- Écran de démarrage ---------- */

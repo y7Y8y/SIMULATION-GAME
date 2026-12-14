@@ -45,9 +45,11 @@ export const HOUSE = {
   x2: -2.4,
   z2: -2.4,
   wall: 0.2,
-  /** Ouverture de porte (front = z2) */
-  doorX1: -6.75,
-  doorX2: -5.25,
+  /** Ouverture de porte (front = z2) — centrée sur les cellules −6.25/−5.75
+   *  pour que le corps du Sim (rayon 0.34) passe DANS le cadre de porte
+   *  (ouverture du mesh : −6.67..−5.33) et non à travers le mur. */
+  doorX1: -6.5,
+  doorX2: -5.5,
 };
 
 export const OBJECT_TYPES: Record<string, ObjectType> = {

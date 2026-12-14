@@ -87,6 +87,7 @@ export class GameApp {
     };
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
+      document.getElementById('app')?.classList.remove('sheet-open');
     };
     this.hud.update(this.state);
     this.lot.updateLighting(this.state.clock.minuteOfDay);
@@ -143,6 +144,7 @@ export class GameApp {
       const type = findObjectType(placed.typeId);
       if (type.actions.length === 0) return;
       this.sheetObjId = objectId;
+      document.getElementById('app')?.classList.add('sheet-open');
       this.hud.showObjectSheet(
         type.label,
         type.actions.map((a) => ({ id: a.id, label: a.label, durationMin: a.durationMin, icon: a.icon })),

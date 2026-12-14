@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { apply, createInitialState, findSim, step, type GameState } from '../src/sim/state';
+import {
+  apply,
+  AUTO_HOLD_MINUTES,
+  createInitialState,
+  findSim,
+  step,
+  type GameState,
+} from '../src/sim/state';
 import { chooseAutoAction, AUTO_RULES } from '../src/sim/autonomy';
 import { initialNeeds } from '../src/sim/needs';
 
@@ -114,5 +121,32 @@ describe('autonomie fondation', () => {
       expect(choice, `${rule.need} → ${rule.typeId}`).not.toBeNull();
       expect(choice!.actionId).toBe(rule.actionId);
     }
+  });
+});
+
+describe('grâce joueur (hold autonomie)', () => {
+  it('après une annulation, l’autonomie reste en retrait60 min', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    sim.besoins.faim = 5;
+    apply(state, { type: 'cancelActions', simId: 'sim-1' });
+    step(state, 10); // toujours affamé, mais le joueur a dit non
+    expect(sim.current).toBeNull();
+    expect(sim.queue).toHaveLength(0);
+    expect(sim.pending).toBeNull();
+    // Après l'expiration de la grâce, il reprend tout seul
+    step(state, AUTO_HOLD_MINUTES + 1);
+    expect(sim.current !== null || sim.pending !== null || sim.queue.length > 0).toBe(true);
+  });
+
+  it('un déplacement joueur suspend aussi l’autonomie', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    sim.besoins.faim = 5;
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 5, z: 5 });
+    jouerJusquInactif(state, 600); // marche jusqu'à destination
+    expect(sim.path).toHaveLength(0);
+    expect(sim.current).toBeNull(); // affamé mais en grâce : pas de reprise
+    expect(sim.queue).toHaveLength(0);
   });
 });

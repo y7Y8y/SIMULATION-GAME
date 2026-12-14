@@ -94,3 +94,28 @@ describe('objets du catalogue', () => {
     }
   });
 });
+
+describe('corps du Sim dans l’ouverture de porte', () => {
+  it('aucun waypoint ne fait traverser le mur (corps ±0.34 dans le cadre)', () => {
+    const path = findPath(nav, { x: 2, z: 4 }, { x: -8.5, z: -4.9 });
+    expect(path.length).toBeGreaterThan(2);
+    for (const p of path) {
+      // Uniquement dans l'épaisseur du mur avant (cellule z = −2.75)
+      if (p.z > -2.9 && p.z < -2.5) {
+        expect(p.x - 0.34, `bord gauche à ${p.x}`).toBeGreaterThan(-6.67);
+        expect(p.x + 0.34, `bord droit à ${p.x}`).toBeLessThan(-5.33);
+      }
+    }
+  });
+
+  it('les seules cellules marchables du mur avant sont dans le cadre', () => {
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const x = -16 + (i + 0.5) * 0.5;
+      if (x < -9.5 || x > -2.5) continue;
+      if (nav.isWalkable(x, -2.75)) {
+        expect(x - 0.34, `cellule mur ${x}`).toBeGreaterThan(-6.67);
+        expect(x + 0.34, `cellule mur ${x}`).toBeLessThan(-5.33);
+      }
+    }
+  });
+});

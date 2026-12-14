@@ -110,6 +110,28 @@ plat (pas d'ombres sur iPhone), zéro feedback de tap, Sim passif.
 dégradé → réduire map à 512 avant de désactiver. L'autonomie change le contrat des
 tests « journée simulée » (le Sim se secourt seul désormais).
 
+## D11 — Boucle captures : porte calibrée sur le mesh, grâce joueur, poses, caméra (2026-12-13)
+**Contexte** : série de captures utilisateur — « il traverse les murs », « il peut
+pas s'asseoir se coucher », « à un moment il pouvait plus bouger », messages
+superposés, caméra trop fluide qui tourne seule.
+**Choix** :
+- **Porte** : l'ouverture nav (4 cellules, −6.75..−5.25) était plus large que
+  l'ouverture du mesh (−6.67..−5.33) → le Sim croisait le mur. Nav resserrée sur
+  les cellules −6.25/−5.75 (corps ±0.34 ⊂ cadre), test de clearance ajouté.
+- **Grâce joueur** : `autoHoldUntil = timeMinutes + 60` posé par toute
+  annulation/déplacement — sinon l'autonomie reprendait la main au tick suivant
+  et le joueur perdait le contrôle (« pouvait plus bouger »). Champ optionnel →
+  pas de bump de `SAVE_VERSION`.
+- **Poses** : `sitT` (asseoir) + `lieT` (dormir/sieste, corps allongé à la
+  hauteur du matelas), easing debout↔posé, bloc neutre gate par les deux.
+- **Toasts en haut** (sous l'horloge) + carte du Sim masquée pendant la feuille
+  d'actions : fin des superpositions.
+- **Caméra** : sensibilité −30 %, amortissement ×20 plus court (arrêt ≈0,4 s,
+  plus de rotation résiduelle), pincement/zoom divisés par ~2, polar borné
+  [0.3 ; 1.38].
+**Conséquences** : 71 tests (clearance porte +2, grâce +2). Si le joueur veut
+l'autonomie plus agressive, réduire `AUTO_HOLD_MINUTES` (60) — une constante.
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - Compression géométrie (Draco/meshopt) : à benchmarker sur l'appareil.

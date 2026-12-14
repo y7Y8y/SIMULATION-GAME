@@ -19,6 +19,8 @@ export const SAVE_VERSION = 1;
 
 /** Vitesse de marche en unités par minute de jeu. */
 export const WALK_UNITS_PER_MINUTE = 1.6;
+/** Durée de la grâce joueur : autonomie suspendue après annulation/déplacement. */
+export const AUTO_HOLD_MINUTES = 60;
 
 /** Limites du lot jouable (demi-côté). */
 export const LOT_HALF = 15.2;
@@ -61,6 +63,10 @@ export interface SimState {
   current: CurrentAction | null;
   /** File d'attente d'actions. */
   queue: PendingAction[];
+  /** Grâce joueur : l'autonomie reste suspendue jusqu'à `timeMinutes`
+   *  après une annulation/déplacement joueur — sinon elle reprend la main
+   *  immédiatement et le joueur « ne peut plus déplacer » son Sim. */
+  autoHoldUntil?: number;
 }
 
 export interface GameState {
@@ -143,6 +149,9 @@ export function apply(state: GameState, cmd: Command): void {
       if (!sim) break;
       // Un déplacement joueur annule les actions en cours et la file.
       cancelActionsOf(sim);
+      // …et suspend l'autonomie : il ne doit pas reprendre la main
+      // dès le tick suivant (le joueur vient de dire non).
+      sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
       const x = Math.max(-LOT_HALF, Math.min(LOT_HALF, cmd.x));
       const z = Math.max(-LOT_HALF, Math.min(LOT_HALF, cmd.z));
       // Le point exact du tap peut être dans un obstacle : on vise le
@@ -170,7 +179,10 @@ export function apply(state: GameState, cmd: Command): void {
     }
     case 'cancelActions': {
       const sim = findSim(state, cmd.simId);
-      if (sim) cancelActionsOf(sim);
+      if (sim) {
+        cancelActionsOf(sim);
+        sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
+      }
       break;
     }
   }
@@ -223,8 +235,15 @@ export function step(state: GameState, minutes: number): void {
     if (sim.current) tickAction(state, sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
     // Autonomie fondation : inactif + besoin critique → il enclenche lui-même
-    // son action (aucune file en cours = le joueur garde la main sinon).
-    if (!sim.current && !sim.pending && sim.queue.length === 0 && sim.path.length === 0) {
+    // son action (aucune file en cours = le joueur garde la main sinon ;
+    // hold = grâce après annulation joueur, pour ne pas lui reprendre la main).
+    if (
+      !sim.current &&
+      !sim.pending &&
+      sim.queue.length === 0 &&
+      sim.path.length === 0 &&
+      state.timeMinutes >= (sim.autoHoldUntil ?? 0)
+    ) {
       const auto = chooseAutoAction(sim.besoins, state.objects);
       if (auto) {
         apply(state, { type: 'enqueueAction', simId: sim.id, objectId: auto.objectId, actionId: auto.actionId });
