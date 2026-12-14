@@ -41,6 +41,9 @@ export class GameApp {
   private lastSaveTs = 0;
   private cutActive = false;
   private disposed = false;
+  /** Objet de la feuille d'action ouverte (pour l'anneau de sélection). */
+  private sheetObjId: string | null = null;
+  private lastFocusKey: string | null = null;
 
   private toast: HTMLElement | null = null;
   private toastTimer = 0;
@@ -81,6 +84,9 @@ export class GameApp {
       if (sim) apply(this.state, { type: 'cancelActions', simId: sim.id });
       this.hud.update(this.state);
       this.requestRender();
+    };
+    this.hud.onSheetClose = () => {
+      this.sheetObjId = null;
     };
     this.hud.update(this.state);
     this.lot.updateLighting(this.state.clock.minuteOfDay);
@@ -136,9 +142,10 @@ export class GameApp {
       if (!placed) return;
       const type = findObjectType(placed.typeId);
       if (type.actions.length === 0) return;
+      this.sheetObjId = objectId;
       this.hud.showObjectSheet(
         type.label,
-        type.actions.map((a) => ({ id: a.id, label: a.label, durationMin: a.durationMin })),
+        type.actions.map((a) => ({ id: a.id, label: a.label, durationMin: a.durationMin, icon: a.icon })),
         (actionId) => {
           apply(this.state, { type: 'enqueueAction', simId: this.state.sims[0]!.id, objectId, actionId });
           this.hud.hideObjectSheet();
@@ -153,6 +160,7 @@ export class GameApp {
       const x = this.raycaster.ray.origin.x + this.raycaster.ray.direction.x * t;
       const z = this.raycaster.ray.origin.z + this.raycaster.ray.direction.z * t;
       apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]!.id, x, z });
+      this.lot.showTapMarker(x, z);
       this.hud.update(this.state);
       this.requestRender();
       return;
@@ -225,21 +233,40 @@ export class GameApp {
     if (simMinutes > 0) {
       step(this.state, simMinutes);
       this.hud.update(this.state);
-      this.lot.updateLighting(this.state.clock.minuteOfDay);
+      this.lot.updateLighting(this.state.clock.minuteOfDay); // le soleil tourne → ombres à refaire
       this.lot.advanceTime(simMinutes);
+      this.gameRenderer.markShadowsDirty();
       this.dirty = true;
     }
 
     // 2. Caméra + avatar + coupe du toit
     if (this.cameraCtl.update(dt)) this.dirty = true;
-    if (this.simView.sync(this.state.sims[0]!, dt)) this.dirty = true;
+    if (this.simView.sync(this.state.sims[0]!, dt)) {
+      this.dirty = true;
+      this.gameRenderer.markShadowsDirty(); // le Sim projette une ombre
+    }
     // La coupe doit être resynchronisée CHAQUE frame : c'est elle qui décide
     // si les murs/toit participent aux taps (sinon les taps dans la maison
     // sont absorbés par des murs devenus invisibles).
     if (this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state))) {
       this.dirty = true;
+      this.gameRenderer.markShadowsDirty(); // toit/murs apparaissent/disparaissent
     }
     this.cutActive = this.lot.cutawayActive;
+
+    // 2bis. Feedback : anneau vert sur l'objet focalisé + marqueur du tap
+    const sim0 = this.state.sims[0];
+    const focusId = this.sheetObjId ?? sim0?.current?.objectId ?? sim0?.pending?.objectId ?? null;
+    if (focusId !== this.lastFocusKey) {
+      this.lastFocusKey = focusId;
+      const placed = focusId ? findPlaced(this.state.objects, focusId) : null;
+      const type = placed ? findObjectType(placed.typeId) : null;
+      const changed = this.lot.setSelection(
+        placed && type ? { x: placed.x, z: placed.z, w: type.w, d: type.d } : null,
+      );
+      if (changed) this.dirty = true;
+    }
+    if (this.lot.tickTapMarker(ts)) this.dirty = true;
 
     // 3. Rendu conditionnel
     if (this.dirty) {

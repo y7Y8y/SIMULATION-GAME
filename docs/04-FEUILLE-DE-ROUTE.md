@@ -29,6 +29,24 @@
   Reste côté utilisateur : checklist appareil ci-dessous. *Reporté plus tard : 3 slots de
   sauvegarde + export/import JSON (l'autosave unique couvre le besoin M1).*
 
+## M1.5 — « Convaincre » : feel, feedback, Sim qui viv ✅
+> Réponse au retour utilisateur (« la première couche ne me convainc pas ») : chantier
+> ciblé sur le rendu, le feedback et une première autonomie — le plan M2→M9 ne bouge pas.
+- **Ombres sur iPhone** : tier mobile avec ombres activées (recette allégée : 1024,
+  frustum serré, PCF adouci, carte rendue **à la demande** uniquement quand un lanceur bouge).
+- **Le Sim vit** : autonomie fondation — inactif + besoin sous son seuil → il enclenche
+  seul son action (règle du besoin le plus bas). La file du joueur reste prioritaire.
+  (M2 : remplace par l'IA utilitaire complète + variété.)
+- **Feedback de tap** : anneau vert de sélection sous l'objet focalisé (feuille ou
+  action en cours), anneau de destination animé au tap au sol, icônes emojis par action.
+- **Plumbob** : losange au-dessus de la tête, couleur = émotion dominante.
+- **Décor & matière** : tapis du salon, cadres, lustre (luit la nuit), plan de travail
+  avec accessoires, plante, poubelle, 140 herbettes instanciées (1 draw call).
+- Murs en coupe : plus d'ombre pleine quand ils sont transparents ; brouillard aligné
+  sur la couleur du ciel (bande d'horizon).
+- **Acceptance** : typecheck + **67 tests** + build verts. Reste : validation visuelle
+  et thermique sur iPhone par l'utilisateur (checklist ci-dessous).
+
 ## M2 — Autonomie et vie
 - IA utilitaire complète : autonomie basse/moyenne/haute, choix d'objets, variété.
 - Émotions + moodlets (sources : objets, activités, traits), émotion dominante visible.

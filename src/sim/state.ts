@@ -12,6 +12,7 @@ import {
   type PlacedObject,
 } from './objects';
 import { buildNav, findPath, nearestWalkable, type NavGrid, type Vec2 } from './nav';
+import { chooseAutoAction } from './autonomy';
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
 export const SAVE_VERSION = 1;
@@ -221,6 +222,14 @@ export function step(state: GameState, minutes: number): void {
     followPath(state, sim, minutes);
     if (sim.current) tickAction(state, sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    // Autonomie fondation : inactif + besoin critique → il enclenche lui-même
+    // son action (aucune file en cours = le joueur garde la main sinon).
+    if (!sim.current && !sim.pending && sim.queue.length === 0 && sim.path.length === 0) {
+      const auto = chooseAutoAction(sim.besoins, state.objects);
+      if (auto) {
+        apply(state, { type: 'enqueueAction', simId: sim.id, objectId: auto.objectId, actionId: auto.actionId });
+      }
+    }
   }
 }
 

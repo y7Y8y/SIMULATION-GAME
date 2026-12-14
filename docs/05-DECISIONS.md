@@ -87,8 +87,32 @@ du paysage (comme les Sims sur mobile/tablette).
 visuel minimal acceptable pour la suite. Une passe polish sera refaite en M9.
 
 ---
+## D10 — Ombres mobiles à la demande + autonomie fondation (2026-12-13)
+**Contexte** : retour utilisateur « la première couche ne me convainc pas » — rendu
+plat (pas d'ombres sur iPhone), zéro feedback de tap, Sim passif.
+**Choix** (recherche préalable incluse) :
+- **Ombres ACTIVÉES sur mobile** : une seule DirectionalLight, map 1024 (pas 2048),
+  frustum serré (±19 autour du lot), PCF + `radius 3`, `intensity 0.85`,
+  `normalBias 0.02` — et `shadowMap.autoUpdate = false` : la carte n'est refaite que
+  quand un lanceur bouge (Sim, coupe du toit, soleil). Recette conforme aux guides
+  mobiles three.js (threejsresources.com : « tuned map at 1024, updated on demand »
+  pour téléphone récent ; un 2048 coûte 4× les texels).
+- **Direction artistique confirmée « stylisée »** : couleurs pop, lignes propres,
+  proportions exagérées + détails soignés (les critiques Sims 4 visent justement
+  l'absence de détails/plasticité — on garde le style cartoon mais on soigne les
+  petits objets, textures et lumières).
+- **Autonomie fondation** : règles de seuil (énerg/vessie/faim/hygiène/jeu/confort),
+  le besoin le plus bas l'emporte ; aucune déclenchement si une file joueur existe.
+  Remplacée en M2 par l'IA utilitaire.
+- **Plumbob original** (octaèdre étiré, couleur = émotion) : signature Sims réinterprétée
+  sans copier d'asset EA ; pas de rotation continue (batterie).
+**Conséquences** : perf à confirmer sur iPhone 14 Pro réel (checklist) ; si thermique
+dégradé → réduire map à 512 avant de désactiver. L'autonomie change le contrat des
+tests « journée simulée » (le Sim se secourt seul désormais).
+
+---
 ### À arbitrer plus tard (listé pour transparence)
 - Compression géométrie (Draco/meshopt) : à benchmarker sur l'appareil.
-- Ombres : blob vs shadow map selon mesure.
 - Audio : synthèse vs fichiers CC0 (taille cache).
 - Nombre de Sims simultanés par lot (budget CPU) : à mesurer en M5.
+- Rotation du plumbob (vs batterie) : à trancher avec un mesure terrain.

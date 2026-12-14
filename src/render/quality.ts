@@ -16,8 +16,10 @@ export function detectQuality(): QualitySettings {
     window.matchMedia?.('(pointer: coarse)').matches === true;
 
   // Heuristique simple : écran très dense + pointeur tactile = mobile.
+  // M1.5 : les ombres sont ACTIVÉES sur mobile (recette allégée côté renderer :
+  // 1024, frustum serré, mise à jour à la demande — docs/05 D10).
   if (isCoarse || dpr >= 3) {
-    return { tier: 'moyenne', pixelRatioCap: 1.5, shadows: false };
+    return { tier: 'moyenne', pixelRatioCap: 1.5, shadows: true };
   }
   if (dpr >= 2) {
     return { tier: 'haute', pixelRatioCap: 2, shadows: true };

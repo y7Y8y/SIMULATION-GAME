@@ -577,6 +577,25 @@ body {
   border-color: var(--accent);
 }
 
+.oa-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.oa-icon {
+  font-size: 15px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.oa-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .oa-dur {
   font-size: 11px;
   color: var(--text-dim);

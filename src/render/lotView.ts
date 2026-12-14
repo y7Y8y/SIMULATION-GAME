@@ -122,6 +122,12 @@ export class LotView {
   private readonly pollenPhase: Float32Array;
   private pollenTime = 0;
   private cutActive = false;
+  /** Emprise verte sous l'objet focalisé (feuille d'action / action en cours). */
+  private readonly selectRing: THREE.Mesh;
+  /** Anneau de destination du tap au sol (feedback). */
+  private readonly tapMarker: THREE.Mesh;
+  private tapMarkerStart = -1;
+  private selectionKey = '';
 
   constructor(
     scene: THREE.Scene,
@@ -209,6 +215,7 @@ export class LotView {
     this.buildFence();
     this.buildVegetation(objects);
     this.buildFurniture(objects);
+    this.buildTufts();
 
     // ---- Nuages + pollen ----
     this.cloudSeeds = [
@@ -250,10 +257,75 @@ export class LotView {
     this.pollen.frustumCulled = false;
     this.group.add(this.pollen);
 
+    // ---- Anneaux de feedback (tap + sélection) ----
+    const mkRing = (inner: number, outer: number, color: number, opacity: number): THREE.Mesh => {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(inner, outer, 36),
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.visible = false;
+      m.renderOrder = 6;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      return m;
+    };
+    this.selectRing = mkRing(0.5, 0.66, 0x3ecf8e, 0.85);
+    this.tapMarker = mkRing(0.3, 0.44, PALETTE.accent, 0.9);
+    this.group.add(this.selectRing, this.tapMarker);
+
     scene.add(this.group);
     this.refreshClouds();
     this.updateLighting(8 * 60);
     this.updateCutawayInternals(false, null);
+  }
+
+  // ------------------------------------------------------------ feedback taps
+
+  /** Emprise verte (style Sims) sous l'objet focalisé. Retourne « à redessiner ». */
+  setSelection(obj: { x: number; z: number; w: number; d: number } | null): boolean {
+    const key = obj ? `${obj.x}:${obj.z}:${obj.w}:${obj.d}` : '';
+    if (key === this.selectionKey) return false;
+    this.selectionKey = key;
+    if (!obj) {
+      this.selectRing.visible = false;
+      return true;
+    }
+    // Anneau en XY pivoté : sx = largeur (x), sy = profondeur (z après rotation)
+    const unit = 1.16; // diamètre moyen du ring de base (0.5..0.66 → rayon ~0.58)
+    this.selectRing.scale.set((obj.w + 0.45) / unit, (obj.d + 0.45) / unit, 1);
+    this.selectRing.position.set(obj.x, 0.12, obj.z);
+    this.selectRing.visible = true;
+    return true;
+  }
+
+  /** Cible du tap au sol : anneau qui grandit et s'efface (~0,7 s). */
+  showTapMarker(x: number, z: number): void {
+    this.tapMarker.position.set(x, 0.12, z);
+    this.tapMarker.visible = true;
+    this.tapMarker.scale.set(1, 1, 1);
+    this.tapMarkerStart = performance.now();
+  }
+
+  /** Anime l'anneau de tap. Retourne « à redessiner ». */
+  tickTapMarker(nowMs: number): boolean {
+    if (this.tapMarkerStart < 0) return false;
+    const t = (nowMs - this.tapMarkerStart) / 700;
+    if (t >= 1) {
+      this.tapMarker.visible = false;
+      this.tapMarkerStart = -1;
+      return true;
+    }
+    const s = 0.55 + t * 1.5;
+    this.tapMarker.scale.set(s, s, 1);
+    (this.tapMarker.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - t);
+    return true;
   }
 
   // ------------------------------------------------------------------ maison
@@ -272,6 +344,9 @@ export class LotView {
       emissiveIntensity: 0,
     });
     this.windowGlassMat = glassMat;
+
+    const darkCableMat = (): THREE.Material =>
+      new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.8 });
 
     const addStatic = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat);
@@ -379,6 +454,43 @@ export class LotView {
     // Marches + paillasson
     addStatic(new THREE.BoxGeometry(2.1, 0.2, 1.2), trimMat, -6, 0.1, -1.9);
     addStatic(new THREE.BoxGeometry(1.0, 0.06, 0.55), roofMat, -6, 0.23, -1.5);
+
+    // — Décor intérieur (fixtures : ni cibles de tap ni obstacles de nav) —
+    // Tapis du salon (sous le TV/canapé)
+    const rug = addStatic(
+      new THREE.BoxGeometry(2.0, 0.04, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0xc9705a, roughness: 1 }),
+      -5.9,
+      0.075,
+      -6.3,
+    );
+    rug.castShadow = false;
+    // Cadres sur le mur du fond
+    addStatic(
+      new THREE.BoxGeometry(0.55, 0.7, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xd98b5f, roughness: 0.85 }),
+      -7.6,
+      2.0,
+      -7.36,
+    );
+    addStatic(
+      new THREE.BoxGeometry(0.5, 0.62, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x7fa8d9, roughness: 0.85 }),
+      -4.5,
+      2.05,
+      -7.36,
+    );
+    // Lustre (l'ampoule partage le matériau des fenêtres → luit la nuit)
+    addStatic(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), darkCableMat(), -6, 2.75, -5);
+    addStatic(
+      new THREE.CylinderGeometry(0.06, 0.3, 0.24, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.9, side: THREE.DoubleSide }),
+      -6,
+      2.44,
+      -5,
+    );
+    const bulb = addStatic(new THREE.SphereGeometry(0.09, 10, 8), glassMat, -6, 2.3, -5);
+    bulb.castShadow = false;
   }
 
   // -------------------------------------------------------- coupe (cutaway)
@@ -412,14 +524,19 @@ export class LotView {
       }
       const transparent = cut && facing;
       w.transparent = transparent;
-      const mat = w.group.children[0] as THREE.Mesh | undefined;
-      const wallMat = mat?.material as THREE.MeshStandardMaterial | undefined;
+      const box = w.group.children[0] as THREE.Mesh | undefined;
+      const wallMat = box?.material as THREE.MeshStandardMaterial | undefined;
       if (wallMat) {
         wallMat.opacity = transparent ? 0.12 : 1;
         wallMat.depthWrite = !transparent;
       }
+      // Un mur quasi invisible ne doit pas jeter d'ombre pleine
+      if (box) box.castShadow = !transparent;
       // Fenêtres du mur : masquées en coupe (comme les Sims)
-      for (const c of w.content) c.visible = !transparent;
+      for (const c of w.content) {
+        c.visible = !transparent;
+        (c as THREE.Mesh).castShadow = !transparent;
+      }
     }
   }
 
@@ -652,6 +769,55 @@ export class LotView {
     this.group.add(hills);
   }
 
+  /** Herbettes instanciées :1 appel de draw pour140 brins (M1.5). */
+  private buildTufts(): void {
+    const count = 140;
+    const geo = new THREE.ConeGeometry(0.05, 0.32, 4);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x5aa055, roughness: 1 });
+    const tufts = new THREE.InstancedMesh(geo, mat, count);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3();
+    const eul = new THREE.Euler();
+    // RNG déterministe (lot identique à chaque lancement)
+    let seed = 20261213;
+    const rnd = (): number => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    // Échantillons du chemin de pierres (même Bézier que buildPath)
+    const pathPts: Array<[number, number]> = [];
+    for (let i = 0; i <= 15; i++) {
+      const t = i / 15;
+      const u = 1 - t;
+      pathPts.push([u * u * -6 + 2 * u * t * -4.6, u * u * -1.6 + 2 * u * t * 7 + t * t * 15.4]);
+    }
+    let placed = 0;
+    let guard = 0;
+    while (placed < count && guard++ < count * 20) {
+      const x = (rnd() * 2 - 1) * 14.4;
+      const z = (rnd() * 2 - 1) * 14.4;
+      // hors de la maison + hors du chemin de pierres
+      const inHouse = x > -10.3 && x < -1.7 && z > -8.3 && z < -1.4;
+      const onPath = pathPts.some(([px, pz]) => Math.hypot(x - px, z - pz) < 1.35);
+      if (inHouse || onPath) continue;
+      pos.set(x, 0.16, z);
+      eul.set(0, rnd() * Math.PI * 2, 0);
+      q.setFromEuler(eul);
+      const k = 0.7 + rnd() * 1.1;
+      scl.set(k, 0.8 + rnd() * 1.3, k);
+      m.compose(pos, q, scl);
+      tufts.setMatrixAt(placed, m);
+      placed++;
+    }
+    tufts.count = placed;
+    tufts.castShadow = false;
+    tufts.receiveShadow = true;
+    tufts.instanceMatrix.needsUpdate = true;
+    this.group.add(tufts);
+  }
+
   private buildFurniture(objects: readonly PlacedObject[]): void {
     const woodMat = new THREE.MeshStandardMaterial({ color: PALETTE.wood, roughness: 0.9 });
     const woodDeepMat = new THREE.MeshStandardMaterial({ color: PALETTE.woodDeep, roughness: 0.9 });
@@ -740,6 +906,28 @@ export class LotView {
           mesh(g, new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, -0.7, 0.22, 0);
           mesh(g, new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, 0.7, 0.22, 0);
           interactive = true;
+          break;
+        }
+        case 'planDeTravail': {
+          mesh(g, new THREE.BoxGeometry(1.1, 0.8, 0.6), new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.85 }), 0, 0.4, 0);
+          mesh(g, new THREE.BoxGeometry(1.16, 0.07, 0.66), woodDeepMat, 0, 0.84, 0);
+          // Petits objets posés (vie : la cuisine existe)
+          mesh(g, new THREE.BoxGeometry(0.16, 0.2, 0.16), new THREE.MeshStandardMaterial({ color: 0xc9705a, roughness: 0.8 }), -0.32, 0.975, 0);
+          mesh(g, new THREE.CylinderGeometry(0.13, 0.13, 0.04, 12), new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.5 }), 0.26, 0.9, 0.04);
+          mesh(g, new THREE.CylinderGeometry(0.05, 0.07, 0.16, 8), darkMat, 0.02, 0.95, -0.12);
+          break;
+        }
+        case 'plante': {
+          mesh(g, new THREE.CylinderGeometry(0.17, 0.13, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xc96f4a, roughness: 0.9 }), 0, 0.14, 0);
+          const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f9e58, roughness: 1 });
+          mesh(g, new THREE.SphereGeometry(0.21, 10, 8), leafMat, 0, 0.47, 0);
+          mesh(g, new THREE.SphereGeometry(0.15, 9, 7), leafMat, 0.13, 0.6, 0.05);
+          mesh(g, new THREE.SphereGeometry(0.13, 9, 7), leafMat, -0.11, 0.58, -0.06);
+          break;
+        }
+        case 'poubelle': {
+          mesh(g, new THREE.CylinderGeometry(0.27, 0.22, 0.62, 12), new THREE.MeshStandardMaterial({ color: 0x3f6b4f, roughness: 0.85 }), 0, 0.31, 0);
+          mesh(g, new THREE.CylinderGeometry(0.29, 0.29, 0.08, 12), darkMat, 0, 0.65, 0);
           break;
         }
         case 'reverbere': {

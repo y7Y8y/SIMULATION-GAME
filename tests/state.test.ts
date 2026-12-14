@@ -80,8 +80,11 @@ describe('GameState : commandes et step', () => {
       expect(sim.besoins[k]).toBeGreaterThanOrEqual(0);
       expect(sim.besoins[k]).toBeLessThanOrEqual(100);
     }
-    // 24 h sans manger → la faim est critique
-    expect(sim.besoins.faim).toBeLessThan(25);
+    // M1.5 : l'autonomie le secourt (manger/wc/douche) → faim jouable ;
+    // en revanche le social n'a pas encore d'objet (voisins/conversations = M5) :
+    // il est seul sous le seuil de 25, d'où le malaise (besoin rouge).
+    expect(sim.besoins.faim).toBeGreaterThan(25);
+    expect(sim.besoins.social).toBeLessThan(25);
     expect(sim.emotion).toBe('malaise');
   });
 

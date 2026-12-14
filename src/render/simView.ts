@@ -1,6 +1,25 @@
 import * as THREE from 'three';
 import type { SimState } from '../sim/state';
+import type { Emotion } from '../sim/mood';
 import { PALETTE } from './palette';
+
+/** Couleur du plumbob selon l'émotion dominante (codes couleurs originaux). */
+const PLUMBOB_COLORS: Record<Emotion, number> = {
+  bien: 0x5ad66a,
+  content: 0x5ad66a,
+  confiant: 0x4fd6c0,
+  concentre: 0x4fa8f2,
+  dynamique: 0xf2d64f,
+  inspire: 0xb47af2,
+  joueux: 0xf28a4f,
+  seducteur: 0xf25fa8,
+  colere: 0xf25f5f,
+  triste: 0x6f8af2,
+  gene: 0xf2a84f,
+  tendu: 0xf27f4f,
+  malaise: 0xa85ff2,
+  ennuyeux: 0x93a3b8,
+};
 
 /** Avatar articulé stylisé (tête grosse, proportions chaleureuses).
  *  Animation : marche (jambes/bras/oscillation) — à l'arrêt, pose neutre
@@ -15,8 +34,11 @@ export class SimView {
   private readonly armL: THREE.Group;
   private readonly armR: THREE.Group;
   private readonly ring: THREE.Mesh;
+  private readonly plumbob: THREE.Mesh;
+  private readonly plumbobMat: THREE.MeshStandardMaterial;
   private phase = 0;
   private facing = 0;
+  private lastEmotion = '';
 
   constructor(scene: THREE.Scene, sim: SimState) {
     const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
@@ -104,6 +126,20 @@ export class SimView {
     this.ring.position.y = 0.03;
     this.group.add(this.ring);
 
+    // Plumbob : losange suspendu au-dessus de la tête, couleur = émotion
+    this.plumbobMat = new THREE.MeshStandardMaterial({
+      color: PLUMBOB_COLORS[sim.emotion] ?? 0x5ad66a,
+      emissive: 0x1e7a3a,
+      emissiveIntensity: 0.9,
+      roughness: 0.3,
+      metalness: 0.1,
+    });
+    this.plumbob = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), this.plumbobMat);
+    this.plumbob.scale.set(0.72, 1.5, 0.72);
+    this.plumbob.position.y = 2.24;
+    this.plumbob.castShadow = false;
+    this.group.add(this.plumbob);
+
     this.group.position.set(sim.x, 0, sim.z);
     scene.add(this.group);
   }
@@ -112,6 +148,15 @@ export class SimView {
    *  orientation douce, animation de marche. Retourne « scène à redessiner ». */
   sync(sim: SimState, dtSeconds: number): boolean {
     let changed = false;
+
+    // Couleur du plumbob = émotion dominante (mise à jour uniquement si changement)
+    if (sim.emotion !== this.lastEmotion) {
+      this.lastEmotion = sim.emotion;
+      const color = PLUMBOB_COLORS[sim.emotion] ?? 0x5ad66a;
+      this.plumbobMat.color.setHex(color);
+      this.plumbobMat.emissive.setHex(color).multiplyScalar(0.45);
+      changed = true;
+    }
 
     const dx = sim.x - this.group.position.x;
     const dz = sim.z - this.group.position.z;

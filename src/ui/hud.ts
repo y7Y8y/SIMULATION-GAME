@@ -48,6 +48,7 @@ export interface ActionChoice {
   id: string;
   label: string;
   durationMin: number;
+  icon?: string | undefined;
 }
 
 export class Hud {
@@ -69,6 +70,8 @@ export class Hud {
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   onCancelActions: (() => void) | null = null;
+  /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
+  onSheetClose: (() => void) | null = null;
 
   // Cache des valeurs affichées (DOM write seulement si changement)
   private lastDay = -1;
@@ -226,13 +229,14 @@ export class Hud {
       const type = placed ? findObjectType(placed.typeId) : null;
       const action = type?.actions.find((a) => a.id === sim.current!.actionId);
       key = `cur:${sim.current.objectId}:${sim.current.actionId}`;
-      text = `${type?.label ?? 'Action'} — ${action?.label ?? sim.current.actionId}`;
+      text = `${action?.icon ? action.icon + ' ' : ''}${type?.label ?? 'Action'} — ${action?.label ?? sim.current.actionId}`;
       progress = 1 - sim.current.remaining / sim.current.total;
     } else if (sim.pending) {
       const placed = findPlaced(state.objects, sim.pending.objectId);
       const type = placed ? findObjectType(placed.typeId) : null;
+      const action = type?.actions.find((a) => a.id === sim.pending!.actionId);
       key = `pen:${sim.pending.objectId}:${sim.pending.actionId}`;
-      text = `${type?.label ?? 'Action'} — en route…`;
+      text = `${action?.icon ? action.icon + ' ' : ''}${type?.label ?? 'Action'} — en route…`;
     } else if (sim.path.length > 0) {
       key = 'walk';
       text = 'Déplacement…';
@@ -281,9 +285,11 @@ export class Hud {
       btn.type = 'button';
       btn.className = 'object-action';
       const dur = action.durationMin > 0 ? `${action.durationMin} min` : 'immédiat';
-      const label = el('span', 'oa-label', action.label);
+      const left = el('span', 'oa-left', '');
+      if (action.icon) left.append(el('span', 'oa-icon', action.icon));
+      left.append(el('span', 'oa-label', action.label));
       const time = el('span', 'oa-dur', dur);
-      btn.append(label, time);
+      btn.append(left, time);
       btn.addEventListener('click', () => onPick(action.id));
       this.objectSheetList.append(btn);
     }
@@ -291,6 +297,7 @@ export class Hud {
   }
 
   hideObjectSheet(): void {
+    if (!this.objectSheet.hidden) this.onSheetClose?.();
     this.objectSheet.hidden = true;
   }
 

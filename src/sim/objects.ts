@@ -7,6 +7,8 @@ import type { NeedKey } from './needs';
 export interface ActionDef {
   id: string;
   label: string;
+  /** Icône emoji (feuille d'actions, ligne d'action). */
+  icon?: string;
   /** Durée en minutes de jeu. */
   durationMin: number;
   /** Gain TOTAL réparti sur la durée (points de besoin). */
@@ -57,8 +59,8 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'manger', label: 'Manger', durationMin: 30, effects: { faim: 45 } },
-      { id: 'encas', label: 'Prendre un encas', durationMin: 10, effects: { faim: 18 } },
+      { id: 'manger', label: 'Manger', icon: '🍽️', durationMin: 30, effects: { faim: 45 } },
+      { id: 'encas', label: 'Prendre un encas', icon: '🥪', durationMin: 10, effects: { faim: 18 } },
     ],
   },
   lit: {
@@ -69,8 +71,8 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'dormir', label: 'Dormir', durationMin: 420, effects: { energie: 100, confort: 25 } },
-      { id: 'sieste', label: 'Faire une sieste', durationMin: 120, effects: { energie: 45 } },
+      { id: 'dormir', label: 'Dormir', icon: '😴', durationMin: 420, effects: { energie: 100, confort: 25 } },
+      { id: 'sieste', label: 'Faire une sieste', icon: '💤', durationMin: 120, effects: { energie: 45 } },
     ],
   },
   douche: {
@@ -81,7 +83,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'seDoucher', label: 'Se doucher', durationMin: 25, effects: { hygiene: 90, confort: 8 } },
+      { id: 'seDoucher', label: 'Se doucher', icon: '🚿', durationMin: 25, effects: { hygiene: 90, confort: 8 } },
     ],
   },
   wc: {
@@ -91,7 +93,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     d: 0.8,
     solid: true,
     inside: true,
-    actions: [{ id: 'toilettes', label: 'Aller aux toilettes', durationMin: 6, effects: { vessie: 100 } }],
+    actions: [{ id: 'toilettes', label: 'Aller aux toilettes', icon: '🚽', durationMin: 6, effects: { vessie: 100 } }],
   },
   tv: {
     typeId: 'tv',
@@ -101,7 +103,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'tv', label: 'Regarder la télé', durationMin: 90, effects: { divertissement: 65, confort: 5 } },
+      { id: 'tv', label: 'Regarder la télé', icon: '📺', durationMin: 90, effects: { divertissement: 65, confort: 5 } },
     ],
   },
   canape: {
@@ -112,7 +114,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'asseoir', label: "S'asseoir", durationMin: 45, effects: { confort: 45, divertissement: 10 } },
+      { id: 'asseoir', label: "S'asseoir", icon: '🪑', durationMin: 45, effects: { confort: 45, divertissement: 10 } },
     ],
   },
   banc: {
@@ -123,7 +125,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: false,
     actions: [
-      { id: 'asseoir', label: "S'asseoir", durationMin: 45, effects: { confort: 40, divertissement: 8 } },
+      { id: 'asseoir', label: "S'asseoir", icon: '🪑', durationMin: 45, effects: { confort: 40, divertissement: 8 } },
     ],
   },
   // Décor bloquant (pas d'action)
@@ -131,6 +133,9 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
   rocher: { typeId: 'rocher', label: 'Rocher', w: 1.0, d: 1.0, solid: true, inside: false, actions: [] },
   reverbere: { typeId: 'reverbere', label: 'Réverbère', w: 0.5, d: 0.5, solid: true, inside: false, actions: [] },
   boite: { typeId: 'boite', label: 'Boîte aux lettres', w: 0.5, d: 0.5, solid: true, inside: false, actions: [] },
+  planDeTravail: { typeId: 'planDeTravail', label: 'Plan de travail', w: 1.1, d: 0.6, solid: true, inside: true, actions: [] },
+  plante: { typeId: 'plante', label: 'Plante verte', w: 0.55, d: 0.55, solid: true, inside: true, actions: [] },
+  poubelle: { typeId: 'poubelle', label: 'Poubelle', w: 0.65, d: 0.6, solid: true, inside: false, actions: [] },
 };
 
 /** Placement initial du lot (M1). Les coordonnées d'usage sont vérifiées par
@@ -147,6 +152,10 @@ export const DEFAULT_OBJECTS: PlacedObject[] = [
   { id: 'o-banc', typeId: 'banc', x: 4.8, z: 9.6, rot: -2.35, use: { x: 4.2, z: 8.7 } },
   { id: 'o-lampadaire', typeId: 'reverbere', x: 2.7, z: 14.6, use: { x: 2.7, z: 13.6 } },
   { id: 'o-boite', typeId: 'boite', x: -2.7, z: 14.9, use: { x: -2.7, z: 13.9 } },
+  { id: 'o-poubelle', typeId: 'poubelle', x: -1.75, z: -6, use: { x: -1, z: -6 } },
+  // — Décor intérieur (bloquant, sans action) —
+  { id: 'o-plan', typeId: 'planDeTravail', x: -4.6, z: -7, use: { x: -4.6, z: -6 } },
+  { id: 'o-plante', typeId: 'plante', x: -9, z: -4.5, use: { x: -8.4, z: -4.5 } },
   // — Arbres (blocage) —
   { id: 'o-arbre-1', typeId: 'arbre', x: 10, z: -10, use: { x: 10, z: -9 } },
   { id: 'o-arbre-2', typeId: 'arbre', x: 12.5, z: 8, use: { x: 12.5, z: 9 } },
