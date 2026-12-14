@@ -23,6 +23,9 @@ export class OrbitCamera {
   private lastPan = { x: 0, y: 0 };
   /** Dernier doigt vu par le chemin tactile (iOS) — redondance du pointermove. */
   private lastTouch: { x: number; y: number } | null = null;
+  /** true = les événements touch vivent sur cet élément → le chemin pointeur
+   *  laisse le tactile faire (sinon il prend le relais : double sécurité). */
+  private touchOwned = false;
 
   /** Cible de suivi (le Sim) : pivot/zoom « autour de lui ». */
   private focusX = 0;
@@ -97,13 +100,17 @@ export class OrbitCamera {
       if (a && b) this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
       this.lastPan = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { x: 0, y: 0 };
     }
-    this.dom.setPointerCapture?.(e.pointerId);
+    // Capture réservée à la souris : sur iOS, setPointerCapture + touch a
+    // déjà causé des pertes d'événements — le tactile n'en a pas besoin
+    // (la cible du touch reste l'élément de départ).
+    if (e.pointerType !== 'touch') this.dom.setPointerCapture?.(e.pointerId);
   };
 
   private onMove = (e: PointerEvent): void => {
-    // Le tactile est traité par onTouchMove (chemin redondant vérifié) :
-    // on ne garde que la souris ici pour éviter un double geste.
-    if (e.pointerType === 'touch') return;
+    // Si le tactile est vivant (touchOwned), onTouchMove gère les doigts —
+    // sinon (touchstart/touchmove absents) on traite le touch ici : le
+    // déplacement ne peut jamais rester sans pilote.
+    if (e.pointerType === 'touch' && this.touchOwned) return;
     const prev = this.pointers.get(e.pointerId);
     if (!prev) return;
     const cur = { x: e.clientX, y: e.clientY };
@@ -167,6 +174,7 @@ export class OrbitCamera {
   private onUp = (e: PointerEvent): void => {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinchDist = 0;
+    if (this.pointers.size === 0) this.touchOwned = false;
     if (this.pointers.size === 0 && this.tapInfo) {
       const tap = this.tapInfo;
       this.tapInfo = null;
@@ -190,6 +198,7 @@ export class OrbitCamera {
   // sur iPhone) pour que le déplacement ne soit jamais « bloqué ».
 
   private onTouchStart = (e: TouchEvent): void => {
+    this.touchOwned = true;
     if (e.touches.length === 1) {
       const t = e.touches[0]!;
       this.lastTouch = { x: t.clientX, y: t.clientY };
@@ -263,6 +272,7 @@ export class OrbitCamera {
     } else if (e.touches.length === 0) {
       this.lastTouch = null;
       this.pinchDist = 0;
+      this.touchOwned = false;
     }
   };
 
@@ -303,6 +313,9 @@ export class OrbitCamera {
       this.apply();
       this.emit();
     }
+    // Réapplique CHAQUE frame : toute mutation de la cible (pan au doigt,
+    // suivi…) doit être visible quelle que soit la voie qui l'a faite.
+    this.apply();
     return moving;
   }
 
