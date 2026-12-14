@@ -385,6 +385,11 @@ export class LotView {
 
   /** Toit/murs enfoncés quand on approche ou quand le Sim est dedans.
    *  Retourne true si la coupe est active. */
+  /** État courant de la coupe (toit/murs) — à resynchroniser à chaque frame. */
+  get cutawayActive(): boolean {
+    return this.cutActive;
+  }
+
   updateCutaway(camera: THREE.Camera, simInside: boolean): boolean {
     const dist = camera.position.distanceTo(HOUSE_CENTER);
     const cut = simInside || dist < 17;

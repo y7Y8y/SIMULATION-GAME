@@ -84,7 +84,8 @@ export class GameApp {
     };
     this.hud.update(this.state);
     this.lot.updateLighting(this.state.clock.minuteOfDay);
-    this.cutActive = this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state));
+    this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state));
+    this.cutActive = this.lot.cutawayActive;
   }
 
   // ------------------------------------------------------------------ taps
@@ -97,7 +98,16 @@ export class GameApp {
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
     const targets = this.lot.tapTargets(this.cutActive);
     const hits = this.raycaster.intersectObjects(targets, true);
-    const hit = hits[0];
+    // Garde-fou : on ignore tout ce qui est invisible (le raycaster three.js ne
+    // le fait pas) — un toit/mur masqué ne doit jamais absorber un tap.
+    const hit = hits.find((h) => {
+      let o: THREE.Object3D | null = h.object;
+      while (o) {
+        if (!o.visible) return false;
+        o = o.parent;
+      }
+      return true;
+    });
     if (!hit) return;
 
     // Remonte la chaîne de parents pour trouver le sens du tap
@@ -223,7 +233,13 @@ export class GameApp {
     // 2. Caméra + avatar + coupe du toit
     if (this.cameraCtl.update(dt)) this.dirty = true;
     if (this.simView.sync(this.state.sims[0]!, dt)) this.dirty = true;
-    if (this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state))) this.dirty = true;
+    // La coupe doit être resynchronisée CHAQUE frame : c'est elle qui décide
+    // si les murs/toit participent aux taps (sinon les taps dans la maison
+    // sont absorbés par des murs devenus invisibles).
+    if (this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state))) {
+      this.dirty = true;
+    }
+    this.cutActive = this.lot.cutawayActive;
 
     // 3. Rendu conditionnel
     if (this.dirty) {
