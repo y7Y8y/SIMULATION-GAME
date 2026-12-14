@@ -132,6 +132,10 @@ export class OrbitCamera {
         this.target.addScaledVector(fwd, dy * k);
         this.target.x = THREE.MathUtils.clamp(this.target.x, -14, 14);
         this.target.z = THREE.MathUtils.clamp(this.target.z, -14, 14);
+        // Réapplique IMMÉDIATEMENT la caméra : sans ça, la translation reste
+        // interne et n'apparaît qu'au prochain pivot/zoom ( symptôme « il faut
+        // pincer avant que ça bouge »).
+        this.apply();
         this.emit();
       }
     } else if (this.pointers.size === 2) {
