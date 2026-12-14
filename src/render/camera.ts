@@ -22,6 +22,13 @@ export class OrbitCamera {
   private pinchDist = 0;
   private lastPan = { x: 0, y: 0 };
 
+  /** Cible de suivi (le Sim) : pivot/zoom « autour de lui ». */
+  private focusX = 0;
+  private focusZ = 0;
+  private hasFocus = false;
+  /** Suivi actif — coupé dès que le joueur déplace la vue à la main. */
+  followSim = false;
+
   /** Clic simple (sans glisser) → coordonnées NDC [-1,1]. */
   private tapInfo: { x: number; y: number; t: number } | null = null;
 
@@ -53,6 +60,19 @@ export class OrbitCamera {
 
   private emit(): void {
     this.onChange?.();
+  }
+
+  /** Position du Sim — appelée chaque frame par GameApp. */
+  setFocus(x: number, z: number): void {
+    this.focusX = x;
+    this.focusZ = z;
+    this.hasFocus = true;
+  }
+
+  /** Recentrer sur le Sim (bouton 🎯 ou tap sur le Sim) : la caméra revient
+   *  à lui et tourne/zoome autour, jusqu'à ce que le joueur prenne la main. */
+  centerOnSim(): void {
+    this.followSim = true;
   }
 
   private onDown = (e: PointerEvent): void => {
@@ -87,11 +107,20 @@ export class OrbitCamera {
         // Sous le seuil : on ne fait encore rien (un tap ne doit pas faire bouger la caméra).
       } else {
         this.tapInfo = null;
-        // Sensibilité volontairement mesurée : une rotation = un geste court,
-        // et l'amortissement (update) s'arrête vite — sinon la caméra continue
-        // de tourner après le doigt levé et on perd le cadre.
-        this.velAzimuth -= dx * 0.0042;
-        this.velPolar -= dy * 0.0035;
+        // Un doigt = PANORAMIQUE : déplacer la vue (gauche/droite) sans
+        // pivoter — c'est le geste principal attendu sur téléphone. Le joueur
+        // prend la main : on lâche le suivi du Sim.
+        this.followSim = false;
+        const k = this.distance * 0.0016;
+        const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+        const fwd = new THREE.Vector3();
+        this.camera.getWorldDirection(fwd);
+        fwd.y = 0;
+        fwd.normalize();
+        this.target.addScaledVector(right, -dx * k);
+        this.target.addScaledVector(fwd, dy * k);
+        this.target.x = THREE.MathUtils.clamp(this.target.x, -14, 14);
+        this.target.z = THREE.MathUtils.clamp(this.target.z, -14, 14);
         this.emit();
       }
     } else if (this.pointers.size === 2) {
@@ -105,23 +134,18 @@ export class OrbitCamera {
         this.emit();
       }
       this.pinchDist = dist;
-      // Panoramique (translation du point de vue)
+      // Deux doigts : pincement = zoom (ci-dessus), glisser = ROTATION
+      // (horizontal → azimuth, vertical → inclinaison).
       const cx = (a.x + b.x) / 2;
       const cy = (a.y + b.y) / 2;
       const pdx = cx - this.lastPan.x;
       const pdy = cy - this.lastPan.y;
       this.lastPan = { x: cx, y: cy };
-      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
-      const fwd = new THREE.Vector3();
-      this.camera.getWorldDirection(fwd);
-      fwd.y = 0;
-      fwd.normalize();
-      const k = this.distance * 0.0011;
-      this.target.addScaledVector(right, -pdx * k);
-      this.target.addScaledVector(fwd, pdy * k);
-      this.target.x = THREE.MathUtils.clamp(this.target.x, -14, 14);
-      this.target.z = THREE.MathUtils.clamp(this.target.z, -14, 14);
-      this.emit();
+      if (pdx !== 0 || pdy !== 0) {
+        this.velAzimuth -= pdx * 0.005;
+        this.velPolar -= pdy * 0.004;
+        this.emit();
+      }
     }
   };
 
@@ -148,6 +172,21 @@ export class OrbitCamera {
   /** Amortissement — appelé à chaque frame, retourne true si encore en mouvement. */
   update(dtSeconds: number): boolean {
     let moving = false;
+    // Suivi du Sim : tant qu'il est actif, la cible glisse vers lui — on
+    // pivote et on zoome donc « autour du Sim » (dès que le joueur déplace la
+    // vue d'un doigt, le suivi se coupe et il garde la main).
+    if (this.followSim && this.hasFocus) {
+      const k = Math.min(1, dtSeconds * 4);
+      const dx = this.focusX - this.target.x;
+      const dz = this.focusZ - this.target.z;
+      if (Math.abs(dx) > 1e-3 || Math.abs(dz) > 1e-3) {
+        this.target.x += dx * k;
+        this.target.z += dz * k;
+        moving = true;
+        this.apply();
+        this.emit();
+      }
+    }
     if (Math.abs(this.velAzimuth) > 1e-5 || Math.abs(this.velPolar) > 1e-5) {
       this.azimuth += this.velAzimuth;
       this.polar = THREE.MathUtils.clamp(this.polar + this.velPolar, 0.3, 1.38);

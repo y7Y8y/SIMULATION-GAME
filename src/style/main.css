@@ -347,6 +347,33 @@ body {
   transform: translate(-50%, 0);
 }
 
+/* Recentrage caméra sur le Sim (pivot/zoom autour de lui) */
+.cam-focus {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow);
+  z-index: 3;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cam-focus:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
 /* Feuille d'actions ouverte : la carte du Sim est masquée — plus de
    superposition carte / feuille / rangée d'action en bas de l'écran. */
 .sheet-open .sim-card {

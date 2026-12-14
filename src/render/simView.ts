@@ -54,6 +54,8 @@ export class SimView {
 
   constructor(scene: THREE.Scene, sim: SimState, objects: readonly PlacedObject[] = []) {
     this.objects = objects;
+    // Tap sur le Sim = recentrage caméra (GameApp lit ce marqueur).
+    this.group.userData.isSim = true;
     const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
     const shirt = new THREE.MeshStandardMaterial({ color: PALETTE.shirt, roughness: 0.8 });
     const pants = new THREE.MeshStandardMaterial({ color: PALETTE.pants, roughness: 0.9 });

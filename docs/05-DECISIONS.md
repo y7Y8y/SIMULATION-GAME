@@ -175,6 +175,24 @@ sill, skirting — belcofp.com + ArtStation stylized houses) :
 **Conséquences** : +~25 draw calls (96 → ~120 dc, largement dans le budget
 mobile) ; si le bandeau semble trop saillant, réduire le dépassement0,045 →0,03.
 
+## D14 — Mapping gestes caméra v2 : un doigt = déplacer, centrage sur le Sim (2026-12-13)
+**Contexte** : retour — « on peut pas pivoter via le Sim, ni zoomer sur lui ;
+on peut pas déplacer à gauche et droite ; pq c'est en portrait ? ».
+**Choix** :
+- **Un doigt = panoramique** (déplacer la vue, clamp ±14) — avant, un doigt
+  pivotait : impossible de glisser latéralement sans faire tourner la scène.
+- **Deux doigts = rotation** (glisser → azimuth/inclinaison) + **pincement =
+  zoom** (inchangé).
+- **Suivi du Sim** : la cible glisse vers le Sim (pivot/zoom « autour de lui »)
+  tant que le joueur n'a pas déplacé la vue à la main ; **bouton 🎯** (bord
+  droit) ou **tap sur le Sim** = recentrage immédiat. Cadrage initial sur le Sim.
+- **Portrait** : le manifeste demande `orientation: landscape` (D9) mais **iOS
+  iPhone ne peut pas forcer l'orientation d'une app web** — le jeu s'adapte :
+  FOV62 en portrait (vs50) pour que le lot reste cadré, + aide unique « paysage
+  = champ plus large ».
+**Conséquences** : ancienne aide remplacée (`sim.hint.camera.v1`) ; tap sur le
+Sim = centrage (plus un déplacement) — documenté dans l'aide.
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - **Orientation canapé ↔ télé** : le canapé regarde la porte (layout actuel) ;

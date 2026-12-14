@@ -43,6 +43,11 @@ const SUN_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="17" y1="7" x2="18.7" y2="5.3"/><line x1="5.3" y1="18.7" x2="7" y2="17"/></g></svg>';
 const MOON_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6 7.2 7.2 0 1 0 20.4 14.6z" fill="currentColor"/></svg>';
+const CROSSHAIR_SVG =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+  '<path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+  '<circle cx="12" cy="12" r="1.7" fill="currentColor"/></svg>';
 
 export interface ActionChoice {
   id: string;
@@ -72,6 +77,8 @@ export class Hud {
   onCancelActions: (() => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
+  /** Recentrage caméra sur le Sim (bouton 🎯). */
+  onCenterSim: (() => void) | null = null;
 
   // Cache des valeurs affichées (DOM write seulement si changement)
   private lastDay = -1;
@@ -156,7 +163,15 @@ export class Hud {
     this.objectSheetList = el('div', 'object-actions');
     this.objectSheet.append(sheetHead, this.objectSheetList);
 
-    root.append(top, bottom, this.debugEl, this.objectSheet);
+    // Recentrage caméra sur le Sim : pivot/zoom autour de lui en un tap.
+    const focusBtn = document.createElement('button');
+    focusBtn.type = 'button';
+    focusBtn.className = 'cam-focus';
+    focusBtn.setAttribute('aria-label', 'Centrer la caméra sur le Sim');
+    focusBtn.innerHTML = CROSSHAIR_SVG;
+    focusBtn.addEventListener('click', () => this.onCenterSim?.());
+
+    root.append(top, bottom, this.debugEl, focusBtn, this.objectSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */

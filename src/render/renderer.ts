@@ -81,6 +81,10 @@ export class GameRenderer {
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    // Portrait : le champ horizontal se réduit avec l'aspect — on élargit le
+    // FOV vertical pour que le lot reste cadré (iOS ne peut pas forcer le
+    // paysage sur iPhone, le jeu s'adapte aux deux orientations).
+    this.camera.fov = w / h < 0.9 ? 62 : 50;
     this.camera.updateProjectionMatrix();
   }
 

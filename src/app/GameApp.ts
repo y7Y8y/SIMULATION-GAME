@@ -58,12 +58,14 @@ export class GameApp {
     this.state = restored ?? createInitialState(seed);
     this.gameRenderer = new GameRenderer(canvas, quality);
     this.cameraCtl = new OrbitCamera(this.gameRenderer.camera, canvas, {
-      targetX: -1.5,
-      targetZ: 1.5,
+      // Cadrage initial sur le Sim : pivot/zoom autour de lui dès le départ.
+      targetX: this.state.sims[0]?.x ?? -1.5,
+      targetZ: this.state.sims[0]?.z ?? 1.5,
       distance: 27,
       azimuth: Math.PI / 4,
       polar: 1.12,
     });
+    this.cameraCtl.followSim = true;
     this.cameraCtl.onChange = () => this.requestRender();
     this.cameraCtl.onTap = (nx, ny) => this.handleTap(nx, ny);
     this.lot = new LotView(
@@ -89,6 +91,10 @@ export class GameApp {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');
     };
+    this.hud.onCenterSim = () => {
+      this.cameraCtl.centerOnSim();
+      this.requestRender();
+    };
     this.hud.update(this.state);
     this.lot.updateLighting(this.state.clock.minuteOfDay);
     this.lot.updateCutaway(this.gameRenderer.camera, isSimInside(this.state));
@@ -103,7 +109,7 @@ export class GameApp {
     this.hud.hideObjectSheet();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
-    const targets = this.lot.tapTargets(this.cutActive);
+    const targets = [...this.lot.tapTargets(this.cutActive), this.simView.group];
     const hits = this.raycaster.intersectObjects(targets, true);
     // Garde-fou : on ignore tout ce qui est invisible (le raycaster three.js ne
     // le fait pas) — un toit/mur masqué ne doit jamais absorber un tap.
@@ -123,6 +129,12 @@ export class GameApp {
     let ground = false;
     let ignored = false;
     while (obj) {
+      if (obj.userData.isSim === true) {
+        // Tap sur le Sim : recentrer la caméra sur lui (pivot/zoom autour).
+        this.cameraCtl.centerOnSim();
+        this.requestRender();
+        return;
+      }
       if (typeof obj.userData.objId === 'string') {
         objectId = obj.userData.objId;
         break;
@@ -256,6 +268,8 @@ export class GameApp {
     }
 
     // 2. Caméra + avatar + coupe du toit
+    const simCam = this.state.sims[0];
+    if (simCam) this.cameraCtl.setFocus(simCam.x, simCam.z);
     if (this.cameraCtl.update(dt)) this.dirty = true;
     // Sol surélevé (dalle/perron) vs jardin : le Sim monte/descend amorti.
     this.simView.setGroundY(isOnFloor(this.state.sims[0]?.x ?? 0, this.state.sims[0]?.z ?? 0) ? FLOOR_H : 0);

@@ -106,13 +106,18 @@ async function boot(): Promise<void> {
     setTimeout(() => bootScreen.remove(), 500);
   }
 
-  // Aide première visite (une seule fois) : les gestes du jeu.
+  // Aide caméra (une seule fois) : le mapping des gestes.
   try {
-    if (!localStorage.getItem('sim.hint.v1')) {
-      localStorage.setItem('sim.hint.v1', '1');
+    if (!localStorage.getItem('sim.hint.camera.v1')) {
+      localStorage.setItem('sim.hint.camera.v1', '1');
       setTimeout(() => {
-        app.showToast('Touchez le sol pour déplacer votre Sim · glissez pour la caméra', 6000);
-      }, 1400);
+        const portrait = window.innerHeight > window.innerWidth;
+        app.showToast(
+          'Un doigt = déplacer la vue · deux doigts = pivoter · pincer = zoom · 🎯 ou tap sur le Sim = centrage' +
+            (portrait ? ' · 📱 paysage = champ plus large' : ''),
+          8000,
+        );
+      }, 2000);
     }
   } catch {
     // stockage indisponible : on n'affiche simplement pas l'aide
