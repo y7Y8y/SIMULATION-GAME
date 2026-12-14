@@ -156,6 +156,25 @@ professionnel ».
 (plus sur le perron). Si le Sim flotte/ s'enfonce à l'arrêter sur un meuble,
 ajuster `rig.position.y` des poses (−0,40 assis / 0,60 couché).
 
+## D13 — Passe « finitions » : la minutieux comme secret (2026-12-13)
+**Contexte** : captures positives (assis SUR le sol affleurant ✓, perron ✓) +
+mandat utilisateur : « tout professionnel, minutieux, chaque détail travaillé
+proprement — c'est ça le secret ».
+**Choix** (vocabulaire confirmé par recherche : fascia/frieze, corner trim,
+sill, skirting — belcofp.com + ArtStation stylized houses) :
+- **Façade** : bandeau (frieze) blanc en tête de mur sous le débord du toit,
+  **continu au-dessus de la porte** ; poteaux d'angle aux4 coins **collés à
+  leur mur** (disparaissent avec lui en coupe — pas de pièce qui flotte) ;
+  appuis de fenêtre (sills) qui dépassent la façade.
+- **Intérieur** : plinthes le long des4 murs (dans le `content` des murs →
+  masquées en coupe), joints de planches fins sur le parquet, tapis à bordure
+  (ourlet sombre + champ), tête de lit, deux coussins + couture sur le canapé,
+  joints de lattes sur le banc.
+- **Règle** : toute finition attaches à l'objet mural qui la porte (content),
+  toute finition au sol reste statique — jamais de flottement en coupe.
+**Conséquences** : +~25 draw calls (96 → ~120 dc, largement dans le budget
+mobile) ; si le bandeau semble trop saillant, réduire le dépassement0,045 →0,03.
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - Compression géométrie (Draco/meshopt) : à benchmarker sur l'appareil.

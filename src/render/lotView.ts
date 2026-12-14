@@ -380,6 +380,19 @@ export class LotView {
     floor.castShadow = false;
     floor.receiveShadow = true;
 
+    // Planches : joints fins qui cassent le aplat du parquet (minutieux)
+    const seamMat = new THREE.MeshStandardMaterial({ color: 0xb8946a, roughness: 0.95 });
+    for (let i = 1; i <= 5; i++) {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(6.78, 0.012, 0.022), seamMat);
+      seam.position.set(-6, FLOOR_H + 0.004, -7.4 + i * 0.8);
+      this.group.add(seam);
+    }
+
+    // Finitions de menuiserie (recherchées : fascia/frieze, corner trim,
+    // sill, skirting — les détails qui font « pro » sur une façade stylisée)
+    const trimWhite = new THREE.MeshStandardMaterial({ color: 0xf5f2ea, roughness: 0.85 });
+    const skirtMat = new THREE.MeshStandardMaterial({ color: 0xf0e9da, roughness: 0.9 });
+
     // Création d'un mur : boîte + fenêtres (cadre, verre, meneaux) groupés
     const makeWall = (
       cx: number,
@@ -411,9 +424,27 @@ export class LotView {
         const mh = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.07, 0.15), trimMat);
         mh.position.copy(frame.position);
         mh.rotation.y = w.ry;
-        g.add(frame, glass, mv, mh);
-        content.push(frame, glass, mv, mh);
+        // Appui de fenêtre (sill) : dépasse de la façade, redescend la pluie
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.07, 0.16), trimWhite);
+        sill.position.set(w.x + normal[0] * 0.04, 1.07, w.z + normal[2] * 0.04);
+        sill.rotation.y = w.ry;
+        g.add(frame, glass, mv, mh, sill);
+        content.push(frame, glass, mv, mh, sill);
       }
+      // — Bandeau sous le toit (frieze, extérieur) + plinthe (skirting, intérieur) —
+      const horiz = sx >= sz;
+      const frieze = new THREE.Mesh(
+        new THREE.BoxGeometry(horiz ? sx : 0.05, 0.16, horiz ? 0.05 : sz),
+        trimWhite,
+      );
+      frieze.position.set(cx + normal[0] * 0.12, 2.92, cz + normal[2] * 0.12);
+      const skirt = new THREE.Mesh(
+        new THREE.BoxGeometry(horiz ? sx - 0.12 : 0.03, 0.08, horiz ? 0.03 : sz - 0.12),
+        skirtMat,
+      );
+      skirt.position.set(cx - normal[0] * 0.115, FLOOR_H + 0.04, cz - normal[2] * 0.115);
+      g.add(frieze, skirt);
+      content.push(frieze, skirt);
       this.group.add(g);
       this.walls.push({
         group: g,
@@ -431,10 +462,30 @@ export class LotView {
     makeWall(-9.5, -5, 0.2, 5, [-1, 0, 0], [{ x: -9.45, z: -5, ry: -Math.PI / 2 }]);
     makeWall(-2.5, -5, 0.2, 5, [1, 0, 0], [{ x: -2.45, z: -4.2, ry: Math.PI / 2 }]);
 
+    // Poteaux d'angle (corner trim) : collés à « leur » mur — ils disparaissent
+    // avec lui en coupe, jamais de poteau qui flotte.
+    const postGeo = new THREE.BoxGeometry(0.14, H - FLOOR_H, 0.14);
+    const addPost = (x: number, z: number, wallIndex: number): void => {
+      const p = new THREE.Mesh(postGeo, trimWhite);
+      p.position.set(x, FLOOR_H + (H - FLOOR_H) / 2, z);
+      p.castShadow = true;
+      const w = this.walls[wallIndex];
+      if (!w) return;
+      w.group.add(p);
+      w.content.push(p);
+    };
+    addPost(-9.6, -2.4, 0); // avant ouest
+    addPost(-2.4, -2.4, 1); // avant est
+    addPost(-9.6, -7.6, 3); // arrière ouest
+    addPost(-2.4, -7.6, 4); // arrière est
+
     // Encadrement de porte (statique)
     addStatic(new THREE.BoxGeometry(0.12, 2.4, 0.26), trimMat, -6.73, 1.2, -2.5);
     addStatic(new THREE.BoxGeometry(0.12, 2.4, 0.26), trimMat, -5.27, 1.2, -2.5);
     addStatic(new THREE.BoxGeometry(1.58, 0.16, 0.26), trimMat, -6, 2.42, -2.5);
+    // Le bandeau (frieze) continue au-dessus de la porte : la façade reste d'un
+    // seul trait, même en coupe (comme l'encadrement, il tient au seuil).
+    addStatic(new THREE.BoxGeometry(1.4, 0.16, 0.05), trimWhite, -6, 2.92, -2.38);
 
     // Porte OUVERTE (pivote sur la gâche, vers l'extérieur)
     const doorHinge = new THREE.Group();
@@ -470,11 +521,20 @@ export class LotView {
 
     // — Décor intérieur (fixtures : ni cibles de tap ni obstacles de nav) —
     // Tapis du salon (sous le TV/canapé)
-    const rug = addStatic(
-      new THREE.BoxGeometry(2.0, 0.04, 1.5),
-      new THREE.MeshStandardMaterial({ color: 0xc9705a, roughness: 1 }),
+    // Tapis à bordure : deux couches (ourlet sombre + champ) — pas un rectangle plat
+    const rugBorder = addStatic(
+      new THREE.BoxGeometry(2.14, 0.04, 1.64),
+      new THREE.MeshStandardMaterial({ color: 0x9c4f3c, roughness: 1 }),
       -5.9,
       FLOOR_H + 0.02,
+      -6.3,
+    );
+    rugBorder.castShadow = false;
+    const rug = addStatic(
+      new THREE.BoxGeometry(1.94, 0.045, 1.44),
+      new THREE.MeshStandardMaterial({ color: 0xc9705a, roughness: 1 }),
+      -5.9,
+      FLOOR_H + 0.025,
       -6.3,
     );
     rug.castShadow = false;
@@ -859,6 +919,8 @@ export class LotView {
           mesh(g, new THREE.BoxGeometry(1.6, 0.4, 1.9), woodDeepMat, 0, 0.2, 0);
           mesh(g, new THREE.BoxGeometry(1.5, 0.24, 1.8), new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 1 }), 0, 0.52, 0);
           mesh(g, new THREE.BoxGeometry(0.55, 0.14, 0.35), new THREE.MeshStandardMaterial({ color: 0xdfe7f5, roughness: 1 }), 0, 0.7, -0.6);
+          // tête de lit : le meuble a une finition, pas juste une caisse
+          mesh(g, new THREE.BoxGeometry(1.6, 0.55, 0.1), woodDeepMat, 0, 0.475, -0.95);
           interactive = true;
           break;
         }
@@ -912,6 +974,9 @@ export class LotView {
           mesh(g, new THREE.BoxGeometry(1.9, 0.55, 0.22), sofaMat, 0, 0.78, -0.32);
           mesh(g, new THREE.BoxGeometry(0.2, 0.5, 0.85), sofaMat, -0.85, 0.5, 0);
           mesh(g, new THREE.BoxGeometry(0.2, 0.5, 0.85), sofaMat, 0.85, 0.5, 0);
+          // deux coussins d'assise : la couture du milieu lit « canapé », pas « bloc »
+          mesh(g, new THREE.BoxGeometry(0.7, 0.08, 0.74), sofaMat, -0.37, 0.55, 0.03);
+          mesh(g, new THREE.BoxGeometry(0.7, 0.08, 0.74), sofaMat, 0.37, 0.55, 0.03);
           interactive = true;
           break;
         }
@@ -921,6 +986,9 @@ export class LotView {
           back.rotation.x = -0.12;
           mesh(g, new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, -0.7, 0.22, 0);
           mesh(g, new THREE.BoxGeometry(0.12, 0.44, 0.5), woodDeepMat, 0.7, 0.22, 0);
+          // joints de lattes : l'assise lit des planches, pas un bloc
+          mesh(g, new THREE.BoxGeometry(0.03, 0.13, 0.55), woodDeepMat, -0.28, 0.44, 0);
+          mesh(g, new THREE.BoxGeometry(0.03, 0.13, 0.55), woodDeepMat, 0.28, 0.44, 0);
           interactive = true;
           break;
         }
