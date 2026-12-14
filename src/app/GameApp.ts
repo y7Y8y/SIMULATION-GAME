@@ -6,7 +6,7 @@ import {
   step,
   type GameState,
 } from '../sim/state';
-import { findObjectType, findPlaced } from '../sim/objects';
+import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
 import { saveAutosave } from '../save/db';
 import { detectQuality } from '../render/quality';
@@ -72,7 +72,7 @@ export class GameApp {
       this.gameRenderer.hemi,
       this.state.objects,
     );
-    this.simView = new SimView(this.gameRenderer.scene, this.state.sims[0]!);
+    this.simView = new SimView(this.gameRenderer.scene, this.state.sims[0]!, this.state.objects);
     this.hud = new Hud(hudRoot);
     this.hud.onSpeedChange = (speed) => {
       apply(this.state, { type: 'setSpeed', speed });
@@ -158,11 +158,25 @@ export class GameApp {
       return;
     }
     if (ground) {
-      const t = -this.raycaster.ray.origin.y / this.raycaster.ray.direction.y;
-      const x = this.raycaster.ray.origin.x + this.raycaster.ray.direction.x * t;
-      const z = this.raycaster.ray.origin.z + this.raycaster.ray.direction.z * t;
-      apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]!.id, x, z });
-      this.lot.showTapMarker(x, z);
+      // Deux plans possibles : le haut de la dalle (FLOOR_H) ou le jardin (0).
+      // On teste d'abord la dalle — un tap dans la maison vise le plancher,
+      // pas le terrain dessous (sinon décalage selon l'angle de caméra).
+      const plane = (py: number): { x: number; z: number } | null => {
+        const dy = this.raycaster.ray.direction.y;
+        if (Math.abs(dy) < 1e-6) return null;
+        const t = (py - this.raycaster.ray.origin.y) / dy;
+        if (t < 0) return null;
+        return {
+          x: this.raycaster.ray.origin.x + this.raycaster.ray.direction.x * t,
+          z: this.raycaster.ray.origin.z + this.raycaster.ray.direction.z * t,
+        };
+      };
+      const haut = plane(FLOOR_H);
+      const surDalle = haut !== null && isOnFloor(haut.x, haut.z);
+      const pt = surDalle ? haut : plane(0);
+      if (!pt) return;
+      apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]!.id, x: pt.x, z: pt.z });
+      this.lot.showTapMarker(pt.x, pt.z, (surDalle ? FLOOR_H : 0) + 0.06);
       this.hud.update(this.state);
       this.requestRender();
       return;
@@ -243,6 +257,8 @@ export class GameApp {
 
     // 2. Caméra + avatar + coupe du toit
     if (this.cameraCtl.update(dt)) this.dirty = true;
+    // Sol surélevé (dalle/perron) vs jardin : le Sim monte/descend amorti.
+    this.simView.setGroundY(isOnFloor(this.state.sims[0]?.x ?? 0, this.state.sims[0]?.z ?? 0) ? FLOOR_H : 0);
     if (this.simView.sync(this.state.sims[0]!, dt)) {
       this.dirty = true;
       this.gameRenderer.markShadowsDirty(); // le Sim projette une ombre
@@ -264,7 +280,9 @@ export class GameApp {
       const placed = focusId ? findPlaced(this.state.objects, focusId) : null;
       const type = placed ? findObjectType(placed.typeId) : null;
       const changed = this.lot.setSelection(
-        placed && type ? { x: placed.x, z: placed.z, w: type.w, d: type.d } : null,
+        placed && type
+          ? { x: placed.x, z: placed.z, w: type.w, d: type.d, typeId: placed.typeId }
+          : null,
       );
       if (changed) this.dirty = true;
     }
@@ -302,8 +320,9 @@ export class GameApp {
 }
 
 function isSimInside(state: GameState): boolean {
+  // Coupe du toit : strictly dans l'emprise des murs (pas sur le perron).
   const sim = state.sims[0];
   if (!sim) return false;
-  return sim.x > -9.9 && sim.x < -2.1 && sim.z > -7.9 && sim.z < -2.1;
+  return sim.x > HOUSE.x1 && sim.x < HOUSE.x2 && sim.z > HOUSE.z1 && sim.z < HOUSE.z2;
 }
 

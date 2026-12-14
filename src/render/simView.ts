@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SimState } from '../sim/state';
 import type { Emotion } from '../sim/mood';
+import { OBJECT_TYPES, type PlacedObject } from '../sim/objects';
 import { PALETTE } from './palette';
 
 /** Couleur du plumbob selon l'émotion dominante (codes couleurs originaux). */
@@ -43,8 +44,16 @@ export class SimView {
   private sitT = 0;
   /**0 = debout,1 = couché (actions « dormir »/« sieste »), easing. */
   private lieT = 0;
+  /** Hauteur de marche (dalle FLOOR_H vs jardin) — easing pour enjamber le seuil. */
+  private groundY = 0;
+  private groundYTarget = 0;
+  /** Objets placés : pour ancrer les poses SUR le meuble (assise, matelas). */
+  private readonly objects: readonly PlacedObject[];
+  /** Dernier objet de pose — l'ancrage tient pendant l'easing de retour. */
+  private poseObjId: string | null = null;
 
-  constructor(scene: THREE.Scene, sim: SimState) {
+  constructor(scene: THREE.Scene, sim: SimState, objects: readonly PlacedObject[] = []) {
+    this.objects = objects;
     const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
     const shirt = new THREE.MeshStandardMaterial({ color: PALETTE.shirt, roughness: 0.8 });
     const pants = new THREE.MeshStandardMaterial({ color: PALETTE.pants, roughness: 0.9 });
@@ -225,7 +234,9 @@ export class SimView {
       this.legR.rotation.x = -1.35 * e;
       this.armL.rotation.x = -0.45 * e;
       this.armR.rotation.x = -0.45 * e;
-      this.rig.position.y = -0.3 * e;
+      // Hanches à hauteur d'assise (0,5), pieds au sol : −0,40 sous la hanche
+      // debout (0,85) — marche sur herbe comme sur le perron.
+      this.rig.position.y = -0.4 * e;
       this.rig.rotation.x = 0.1 * e;
       if (Math.abs(this.sitT - prev) > 1e-4) changed = true;
     }
@@ -243,12 +254,68 @@ export class SimView {
       this.armR.rotation.x = 0;
       this.armL.rotation.z = 0.22 * e;
       this.armR.rotation.z = -0.22 * e;
-      this.rig.position.y = 0.5 * e;
+      // Pieds posés sur le matelas (dessus = FLOOR_H + 0,64) : le corps
+      // s'allonge au ras du coussin, la tête rejoint l'oreiller.
+      this.rig.position.y = 0.6 * e;
       this.rig.rotation.x = -1.47 * e;
       if (Math.abs(this.lieT - prev) > 1e-4) changed = true;
     }
 
+    // — Ancrage des poses sur le meuble —
+    // Assis : au centre de l'assise, face au point d'usage (devant le banc,
+    // vers le TV pour le canapé). Couché : pieds sur le lit, tête à l'oreiller.
+    const poseT = Math.max(this.sitT, this.lieT);
+    if (wantSit === 1 || wantLie === 1) this.poseObjId = sim.current?.objectId ?? null;
+    if (poseT > 0.001) {
+      const poseId = sim.current?.objectId ?? this.poseObjId;
+      const p = poseId ? this.objects.find((o) => o.id === poseId) : null;
+      if (p) {
+        let ax = p.x;
+        let az = p.z;
+        let ayaw: number;
+        if (this.lieT > 0.001) {
+          const rot = p.rot ?? 0;
+          const half = (OBJECT_TYPES[p.typeId]?.d ?? 1.8) / 2 + 0.1;
+          ax = p.x + Math.sin(rot) * half;
+          az = p.z + Math.cos(rot) * half;
+          ayaw = rot; // tête = direction locale −z du lit
+        } else {
+          ayaw = Math.atan2(p.use.x - p.x, p.use.z - p.z);
+        }
+        const nx = sim.x + (ax - sim.x) * poseT;
+        const nz = sim.z + (az - sim.z) * poseT;
+        if (Math.abs(nx - this.group.position.x) > 1e-4 || Math.abs(nz - this.group.position.z) > 1e-4) {
+          this.group.position.x = nx;
+          this.group.position.z = nz;
+          changed = true;
+        }
+        let dy = ayaw - this.facing;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        if (Math.abs(dy) > 1e-3) {
+          this.facing += dy * Math.min(1, dtSeconds * 8);
+          this.group.rotation.y = this.facing;
+          changed = true;
+        }
+      }
+      if (poseT <= 0.001) this.poseObjId = null;
+    } else {
+      this.poseObjId = null;
+    }
+
+    // — Hauteur de sol (dalle intérieure / perron vs jardin) —
+    this.groundY += (this.groundYTarget - this.groundY) * Math.min(1, dtSeconds * 8);
+    if (Math.abs(this.group.position.y - this.groundY) > 1e-4) {
+      this.group.position.y = this.groundY;
+      changed = true;
+    }
+
     return changed;
+  }
+
+  /** Hauteur cible du sol sous les pieds (FLOOR_H sur la dalle, 0 au jardin). */
+  setGroundY(y: number): void {
+    this.groundYTarget = y;
   }
 
   dispose(scene: THREE.Scene): void {

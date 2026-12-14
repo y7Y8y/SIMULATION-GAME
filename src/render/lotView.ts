@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette';
-import { HOUSE, type PlacedObject } from '../sim/objects';
+import { FLOOR_H, HOUSE, OBJECT_TYPES, type PlacedObject } from '../sim/objects';
 
 /** Décor du lot — direction artistique stylée (palette unique) + maison à
  *  murs avec coupe automatique (toit/near-walls s'effacent, façon Sims).
@@ -289,7 +289,7 @@ export class LotView {
   // ------------------------------------------------------------ feedback taps
 
   /** Emprise verte (style Sims) sous l'objet focalisé. Retourne « à redessiner ». */
-  setSelection(obj: { x: number; z: number; w: number; d: number } | null): boolean {
+  setSelection(obj: { x: number; z: number; w: number; d: number; typeId?: string } | null): boolean {
     const key = obj ? `${obj.x}:${obj.z}:${obj.w}:${obj.d}` : '';
     if (key === this.selectionKey) return false;
     this.selectionKey = key;
@@ -300,14 +300,18 @@ export class LotView {
     // Anneau en XY pivoté : sx = largeur (x), sy = profondeur (z après rotation)
     const unit = 1.16; // diamètre moyen du ring de base (0.5..0.66 → rayon ~0.58)
     this.selectRing.scale.set((obj.w + 0.45) / unit, (obj.d + 0.45) / unit, 1);
-    this.selectRing.position.set(obj.x, 0.12, obj.z);
+    const ringY =
+      obj.typeId !== undefined && OBJECT_TYPES[obj.typeId]?.inside === true
+        ? FLOOR_H + 0.03
+        : 0.12;
+    this.selectRing.position.set(obj.x, ringY, obj.z);
     this.selectRing.visible = true;
     return true;
   }
 
   /** Cible du tap au sol : anneau qui grandit et s'efface (~0,7 s). */
-  showTapMarker(x: number, z: number): void {
-    this.tapMarker.position.set(x, 0.12, z);
+  showTapMarker(x: number, z: number, y = 0.12): void {
+    this.tapMarker.position.set(x, y, z);
     this.tapMarker.visible = true;
     this.tapMarker.scale.set(1, 1, 1);
     this.tapMarkerStart = performance.now();
@@ -357,16 +361,24 @@ export class LotView {
       return mesh;
     };
 
-    // Soubassement + sol intérieur (visible en coupe)
-    addStatic(new THREE.BoxGeometry(7.3, 0.3, 5.3), trimMat, -6, 0.15, -5);
+    // — Fondations professionnelles —
+    // Dalle béton chaude visible en saillie (0,15 autour des murs), faîtage à
+    // FLOOR_H ; le sol intérieur affleure la dalle (aucune cuvette en coupe).
+    // Trois blocs (gauche / seuil / droite) : le seuil ferme la porte à hauteur
+    // du sol fini — on marche dedans sans marche basse.
+    const foundationMat = new THREE.MeshStandardMaterial({ color: 0xc7bfb2, roughness: 0.95 });
+    addStatic(new THREE.BoxGeometry(3.08, FLOOR_H, 5.5), foundationMat, -8.21, FLOOR_H / 2, -5);
+    addStatic(new THREE.BoxGeometry(1.34, FLOOR_H, 5.5), foundationMat, -6, FLOOR_H / 2, -5);
+    addStatic(new THREE.BoxGeometry(3.08, FLOOR_H, 5.5), foundationMat, -3.79, FLOOR_H / 2, -5);
     const floor = addStatic(
-      new THREE.BoxGeometry(6.8, 0.05, 4.8),
-      new THREE.MeshStandardMaterial({ color: 0xc9a97e, roughness: 0.9 }),
+      new THREE.BoxGeometry(6.8, 0.06, 4.8),
+      new THREE.MeshStandardMaterial({ color: 0xd2b184, roughness: 0.9 }),
       -6,
-      0.03,
+      FLOOR_H - 0.03,
       -5,
     );
     floor.castShadow = false;
+    floor.receiveShadow = true;
 
     // Création d'un mur : boîte + fenêtres (cadre, verre, meneaux) groupés
     const makeWall = (
@@ -451,9 +463,10 @@ export class LotView {
     this.roof.add(chimney, cap);
     this.group.add(this.roof);
 
-    // Marches + paillasson
-    addStatic(new THREE.BoxGeometry(2.1, 0.2, 1.2), trimMat, -6, 0.1, -1.9);
-    addStatic(new THREE.BoxGeometry(1.0, 0.06, 0.55), roofMat, -6, 0.23, -1.5);
+    // Perron : même hauteur que la dalle (une seule marche vers le jardin),
+    // paillasson posé dessus.
+    addStatic(new THREE.BoxGeometry(2.1, FLOOR_H, 1.4), foundationMat, -6, FLOOR_H / 2, -1.92);
+    addStatic(new THREE.BoxGeometry(1.0, 0.05, 0.5), roofMat, -6, FLOOR_H + 0.025, -1.6);
 
     // — Décor intérieur (fixtures : ni cibles de tap ni obstacles de nav) —
     // Tapis du salon (sous le TV/canapé)
@@ -461,7 +474,7 @@ export class LotView {
       new THREE.BoxGeometry(2.0, 0.04, 1.5),
       new THREE.MeshStandardMaterial({ color: 0xc9705a, roughness: 1 }),
       -5.9,
-      0.075,
+      FLOOR_H + 0.02,
       -6.3,
     );
     rug.castShadow = false;
@@ -834,7 +847,10 @@ export class LotView {
 
     for (const obj of objects) {
       const g = new THREE.Group();
-      g.position.set(obj.x, 0, obj.z);
+      // Les meubles intérieurs sont posés sur la dalle (FLOOR_H), le reste au
+      // niveau du jardin — même plancher pour le Sim (groundY géré côté GameApp).
+      const lift = OBJECT_TYPES[obj.typeId]?.inside === true ? FLOOR_H : 0;
+      g.position.set(obj.x, lift, obj.z);
       if (obj.rot) g.rotation.y = obj.rot;
       let interactive = false;
 

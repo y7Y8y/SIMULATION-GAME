@@ -52,6 +52,24 @@ export const HOUSE = {
   doorX2: -5.5,
 };
 
+/** Hauteur de la dalle (fondation + sol intérieur + perron) : le sol fini
+ *  intérieur affleure la dalle — les meubles dedans sont calés dessus. */
+export const FLOOR_H = 0.28;
+
+/** Emprise du sol surélevé (dalle de la maison + perron d'entrée). */
+export const FLOOR_RECTS: ReadonlyArray<{ x1: number; z1: number; x2: number; z2: number }> = [
+  { x1: -9.75, z1: -7.75, x2: -2.25, z2: -2.25 },
+  { x1: -7.05, z1: -2.25, x2: -4.95, z2: -1.2 },
+];
+
+/** true si (x, z) est sur le sol surélevé (hauteur FLOOR_H). */
+export function isOnFloor(x: number, z: number): boolean {
+  for (const r of FLOOR_RECTS) {
+    if (x > r.x1 && x < r.x2 && z > r.z1 && z < r.z2) return true;
+  }
+  return false;
+}
+
 export const OBJECT_TYPES: Record<string, ObjectType> = {
   frigo: {
     typeId: 'frigo',
@@ -151,7 +169,9 @@ export const DEFAULT_OBJECTS: PlacedObject[] = [
   { id: 'o-wc', typeId: 'wc', x: -3.35, z: -3.4, use: { x: -4.4, z: -3.4 } },
   { id: 'o-canape', typeId: 'canape', x: -4.9, z: -5.7, use: { x: -4.9, z: -4.7 } },
   // — Extérieur —
-  { id: 'o-banc', typeId: 'banc', x: 4.8, z: 9.6, rot: -2.35, use: { x: 4.2, z: 8.7 } },
+  // Le point d'usage est DEVANT le banc (face = direction locale −z), jamais
+  // derrière le dossier — le Sim s'assoit sur l'assise, pas dans le dos.
+  { id: 'o-banc', typeId: 'banc', x: 4.8, z: 9.6, rot: -2.35, use: { x: 5.5, z: 10.3 } },
   { id: 'o-lampadaire', typeId: 'reverbere', x: 2.7, z: 14.6, use: { x: 2.7, z: 13.6 } },
   { id: 'o-boite', typeId: 'boite', x: -2.7, z: 14.9, use: { x: -2.7, z: 13.9 } },
   { id: 'o-poubelle', typeId: 'poubelle', x: -1.75, z: -6, use: { x: -1, z: -6 } },

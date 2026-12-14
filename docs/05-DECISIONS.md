@@ -132,6 +132,30 @@ superposés, caméra trop fluide qui tourne seule.
 **Conséquences** : 71 tests (clearance porte +2, grâce +2). Si le joueur veut
 l'autonomie plus agressive, réduire `AUTO_HOLD_MINUTES` (60) — une constante.
 
+## D12 — Fondations refaites (dalle affleurante) + poses ancrées sur les meubles (2026-12-13)
+**Contexte** : captures — « il se couche par terre et pas au lit », « il s'assoit
+pas sur le banc », « les fondations sont médiocres, repartir de zéro, truc
+professionnel ».
+**Choix** :
+- **Fondation** : dalle béton chaude (0,28) en saillie de 0,15 autour des murs,
+  **sol intérieur affleure la dalle** (fini la cuvette de0,24 en coupe) ; seuil
+  de porte à hauteur du sol fini (3 blocs : gauche / seuil / droite), perron
+  affleurant + paillasson. Meubles intérieurs calés à `FLOOR_H`, tapis et anneau
+  de sélection pareil ; `FLOOR_RECTS`/`isOnFloor` = source unique (groundY du
+  Sim, plans de tap, marqueur).
+- **Poses ancrées** : `poseT` glisse le Sim DEPUIS le point d'usage JUSQU'au
+  centre de l'assise (banc/canapé, regard = direction du point d'usage = le
+  devant) ou à pieds-sur-lit (tête à l'oreiller, yaw = rot du lit) ; l'ancrage
+  tient pendant l'easing de retour (`poseObjId`), hauteur de sol amortie
+  (enjambement du seuil).
+- **Point d'usage du banc** corrigé : il était DERrière le dossier (face locale
+  +z) → maintenant devant (5.5, 10.3).
+- **Tap** : intersection avec le bon plan (dalle `FLOOR_H` sinon jardin) — sinon
+  décalage jusqu'à ~1,4 unité aux angles plats.
+**Conséquences** : 71 tests verts ; coupe du toit bornée à l'emprise des murs
+(plus sur le perron). Si le Sim flotte/ s'enfonce à l'arrêter sur un meuble,
+ajuster `rig.position.y` des poses (−0,40 assis / 0,60 couché).
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - Compression géométrie (Draco/meshopt) : à benchmarker sur l'appareil.
