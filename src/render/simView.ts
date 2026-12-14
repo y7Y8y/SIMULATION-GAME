@@ -180,9 +180,9 @@ export class SimView {
       changed = true;
     }
 
-    // Poses d'action : assis (banc/canapé) ou couché (lit)
+    // Poses d'action : assis (banc/canapé/toilettes) ou couché (lit)
     const actionId = sim.current?.actionId;
-    const wantSit = actionId === 'asseoir' ? 1 : 0;
+    const wantSit = actionId === 'asseoir' || actionId === 'toilettes' ? 1 : 0;
     const wantLie = actionId === 'dormir' || actionId === 'sieste' ? 1 : 0;
 
     // En pause, la position n'avance pas → pas de marche sur place.
@@ -280,7 +280,12 @@ export class SimView {
           az = p.z + Math.cos(rot) * half;
           ayaw = rot; // tête = direction locale −z du lit
         } else {
-          ayaw = Math.atan2(p.use.x - p.x, p.use.z - p.z);
+          // Face avant = axe du meuble, jamais la direction d'arrivée : le
+          // dossier/le réservoir est DERrière. Banc : dossier en +z local
+          // (donc face = rot+π) ; canapé/wc : dossier en −z (face = rot).
+          const rot = p.rot ?? 0;
+          const backLocalZ = p.typeId === 'banc' ? 1 : -1;
+          ayaw = backLocalZ === 1 ? rot + Math.PI : rot;
         }
         const nx = sim.x + (ax - sim.x) * poseT;
         const nz = sim.z + (az - sim.z) * poseT;

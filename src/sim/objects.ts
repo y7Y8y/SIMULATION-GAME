@@ -166,7 +166,10 @@ export const DEFAULT_OBJECTS: PlacedObject[] = [
   { id: 'o-frigo', typeId: 'frigo', x: -3.3, z: -6.9, use: { x: -3.3, z: -6.0 } },
   { id: 'o-tv', typeId: 'tv', x: -6.0, z: -7.1, use: { x: -6.6, z: -6.2 } },
   { id: 'o-douche', typeId: 'douche', x: -8.75, z: -3.35, use: { x: -7.7, z: -3.35 } },
-  { id: 'o-wc', typeId: 'wc', x: -3.35, z: -3.4, use: { x: -4.4, z: -3.4 } },
+  // Le wc : réservoir tourné vers le mur est (rot −π/2), usage devant (ouest).
+  // Position d'origine conservée : le layout de la pièce est calé sur les
+  // corridors de navigation (tout déplacement scelle une allée — testé).
+  { id: 'o-wc', typeId: 'wc', x: -3.35, z: -3.4, rot: -Math.PI / 2, use: { x: -4.4, z: -3.4 } },
   { id: 'o-canape', typeId: 'canape', x: -4.9, z: -5.7, use: { x: -4.9, z: -4.7 } },
   // — Extérieur —
   // Le point d'usage est DEVANT le banc (face = direction locale −z), jamais

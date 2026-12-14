@@ -177,6 +177,11 @@ mobile) ; si le bandeau semble trop saillant, réduire le dépassement0,045 →0
 
 ---
 ### À arbitrer plus tard (listé pour transparence)
+- **Orientation canapé ↔ télé** : le canapé regarde la porte (layout actuel) ;
+  le pivoter face à la télé a scellé les allées de la pièce (71 tests l'ont
+  attrapé — le wc déplacé aussi). Revu en M6 avec le mode construction.
+  **Règle : tout déplacement de meuble dans la pièce doit repasser les tests
+  nav** — l'intérieur est calé au mètre près sur les corridors.
 - Compression géométrie (Draco/meshopt) : à benchmarker sur l'appareil.
 - Audio : synthèse vs fichiers CC0 (taille cache).
 - Nombre de Sims simultanés par lot (budget CPU) : à mesurer en M5.

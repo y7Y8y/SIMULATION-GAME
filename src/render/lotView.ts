@@ -845,7 +845,10 @@ export class LotView {
   /** Herbettes instanciées :1 appel de draw pour140 brins (M1.5). */
   private buildTufts(): void {
     const count = 140;
-    const geo = new THREE.ConeGeometry(0.05, 0.32, 4);
+    // Touffes courtes et larges (pas d'aiguilles sombres) + variation de
+    // teinte par touffe — la recherche low-poly : « not too thin, scale and
+    // color variation » (neta.art, polycount).
+    const geo = new THREE.ConeGeometry(0.09, 0.17, 5);
     const mat = new THREE.MeshStandardMaterial({ color: 0x5aa055, roughness: 1 });
     const tufts = new THREE.InstancedMesh(geo, mat, count);
     const m = new THREE.Matrix4();
@@ -875,19 +878,23 @@ export class LotView {
       const inHouse = x > -10.3 && x < -1.7 && z > -8.3 && z < -1.4;
       const onPath = pathPts.some(([px, pz]) => Math.hypot(x - px, z - pz) < 1.35);
       if (inHouse || onPath) continue;
-      pos.set(x, 0.16, z);
+      pos.set(x, 0.085, z);
       eul.set(0, rnd() * Math.PI * 2, 0);
       q.setFromEuler(eul);
       const k = 0.7 + rnd() * 1.1;
       scl.set(k, 0.8 + rnd() * 1.3, k);
       m.compose(pos, q, scl);
       tufts.setMatrixAt(placed, m);
+      // Teintes : du vert clair au vert jaunâtre, jamais deux touffes identiques
+      const shade = 0.85 + rnd() * 0.35;
+      tufts.setColorAt(placed, new THREE.Color(shade * 0.94, shade, shade * 0.86));
       placed++;
     }
     tufts.count = placed;
     tufts.castShadow = false;
     tufts.receiveShadow = true;
     tufts.instanceMatrix.needsUpdate = true;
+    if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
     this.group.add(tufts);
   }
 
