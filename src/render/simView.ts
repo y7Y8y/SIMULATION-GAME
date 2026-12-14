@@ -126,9 +126,11 @@ export class SimView {
     this.legL = makeLeg(-1);
     this.legR = makeLeg(1);
 
-    // Anneau de sélection (accent UI)
+    // Anneau de sélection (accent UI) — diamètre contenu : il ne doit jamais
+    // dépasser la distance de libre-service des murs (0,4) sinon il « entre
+    // dans le mur » à chaque passage.
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.44, 0.56, 26),
+      new THREE.RingGeometry(0.32, 0.4, 26),
       new THREE.MeshBasicMaterial({
         color: PALETTE.accent,
         transparent: true,

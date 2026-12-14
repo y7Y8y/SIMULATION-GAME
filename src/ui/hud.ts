@@ -39,6 +39,25 @@ const EMOTION_LABELS: Record<Emotion, string> = {
 
 const SPEED_LABELS = ['⏸', '1×', '3×', '8×'] as const;
 
+/** Couleurs d'humeur — carré + texte (une pastille par émotion ? non :
+ *  on garde un point carré discret, la typo fait le reste). */
+const EMOTION_COLORS: Record<Emotion, string> = {
+  bien: '#9db8ff',
+  content: '#6fe3b4',
+  confiant: '#6fe3b4',
+  concentre: '#6fe3b4',
+  dynamique: '#6fe3b4',
+  inspire: '#6fe3b4',
+  joueux: '#6fe3b4',
+  seducteur: '#6fe3b4',
+  colere: '#ff9c9c',
+  triste: '#ff9c9c',
+  gene: '#ff9c9c',
+  tendu: '#ff9c9c',
+  malaise: '#ff9c9c',
+  ennuyeux: '#ff9c9c',
+};
+
 const SUN_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="17" y1="7" x2="18.7" y2="5.3"/><line x1="5.3" y1="18.7" x2="7" y2="17"/></g></svg>';
 const MOON_SVG =
@@ -62,8 +81,10 @@ export class Hud {
   private readonly timeEl: HTMLElement;
   private readonly clockIcon: HTMLElement;
   private readonly emotionEl: HTMLElement;
+  private readonly moodDot: HTMLElement;
   private readonly nameEl: HTMLElement;
   private readonly avatarEl: HTMLElement;
+  private readonly queueRow: HTMLElement;
   private readonly speedButtons: HTMLButtonElement[];
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
@@ -87,6 +108,7 @@ export class Hud {
   private lastEmotion = '';
   private lastInitial = '';
   private lastActionKey = '';
+  private lastQueueKey = '';
   private readonly lastNeeds = new Map<NeedKey, string>();
 
   constructor(root: HTMLElement) {
@@ -118,13 +140,20 @@ export class Hud {
 
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
+    // Poignée : signale que la fiche se déroule (besoins) au tap.
+    const grab = el('div', 'sim-grab');
     const header = el('div', 'sim-header');
     this.avatarEl = el('span', 'avatar-dot', '');
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
-    this.emotionEl = el('span', 'emotion-chip', 'Bien');
-    titleBlock.append(this.nameEl, this.emotionEl);
+    const moodLine = el('div', 'mood-line');
+    this.moodDot = el('span', 'mood-dot');
+    this.emotionEl = el('span', 'mood-word', 'Bien');
+    moodLine.append(this.moodDot, this.emotionEl);
+    titleBlock.append(this.nameEl, moodLine);
     header.append(this.avatarEl, titleBlock);
+    // Fiche repliée par défaut (écran dégagé) : tap = dérouler les besoins.
+    header.addEventListener('click', () => simCard.classList.toggle('expanded'));
 
     const needs = el('div', 'needs');
     for (const key of NEED_KEYS) {
@@ -142,7 +171,11 @@ export class Hud {
 
     this.actionLine = el('div', 'action-line');
     this.actionLine.hidden = true;
-    simCard.append(header, needs, this.actionLine);
+    // File d'actions : les taps s'empilent déjà dans le moteur — on affiche
+    // enfin la suite sous forme de petites icônes.
+    this.queueRow = el('div', 'queue-row');
+    this.queueRow.hidden = true;
+    simCard.append(grab, header, this.actionLine, this.queueRow, needs);
     bottom.append(simCard);
 
     this.debugEl = el('div', 'debug-stats', '');
@@ -208,8 +241,10 @@ export class Hud {
     }
     if (sim.emotion !== this.lastEmotion) {
       this.lastEmotion = sim.emotion;
+      const color = EMOTION_COLORS[sim.emotion];
       this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
-      this.emotionEl.dataset.emotion = sim.emotion;
+      this.emotionEl.style.color = color;
+      this.moodDot.style.background = color;
     }
     for (const key of NEED_KEYS) {
       const v = sim.besoins[key];
@@ -233,6 +268,23 @@ export class Hud {
     if (!sim) {
       this.actionLine.hidden = true;
       return;
+    }
+
+    // File d'attente : petites icônes (une par action empilée).
+    const queueKey = sim.queue.map((q) => `${q.objectId}:${q.actionId}`).join('|');
+    if (queueKey !== this.lastQueueKey) {
+      this.lastQueueKey = queueKey;
+      this.queueRow.innerHTML = '';
+      for (const q of sim.queue) {
+        const placed = findPlaced(state.objects, q.objectId);
+        const type = placed ? findObjectType(placed.typeId) : null;
+        const action = type?.actions.find((a) => a.id === q.actionId);
+        if (!action?.icon) continue;
+        const chip = el('span', 'q-chip', action.icon);
+        chip.title = `${type?.label ?? ''} — ${action.label}`;
+        this.queueRow.append(chip);
+      }
+      this.queueRow.hidden = sim.queue.length === 0;
     }
 
     let key: string;

@@ -177,31 +177,44 @@ body {
   color: #9db8ff;
 }
 
-/* Carte du Sim */
+/* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
 .sim-card {
   width: min(430px, calc(100vw - 24px));
-  padding: 10px 14px 12px;
+  padding: 7px 12px 9px;
+}
+
+.sim-grab {
+  width: 32px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 auto 6px;
 }
 
 .sim-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 9px;
+  gap: 9px;
+  margin-bottom: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sim-header:active {
+  opacity: 0.72;
 }
 
 .avatar-dot {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), #7f6bff);
   color: #fff;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 700;
   flex: 0 0 auto;
-  box-shadow: 0 2px 10px rgba(91, 140, 255, 0.4);
 }
 
 .sim-title {
@@ -212,48 +225,45 @@ body {
 }
 
 .sim-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1;
 }
 
-.emotion-chip {
-  align-self: flex-start;
+/* Humeur : carré de couleur + mot — pas de pastille. */
+.mood-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mood-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #9db8ff;
+  flex: 0 0 auto;
+  transition: background 0.25s ease;
+}
+
+.mood-word {
   font-size: 11px;
   font-weight: 650;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--accent-soft);
   color: #9db8ff;
-  transition: background 0.25s ease, color 0.25s ease;
+  line-height: 1;
+  transition: color 0.25s ease;
 }
 
-.emotion-chip[data-emotion='malaise'],
-.emotion-chip[data-emotion='colere'],
-.emotion-chip[data-emotion='triste'],
-.emotion-chip[data-emotion='gene'],
-.emotion-chip[data-emotion='tendu'],
-.emotion-chip[data-emotion='ennuyeux'] {
-  background: rgba(242, 109, 109, 0.18);
-  color: #ff9c9c;
-}
-
-.emotion-chip[data-emotion='content'],
-.emotion-chip[data-emotion='confiant'],
-.emotion-chip[data-emotion='inspire'],
-.emotion-chip[data-emotion='joueux'],
-.emotion-chip[data-emotion='seducteur'],
-.emotion-chip[data-emotion='dynamique'],
-.emotion-chip[data-emotion='concentre'] {
-  background: rgba(62, 207, 142, 0.16);
-  color: #6fe3b4;
-}
-
-/* Besoins :2 colonnes compactes */
+/* Besoins :2 colonnes compactes — repliés par défaut, déroulés au tap. */
 .needs {
-  display: grid;
+  display: none;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 16px;
+  gap: 5px 14px;
+  margin-top: 8px;
+}
+
+.sim-card.expanded .needs {
+  display: grid;
 }
 
 .need-row {
@@ -468,8 +478,8 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
-  padding: 6px 8px 6px 11px;
+  margin-top: 7px;
+  padding: 5px 7px 5px 10px;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -523,6 +533,30 @@ body {
 
 .action-cancel:active {
   background: rgba(242, 109, 109, 0.4);
+}
+
+/* File d'actions en attente : petites icônes carrées. */
+.queue-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.queue-row[hidden] {
+  display: none;
+}
+
+.q-chip {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 1;
 }
 
 /* ---------- Feuille d'actions d'un objet (M1) ---------- */
@@ -586,7 +620,7 @@ body {
 .object-actions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   max-height: 38vh;
   overflow-y: auto;
 }
@@ -597,13 +631,13 @@ body {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.07);
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;

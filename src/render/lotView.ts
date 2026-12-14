@@ -487,10 +487,12 @@ export class LotView {
     // seul trait, même en coupe (comme l'encadrement, il tient au seuil).
     addStatic(new THREE.BoxGeometry(1.4, 0.16, 0.05), trimWhite, -6, 2.92, -2.38);
 
-    // Porte OUVERTE (pivote sur la gâche, vers l'extérieur)
+    // Porte OUVERTE posée à plat contre le mur intérieur (hors des cellules
+    // de marche) : avant, la feuille sortait dans le jardin en travers du
+    // chemin — le Sim la traversait en entrant.
     const doorHinge = new THREE.Group();
-    doorHinge.position.set(-6.67, 0, -2.44);
-    doorHinge.rotation.y = -Math.PI / 2 + 0.18;
+    doorHinge.position.set(-6.79, 0, -2.67);
+    doorHinge.rotation.y = Math.PI;
     const panel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.13), doorMat);
     panel.position.set(0.55, 1.35, 0);
     panel.castShadow = true;

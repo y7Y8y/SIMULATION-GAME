@@ -21,6 +21,8 @@ export class OrbitCamera {
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
   private lastPan = { x: 0, y: 0 };
+  /** Dernier doigt vu par le chemin tactile (iOS) — redondance du pointermove. */
+  private lastTouch: { x: number; y: number } | null = null;
 
   /** Cible de suivi (le Sim) : pivot/zoom « autour de lui ». */
   private focusX = 0;
@@ -55,6 +57,12 @@ export class OrbitCamera {
     dom.addEventListener('pointerup', this.onUp);
     dom.addEventListener('pointercancel', this.onUp);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
+    // Chemin tactile direct (iOS) : le pointermove seul n'est pas fiable au
+    // doigt sur iPhone — les gestes passent ici, la souris reste sur pointer.
+    dom.addEventListener('touchstart', this.onTouchStart, { passive: false });
+    dom.addEventListener('touchmove', this.onTouchMove, { passive: false });
+    dom.addEventListener('touchend', this.onTouchEnd);
+    dom.addEventListener('touchcancel', this.onTouchEnd);
     this.apply();
   }
 
@@ -93,6 +101,9 @@ export class OrbitCamera {
   };
 
   private onMove = (e: PointerEvent): void => {
+    // Le tactile est traité par onTouchMove (chemin redondant vérifié) :
+    // on ne garde que la souris ici pour éviter un double geste.
+    if (e.pointerType === 'touch') return;
     const prev = this.pointers.get(e.pointerId);
     if (!prev) return;
     const cur = { x: e.clientX, y: e.clientY };
@@ -169,6 +180,82 @@ export class OrbitCamera {
     this.emit();
   };
 
+  // ------------------------------------------------- gestes tactiles (iOS)
+  // Même sémantique que le chemin pointeur : un doigt = panoramique,
+  // deux doigts = rotation + pincement. Écrit en touchmove (toujours fiable
+  // sur iPhone) pour que le déplacement ne soit jamais « bloqué ».
+
+  private onTouchStart = (e: TouchEvent): void => {
+    if (e.touches.length === 1) {
+      const t = e.touches[0]!;
+      this.lastTouch = { x: t.clientX, y: t.clientY };
+    } else {
+      this.lastTouch = null;
+      if (e.touches.length === 2) {
+        const a = e.touches[0]!;
+        const b = e.touches[1]!;
+        this.pinchDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        this.lastPan = { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+        this.tapInfo = null;
+      }
+    }
+  };
+
+  private onTouchMove = (e: TouchEvent): void => {
+    e.preventDefault();
+    if (e.touches.length === 1 && this.lastTouch) {
+      const t = e.touches[0]!;
+      const dx = t.clientX - this.lastTouch.x;
+      const dy = t.clientY - this.lastTouch.y;
+      this.lastTouch = { x: t.clientX, y: t.clientY };
+      if (this.tapInfo !== null) {
+        // Sous le seuil de tap : on laisse le tap se faire.
+        if (Math.hypot(t.clientX - this.tapInfo.x, t.clientY - this.tapInfo.y) <= 10) return;
+        this.tapInfo = null;
+      }
+      this.followSim = false;
+      const k = this.distance * 0.0016;
+      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+      const fwd = new THREE.Vector3();
+      this.camera.getWorldDirection(fwd);
+      fwd.y = 0;
+      fwd.normalize();
+      this.target.addScaledVector(right, -dx * k);
+      this.target.addScaledVector(fwd, dy * k);
+      this.target.x = THREE.MathUtils.clamp(this.target.x, -14, 14);
+      this.target.z = THREE.MathUtils.clamp(this.target.z, -14, 14);
+      this.emit();
+    } else if (e.touches.length === 2) {
+      const a = e.touches[0]!;
+      const b = e.touches[1]!;
+      const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (this.pinchDist > 0) this.velZoom -= (dist - this.pinchDist) * 0.016;
+      this.pinchDist = dist;
+      const cx = (a.clientX + b.clientX) / 2;
+      const cy = (a.clientY + b.clientY) / 2;
+      const pdx = cx - this.lastPan.x;
+      const pdy = cy - this.lastPan.y;
+      this.lastPan = { x: cx, y: cy };
+      if (pdx !== 0 || pdy !== 0) {
+        this.velAzimuth -= pdx * 0.005;
+        this.velPolar -= pdy * 0.004;
+        this.tapInfo = null;
+        this.emit();
+      }
+    }
+  };
+
+  private onTouchEnd = (e: TouchEvent): void => {
+    if (e.touches.length === 1) {
+      const t = e.touches[0]!;
+      this.lastTouch = { x: t.clientX, y: t.clientY };
+      this.pinchDist = 0;
+    } else if (e.touches.length === 0) {
+      this.lastTouch = null;
+      this.pinchDist = 0;
+    }
+  };
+
   /** Amortissement — appelé à chaque frame, retourne true si encore en mouvement. */
   update(dtSeconds: number): boolean {
     let moving = false;
@@ -225,5 +312,9 @@ export class OrbitCamera {
     this.dom.removeEventListener('pointerup', this.onUp);
     this.dom.removeEventListener('pointercancel', this.onUp);
     this.dom.removeEventListener('wheel', this.onWheel);
+    this.dom.removeEventListener('touchstart', this.onTouchStart);
+    this.dom.removeEventListener('touchmove', this.onTouchMove);
+    this.dom.removeEventListener('touchend', this.onTouchEnd);
+    this.dom.removeEventListener('touchcancel', this.onTouchEnd);
   }
 }

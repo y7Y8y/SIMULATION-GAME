@@ -193,6 +193,28 @@ on peut pas déplacer à gauche et droite ; pq c'est en portrait ? ».
 **Conséquences** : ancienne aide remplacée (`sim.hint.camera.v1`) ; tap sur le
 Sim = centrage (plus un déplacement) — documenté dans l'aide.
 
+## D15 — Fiche Sim compacte + file d'actions visible + porte hors chemin (2026-12-13)
+**Retour** : « bloqué » (déplacement au doigt), « on peut pas faire plusieurs
+programmes en même temps », « il rentre dans les murs toujours », « encombré —
+miniaturiser, barres latérales ou déroulantes, p'tits icônes », et surtout :
+**aucun signe « fait par IA »** (pastilles, étincelles, flèches décoratives…).
+**Choix** :
+- **Gestes tactiles redondants** : les gestes passent par `touchmove`
+  (chemin historique, fiable sur iPhone) ; `pointermove` ne sert plus que la
+  souris. Un doigt = déplacer, deux = pivoter + pincer.
+- **La file d'actions existait déjà** dans le moteur (`enqueueAction` empile
+  chaque tap) — elle n'était **pas affichée** : désormais des **petites
+  icônes carrées** sous l'action en cours (une par action empilée).
+- **Fiche repliée par défaut** : une ligne (avatar, nom, humeur **carré +
+  mot**, action en cours + ✕), poignée en haut, **tap = dérouler les besoins**
+  (typo réduit, plus de pastille d'émotion).
+- **Porte posée à plat contre le mur intérieur** (hors cellules de marche) :
+  la feuille sortait dans le jardin en travers du chemin d'entrée — le Sim la
+  traversait. **Anneau de sélection réduit** (0,32–0,40) : il ne dépasse plus
+  la distance de libre-service des murs.
+**Conséquences** : les besoins sont repliés au chargement (tap pour les voir) ;
+la file se vide en tournant — la ✕ de l'action annule tout (fichier compris).
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - **Orientation canapé ↔ télé** : le canapé regarde la porte (layout actuel) ;
