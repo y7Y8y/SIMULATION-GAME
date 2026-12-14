@@ -83,11 +83,21 @@ const SUN_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="17" y1="7" x2="18.7" y2="5.3"/><line x1="5.3" y1="18.7" x2="7" y2="17"/></g></svg>';
 const MOON_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6 7.2 7.2 0 1 0 20.4 14.6z" fill="currentColor"/></svg>';
-const CROSSHAIR_SVG =
-  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
-  '<circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
-  '<path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-  '<circle cx="12" cy="12" r="1.7" fill="currentColor"/></svg>';
+/** Cible caméra : viseur photo (4 coins + point central) — pas de
+ *  réticule de jeu de guerre. */
+const FOCUS_SVG =
+  '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+  '<path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4H8.5M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/>' +
+  '<circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>';
+
+/** Anneau de durée type Sims 4 : cercle qui se remplit dans le sens horaire
+ *  autour du glyphe de l'action en cours (recherche docs/05 D20). */
+const RING_C = 2 * Math.PI * 13; // circonférence (r = 13)
+const RING_SVG =
+  '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">' +
+  '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3"/>' +
+  `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#5b8cff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
+  '</svg>';
 
 export interface ActionChoice {
   id: string;
@@ -223,7 +233,7 @@ export class Hud {
     focusBtn.type = 'button';
     focusBtn.className = 'cam-focus';
     focusBtn.setAttribute('aria-label', 'Centrer la caméra sur le Sim');
-    focusBtn.innerHTML = CROSSHAIR_SVG;
+    focusBtn.innerHTML = FOCUS_SVG;
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
 
     root.append(top, bottom, this.debugEl, focusBtn, this.objectSheet);
@@ -331,45 +341,62 @@ export class Hud {
       return;
     }
 
-    // Une SEULE rangée : libellé + progression + ✕ + pastilles de file
-    // (disposition Sims 4, dans la fiche repliable).
+    // Disposition Sims 4 (recherche IGN / forums) : l'action en cours porte un
+    // anneau qui se remplit dans le sens horaire ; les actions en attente
+    // forment une liste verticale sous elle.
     const queueKey = sim.queue.map((q) => `${q.objectId}:${q.actionId}`).join('|');
     const fullKey = `${key}|${queueKey}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
+      const ring = el('span', 'action-ring');
+      ring.innerHTML = RING_SVG;
+      const ref = sim.current ?? sim.pending;
+      if (ref) {
+        const placed = findPlaced(state.objects, ref.objectId);
+        const type = placed ? findObjectType(placed.typeId) : null;
+        const action = type?.actions.find((a) => a.id === ref.actionId);
+        const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
+        if (glyph) {
+          const g = el('span', 'action-glyph');
+          g.innerHTML = glyph;
+          ring.append(g);
+        }
+      }
       const label = el('span', 'action-text', text);
-      const bar = el('span', 'action-progress');
-      const fill = el('span', 'action-fill');
-      bar.append(fill);
-      bar.hidden = progress === null;
       const cancel = document.createElement('button');
       cancel.type = 'button';
       cancel.className = 'action-cancel';
       cancel.setAttribute('aria-label', 'Annuler l’action');
       cancel.textContent = '✕';
       cancel.addEventListener('click', () => this.onCancelCurrent?.());
-      this.actionLine.append(label, bar, cancel);
-      for (const q of sim.queue) {
-        const placed = findPlaced(state.objects, q.objectId);
-        const type = placed ? findObjectType(placed.typeId) : null;
-        const action = type?.actions.find((a) => a.id === q.actionId);
-        const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
-        if (!action || !glyph) continue;
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'q-chip';
-        chip.innerHTML = glyph;
-        chip.title = `${type?.label ?? ''} — ${action.label}`;
-        chip.setAttribute('aria-label', `Retirer : ${action.label}`);
-        chip.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
-        this.actionLine.append(chip);
+      this.actionLine.append(ring, label, cancel);
+      if (sim.queue.length > 0) {
+        const list = el('div', 'queue-list');
+        for (const q of sim.queue) {
+          const placed = findPlaced(state.objects, q.objectId);
+          const type = placed ? findObjectType(placed.typeId) : null;
+          const action = type?.actions.find((a) => a.id === q.actionId);
+          const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
+          if (!action || !glyph) continue;
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'q-row';
+          const g = el('span', 'q-glyph');
+          g.innerHTML = glyph;
+          row.append(g, el('span', 'q-label', `${type?.label ?? ''} — ${action.label}`));
+          row.title = 'Retirer de la file';
+          row.setAttribute('aria-label', `Retirer : ${action.label}`);
+          row.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
+          list.append(row);
+        }
+        this.actionLine.append(list);
       }
       this.actionLine.hidden = false;
     }
     if (progress !== null) {
-      const fill = this.actionLine.querySelector<HTMLElement>('.action-fill');
-      if (fill) fill.style.width = `${Math.round(progress * 100)}%`;
+      const ringFill = this.actionLine.querySelector<HTMLElement>('.ring-fill');
+      if (ringFill) ringFill.style.strokeDashoffset = String(RING_C * (1 - progress));
     }
   }
 
@@ -405,9 +432,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v20 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v21 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v20`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v21`;
   }
 }
 

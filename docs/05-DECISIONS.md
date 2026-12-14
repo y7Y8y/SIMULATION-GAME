@@ -298,3 +298,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Porte tappable** (`userData.door` + dans `tapTargets`) : tap = seuil **dedans ↔ dehors** (marqueur + toast « Entrer/Sortir de la maison ») — fini l'ambiguïté « on touche la maison ou la porte ? ». La coupe du toit s'active déjà automatiquement quand le Sim est dedans.
 - **Chrome plat** (« cartes trop IA, on voit le dégradé ») : surfaces opaques (`--surface` plein), zéro `backdrop-filter`, zéro `box-shadow`, avatar et logo d'accueil sans dégradé. La vignette de scène est conservée (ambiance, pas un carte).
 - L'environnement de base (maison, meubles, arbres) reste le socle M1 : les passes artistiques suivent la roadmap (docs/04).
+
+## D20 — Anneau Sims 4, file verticale, typo cohérente, chrome verre (round-6p)
+- **Recherche** (IGN Interface, forums, blog TS4) : l'action en cours est un **cercle qui se remplit dans le sens horaire** autour de son icône ; la **file est listée verticalement**. Disposition appliquée : grille `[anneau][libellé][✕]` + `queue-list` verticale (tap sur une ligne = retirer).
+- **Fond des cartes** : retour au translucide `rgba(16,19,28,0.78)` + `backdrop-filter` (« l'autre fond était mieux ») — **sans** ombre ni dégradé (ceux restent bannis). Toast à angles doux (8 px, plus de pilule) et texte d'aide raccourci.
+- **Typo** : échelle à 4 tailles (10 / 10,5-11,5 / 13 / 21-32) et 2 graisses (600/700) — fini les 500/550/650/800 éparpillés.
+- **Bouton cible** : viseur photo (4 coins + point) au lieu du réticule militaire, calé dans la colonne de droite sous les stats (plus flottant au milieu de la scène). v21.
