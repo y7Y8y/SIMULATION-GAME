@@ -109,9 +109,9 @@ async function boot(): Promise<void> {
   // Version chargée (une fois par version) : preuve visible que le nouveau
   // build tourne — les stats affichent aussi « · v17 ».
   try {
-    if (localStorage.getItem('sim.build') !== 'v17') {
-      localStorage.setItem('sim.build', 'v17');
-      setTimeout(() => app.showToast('Version sim-v17 chargée', 2400), 600);
+    if (localStorage.getItem('sim.build') !== 'v18') {
+      localStorage.setItem('sim.build', 'v18');
+      setTimeout(() => app.showToast('Version sim-v18 chargée', 2400), 600);
     }
   } catch {
     // stockage indisponible : rien

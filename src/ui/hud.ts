@@ -95,7 +95,10 @@ export class Hud {
   private readonly objectSheetList: HTMLElement;
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
-  onCancelActions: (() => void) | null = null;
+  /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
+  onCancelCurrent: (() => void) | null = null;
+  /** Tap sur une pastille de file : retire cette seule action. */
+  onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton 🎯). */
@@ -280,8 +283,13 @@ export class Hud {
         const type = placed ? findObjectType(placed.typeId) : null;
         const action = type?.actions.find((a) => a.id === q.actionId);
         if (!action?.icon) continue;
-        const chip = el('span', 'q-chip', action.icon);
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'q-chip';
+        chip.textContent = action.icon;
         chip.title = `${type?.label ?? ''} — ${action.label}`;
+        chip.setAttribute('aria-label', `Retirer : ${action.label}`);
+        chip.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
         this.queueRow.append(chip);
       }
       this.queueRow.hidden = sim.queue.length === 0;
@@ -332,7 +340,7 @@ export class Hud {
       cancel.className = 'action-cancel';
       cancel.setAttribute('aria-label', 'Annuler l’action');
       cancel.textContent = '✕';
-      cancel.addEventListener('click', () => this.onCancelActions?.());
+      cancel.addEventListener('click', () => this.onCancelCurrent?.());
       this.actionLine.append(label, bar, cancel);
       this.actionLine.hidden = false;
     }
@@ -369,9 +377,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v17 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v18 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v17`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v18`;
   }
 }
 

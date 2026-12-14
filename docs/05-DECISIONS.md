@@ -239,6 +239,21 @@ l'aide (`sim.hint.camera.v2`) avec cette formulation.
 **Conséquences** : plus aucun tap « fantôme » sur les panneaux ; la porte peut
 cligner brièvement si le Sim spawn dessus (path inchangé).
 
+## D17 — Annulation à la carte : la ✕ ne vide plus la file (2026-12-13)
+**Retour** : « je lance plusieurs actions et quand j'annule une, pourquoi
+elles toutes s'annulent ? »
+**Choix (comportement Sims)** :
+- **✕ de la ligne d'action** → annule **seule l'action en cours / en route** ;
+  la file continue, la suivante démarre aussitôt (`cancelCurrentAction` +
+  `pump`).
+- **Tap sur une pastille de la file** → retire **cette seule action**
+  (`removeQueuedAction`, retrait par objet + action).
+- Le déplacement au sol garde son comportement (annule tout — décision
+  initiale : « le joueur déplace = il reprend la main »).
+**Conséquences** : pour vider la file, on retire les pastilles une à une ;
+l'autoHold de60 min est conservé à l'annulation (l'autonomie ne rejoue pas
+l'action annulée).
+
 ---
 ### À arbitrer plus tard (listé pour transparence)
 - **Orientation canapé ↔ télé** : le canapé regarde la porte (layout actuel) ;

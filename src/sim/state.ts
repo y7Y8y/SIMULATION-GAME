@@ -89,7 +89,11 @@ export type Command =
   | { type: 'setSpeed'; speed: 0 | 1 | 2 | 3 }
   | { type: 'moveSimTo'; simId: string; x: number; z: number }
   | { type: 'enqueueAction'; simId: string; objectId: string; actionId: string }
-  | { type: 'cancelActions'; simId: string };
+  | { type: 'cancelActions'; simId: string }
+  /** Annule UNIQUEMENT l'action en cours — la file continue. */
+  | { type: 'cancelCurrentAction'; simId: string }
+  /** Retire UNE action de la file (tap sur sa pastille). */
+  | { type: 'removeQueuedAction'; simId: string; objectId: string; actionId: string };
 
 export function createInitialState(seed: number, playerName = 'Alex'): GameState {
   const objects = DEFAULT_OBJECTS.map((o) => ({ ...o, use: { ...o.use } }));
@@ -183,6 +187,28 @@ export function apply(state: GameState, cmd: Command): void {
         cancelActionsOf(sim);
         sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
       }
+      break;
+    }
+    // ✕ de la ligne d'action : annule SEULEMENT l'action en cours / en route,
+    // la file continue (chaque action de la file s'annule aussi seule, par un
+    // tap sur sa pastille).
+    case 'cancelCurrentAction': {
+      const sim = findSim(state, cmd.simId);
+      if (!sim) break;
+      sim.current = null;
+      sim.pending = null;
+      sim.path = [];
+      sim.targetX = null;
+      sim.targetZ = null;
+      sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
+      pump(state, sim);
+      break;
+    }
+    case 'removeQueuedAction': {
+      const sim = findSim(state, cmd.simId);
+      if (!sim) break;
+      const i = sim.queue.findIndex((q) => q.objectId === cmd.objectId && q.actionId === cmd.actionId);
+      if (i >= 0) sim.queue.splice(i, 1);
       break;
     }
   }

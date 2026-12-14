@@ -81,9 +81,17 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
-    this.hud.onCancelActions = () => {
+    // ✕ de la ligne d'action : annule SEULEMENT l'action en cours, la file
+    // continue (comportement Sims). Les pastilles s'annulent une à une.
+    this.hud.onCancelCurrent = () => {
       const sim = this.state.sims[0];
-      if (sim) apply(this.state, { type: 'cancelActions', simId: sim.id });
+      if (sim) apply(this.state, { type: 'cancelCurrentAction', simId: sim.id });
+      this.hud.update(this.state);
+      this.requestRender();
+    };
+    this.hud.onRemoveQueued = (objectId, actionId) => {
+      const sim = this.state.sims[0];
+      if (sim) apply(this.state, { type: 'removeQueuedAction', simId: sim.id, objectId, actionId });
       this.hud.update(this.state);
       this.requestRender();
     };

@@ -155,3 +155,43 @@ describe('sauvegarde (serialisation)', () => {
     expect(restored.timeMinutes).toBeCloseTo(state.timeMinutes + 30);
   });
 });
+
+describe('annulation individuelle', () => {
+  it('la ✕ annule l’action en cours seule : la file continue', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-lit', actionId: 'dormir' });
+    expect(sim.current !== null || sim.pending !== null).toBe(true);
+
+    apply(state, { type: 'cancelCurrentAction', simId: 'sim-1' });
+
+    // La première est annulée : il ne reste QUE la seconde (pas tout vide).
+    expect(sim.current).toBeNull();
+    expect(sim.queue.length + (sim.pending ? 1 : 0)).toBe(1);
+    // Elle finit par s'exécuter.
+    let elapsed = 0;
+    while (elapsed < 900 && (sim.current || sim.pending || sim.path.length || sim.queue.length)) {
+      step(state, 1);
+      elapsed += 1;
+    }
+    expect(sim.current).toBeNull();
+    expect(sim.queue).toHaveLength(0);
+  });
+
+  it('retirer une pastille ne touche ni aux autres ni à l’action en cours', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-douche', actionId: 'seDoucher' });
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-lit', actionId: 'dormir' });
+
+    apply(state, { type: 'removeQueuedAction', simId: 'sim-1', objectId: 'o-douche', actionId: 'seDoucher' });
+
+    expect(sim.queue.some((q) => q.actionId === 'seDoucher')).toBe(false);
+    expect(sim.queue.some((q) => q.actionId === 'dormir')).toBe(true);
+    // L'action en cours (manger) n'a pas bougé.
+    expect(sim.current !== null || sim.pending !== null).toBe(true);
+    expect(sim.current?.actionId ?? sim.pending?.actionId).toBe('manger');
+  });
+});
