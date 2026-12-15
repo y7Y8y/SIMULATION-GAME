@@ -414,3 +414,10 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Traits en haut à droite, toujours visibles** : `flex:0 0 auto` sur le titre + ellipsis sur les traits —12 traits = tronqué avec « … », jamais de débordement. Fiche profil centrée supprimée.
 - **Compacité** : horloge/pastille36, anneau36, visage34/42, cercle28, file24, padding carte réduit.
 - Test réécrit (ancien comportement interdit par la demande) : gate93/93. v40.
+
+## D40 — Foyer de2 Sims + focus + verrou d'objet (v42)
+- **`createInitialState(seed, name, nSims)`** : le jeu démarre sur **2 Sims** (Alex + prénom tiré par seed, traits à graine décalée, spawn décalé). Le1 Sim par défaut est gardé pour les tests et les vieilles sauvegardes.
+- **`state.focus`** (id) : HUD, taps, caméra et anneau de sélection suivent le Sim focalisé. Bascule : **tap sur le portrait** (compteur «1/2 ») ou **tap sur l'avatar dans la scène** → toast « Vous suivez … ». Commande `setFocus` (id inconnu ignoré).
+- **Vue3D** : un `SimView` par Sim (t-shirt distinct par couleur de teinte), coupe du toit si UN SEUL est à l'intérieur, porte/cadrage sur le focalisé.
+- **Verrou d'objet** : un objet `current` chez un Sim n'est jamais proposé à l'autre (IA `busy`), et `tryStartPending` attend — la file se libère seule. Test d'invariant :300 pas, jamais deux Sims sur le même objet, les deux mangent.
+- Sauvegarde : `focus` restauré (défaut = premier Sim) ; roundtrip2 Sims testé. Tests **97**. v42.

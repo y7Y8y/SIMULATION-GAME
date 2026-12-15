@@ -72,6 +72,11 @@ export function deserializeState(json: string): GameState | null {
     pending: sim.pending ?? null,
     current: sim.current ?? null,
   }));
+  // Focus (absent des vieilles sauvegarde → premier Sim).
+  state.focus =
+    typeof s.focus === 'string' && state.sims.some((x) => x.id === s.focus)
+      ? s.focus
+      : state.sims[0]!.id;
   state.nav = buildNav(state.objects);
   return state;
 }

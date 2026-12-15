@@ -14,6 +14,8 @@ import { PALETTE } from './palette';
 
 export class SimView {
   readonly group = new THREE.Group();
+  /** Id du Sim que cette vue dessine (appariement avec l'état). */
+  readonly simId: string;
   private readonly rig: THREE.Group;
   private readonly legL: THREE.Group;
   private readonly legR: THREE.Group;
@@ -49,8 +51,15 @@ export class SimView {
     this.objects = objects;
     // Tap sur le Sim = recentrage caméra (GameApp lit ce marqueur).
     this.group.userData.isSim = true;
+    this.group.userData.simId = sim.id;
+    this.simId = sim.id;
+    // Tenue : chaque membre du foyer porte une couleur de t-shirt qui lui
+    // est propre (les deux Sims se distinguent d'un coup d'œil).
+    const AUTRE_SHIRT = [0xc77dff, 0xff9f43, 0x2ec4b6, 0xef476f];
+    const hash = [...sim.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const shirtColor = sim.id === 'sim-1' ? PALETTE.shirt : AUTRE_SHIRT[hash % AUTRE_SHIRT.length]!;
     const skin = new THREE.MeshStandardMaterial({ color: PALETTE.skin, roughness: 0.85 });
-    const shirt = new THREE.MeshStandardMaterial({ color: PALETTE.shirt, roughness: 0.8 });
+    const shirt = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.8 });
     const pants = new THREE.MeshStandardMaterial({ color: PALETTE.pants, roughness: 0.9 });
     const shoes = new THREE.MeshStandardMaterial({ color: PALETTE.shoes, roughness: 0.9 });
     const hair = new THREE.MeshStandardMaterial({ color: PALETTE.hair, roughness: 1 });

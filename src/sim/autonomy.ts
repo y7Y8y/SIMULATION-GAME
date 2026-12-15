@@ -54,6 +54,8 @@ export interface AutoSimCtx {
   emotion?: Emotion;
   /** Niveau du joueur :0 basse (critique),1 moyenne,2 haute (+ ennui). */
   niveau?: 0 | 1 | 2;
+  /** Objets OCCUPÉS par un autre Sim — jamais proposés à celui-ci. */
+  busy?: ReadonlySet<string>;
 }
 
 /** Effets d'une action (cache : actionId → besoins relevés). */
@@ -91,6 +93,7 @@ export function chooseAutoAction(
   const recent = sim?.recentActions ?? [];
   const niveau = sim?.niveau ?? 1;
   const emotion = sim?.emotion;
+  const libres = sim?.busy?.size ? objects.filter((o) => !sim.busy!.has(o.id)) : objects;
 
   // 1) Candidats : besoin sous son seuil effectif (base + trait − satiété),
   //    du plus bas au plus haut (l'urgence reste reine). Le niveau du
@@ -127,7 +130,7 @@ export function chooseAutoAction(
   // 2) Pour chaque besoin candidat, le meilleur objet (score) ; si aucun
   //    objet n'élève ce besoin, on passe au besoin suivant.
   for (const { need } of candidats) {
-    const best = bestActionFor(need, objects, sim, recent, traits);
+    const best = bestActionFor(need, libres, sim, recent, traits);
     if (best) return best;
   }
   return null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMoodlet, dominantEmotion, expireMoodlets, refreshMood, type Moodlet } from '../src/sim/mood';
 import { apply, createInitialState, findSim, step, type GameState } from '../src/sim/state';
+import { deserializeState, serializeState } from '../src/sim/serialize';
 
 describe('émotions & moodlets', () => {
   it('dominante : plus gros total', () => {
@@ -196,5 +197,49 @@ describe('GameState : commandes et step', () => {
     expect(sim.queue).toHaveLength(2);
     expect('move' in sim.queue[1]!).toBe(true);
     expect(sim.targetX).toBe(8); // pas de redirection
+  });
+});
+
+describe('foyer à deux Sims', () => {
+  it('crée deux membres distincts avec focus par défaut', () => {
+    const state = createInitialState(7, 'Alex', 2);
+    expect(state.sims).toHaveLength(2);
+    expect(state.sims[0]!.nom).toBe('Alex');
+    expect(state.sims[1]!.nom).not.toBe('Alex');
+    expect(state.sims[1]!.id).toBe('sim-2');
+    expect(state.sims[1]!.traits).toHaveLength(3);
+    expect(state.focus).toBe('sim-1');
+    // Le mode un Sim (tests, anciennes sauvegardes) reste intact.
+    expect(createInitialState(7).sims).toHaveLength(1);
+  });
+
+  it('setFocus bascule le focus (id inconnu ignoré)', () => {
+    const state = createInitialState(7, 'Alex', 2);
+    apply(state, { type: 'setFocus', simId: 'sim-2' });
+    expect(state.focus).toBe('sim-2');
+    apply(state, { type: 'setFocus', simId: 'inconnu' });
+    expect(state.focus).toBe('sim-2');
+  });
+
+  it('deux Sims ne partagent jamais le même objet en même temps', () => {
+    const state = createInitialState(7, 'Alex', 2);
+    for (const s of state.sims) s.besoins.faim = 5;
+    for (let i = 0; i < 300; i++) {
+      step(state, 10);
+      const pris = state.sims.map((s) => s.current?.objectId).filter((x): x is string => !!x);
+      expect(new Set(pris).size).toBe(pris.length); // verrou d'objet respecté
+    }
+    // La file se libère : les deux ont fini par manger.
+    const mange = state.sims.filter((s) => s.recentActions.includes('manger'));
+    expect(mange).toHaveLength(2);
+  });
+
+  it('la sauvegarde garde les deux Sims et le focus', () => {
+    const state = createInitialState(3, 'Alex', 2);
+    apply(state, { type: 'setFocus', simId: 'sim-2' });
+    const back = deserializeState(serializeState(state));
+    expect(back?.sims).toHaveLength(2);
+    expect(back?.focus).toBe('sim-2');
+    expect(back?.sims[1]!.nom).toBe(state.sims[1]!.nom);
   });
 });

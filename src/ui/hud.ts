@@ -7,7 +7,7 @@
 
 import { formatTime } from '../sim/clock';
 import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
-import type { GameState } from '../sim/state';
+import type { GameState, SimState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
 import { traitLabel } from '../sim/traits';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
@@ -88,6 +88,10 @@ export class Hud {
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
   private readonly traitsEl: HTMLElement;
+  private readonly faceBtn: HTMLButtonElement;
+  private readonly faceCount: HTMLElement;
+  /** Dernier Sim focalisé : toute bascule rejoue le bloc Sim complet. */
+  private lastFocus = '';
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
@@ -105,6 +109,8 @@ export class Hud {
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ✕ d'un « Aller ici » : retire CE déplacement (x/z). */
   onRemoveQueuedMove: ((x: number, z: number) => void) | null = null;
+  /** Portrait tapé : basculer le foyer sur l'autre Sim. */
+  onSwitchSim: ((simId: string) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -165,7 +171,20 @@ export class Hud {
     const header = el('div', 'sim-header');
     // Visage = SEUL indicateur visuel d'humeur (4a) : 40 px replié,
     // 52 px déplié ; tap = fiche profil (4d), sans déplier la carte.
+    this.faceBtn = document.createElement('button');
+    this.faceBtn.type = 'button';
+    this.faceBtn.className = 'sim-face-btn';
+    this.faceBtn.setAttribute('aria-label', 'Changer de Sim');
     this.faceEl = el('span', 'sim-face');
+    this.faceCount = el('span', 'sim-count', '');
+    this.faceBtn.append(this.faceEl, this.faceCount);
+    this.faceBtn.addEventListener('click', () => {
+      const st = this.lastState;
+      if (!st || st.sims.length < 2) return;
+      const i = st.sims.findIndex((s) => s.id === st.focus);
+      const next = st.sims[(i + 1) % st.sims.length]!;
+      this.onSwitchSim?.(next.id);
+    });
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
@@ -175,7 +194,7 @@ export class Hud {
     // Traits toujours visibles à DROITE, tronqués si longs (retour :
     // ni popup centrée, ni « caractères » à gérer — le CSS gère l'excès).
     this.traitsEl = el('div', 'sim-traits');
-    header.append(this.faceEl, titleBlock, this.traitsEl);
+    header.append(this.faceBtn, titleBlock, this.traitsEl);
     // Fiche repliée par défaut : tap sur header OU poignée = dérouler (4c).
     header.addEventListener('click', () => simCard.classList.toggle('expanded'));
 
@@ -198,7 +217,9 @@ export class Hud {
       bubble.hidden = true;
       let hideTimer = 0;
       row.addEventListener('click', () => {
-        const v = this.lastState?.sims[0]?.besoins[key] ?? 0;
+        const st0 = this.lastState;
+        const vu = st0 ? (st0.sims.find((s) => s.id === st0.focus) ?? st0.sims[0]) : undefined;
+        const v = vu?.besoins[key] ?? 0;
         bubble.textContent = `${NEED_LABELS[key]} · ${Math.round(v)} %`;
         bubble.hidden = false;
         window.clearTimeout(hideTimer);
@@ -261,7 +282,17 @@ export class Hud {
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
   update(state: GameState): void {
     this.lastState = state;
-    const sim = state.sims[0];
+    // Bascule de Sim focalisé : toutes les signatures du bloc Sim repartent.
+    if (state.focus !== this.lastFocus) {
+      this.lastFocus = state.focus;
+      this.lastActionKey = '';
+      this.lastInitial = '';
+      this.lastEmotion = '';
+      this.lastNeeds.clear();
+      this.lastGrabState = '';
+      this.traitsEl.textContent = '';
+    }
+    const sim = state.sims.find((s) => s.id === state.focus) ?? state.sims[0];
 
     if (state.clock.day !== this.lastDay) {
       this.lastDay = state.clock.day;
@@ -295,6 +326,9 @@ export class Hud {
       this.faceEl.innerHTML = faceSvg(sim.emotion);
       this.faceEl.style.setProperty('--face-color', color);
     }
+    const idx = state.sims.findIndex((s) => s.id === sim.id);
+    this.faceCount.textContent = state.sims.length > 1 ? `${idx + 1}/${state.sims.length}` : '';
+    this.faceBtn.setAttribute('aria-label', `Changer de Sim (actuellement ${sim.nom})`);
     if (this.traitsEl.textContent === '') {
       // Garantie de place :3 traits maximum + « +N » (jamais de mesure,
       // jamais de débordement —12 traits = « a, b, c +9 » ; le titre
@@ -356,7 +390,7 @@ export class Hud {
   // ------------------------------------------------------- ligne d'action
 
   private renderActionLine(state: GameState): void {
-    const sim = state.sims[0];
+    const sim = state.sims.find((s) => s.id === state.focus) ?? state.sims[0];
     if (!sim) {
       this.actionLine.hidden = true;
       return;

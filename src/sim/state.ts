@@ -85,6 +85,8 @@ export interface GameState {
   /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
   autonomyLevel: 0 | 1 | 2;
   sims: SimState[];
+  /** Sim focalisé (HUD, taps, caméra) — id parmi `sims`. */
+  focus: string;
   /** Objets posés sur le lot (serialisés). */
   objects: PlacedObject[];
   /** Seed du RNG de la partie. */
@@ -105,7 +107,9 @@ export type Command =
   /** Retire UN déplacement « Go Here » précis de la file (sa ✕). */
   | { type: 'removeQueuedMove'; simId: string; x: number; z: number }
   /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
-  | { type: 'setAutonomyLevel'; level: 0 | 1 | 2 };
+  | { type: 'setAutonomyLevel'; level: 0 | 1 | 2 }
+  /** Bascule le Sim focalisé (portrait tapé ou tap sur l'avatar). */
+  | { type: 'setFocus'; simId: string };
 
 /** Apport d'environnement des objets à moins de 7 m (contextuel, M2b). */
 const DECOR_SCORE: Record<string, number> = {
@@ -134,31 +138,43 @@ function decorScore(objects: readonly PlacedObject[], x: number, z: number): num
   return clampNeed(s);
 }
 
-export function createInitialState(seed: number, playerName = 'Alex'): GameState {
+/** Prénoms du foyer (déterministe par seed — le CAS viendra en M3). */
+const PRENOMS = ['Léa', 'Nora', 'Sacha', 'Inès', 'Maya', 'Tom'];
+
+export function createInitialState(seed: number, playerName = 'Alex', nSims = 1): GameState {
   const objects = DEFAULT_OBJECTS.map((o) => ({ ...o, use: { ...o.use } }));
-  const traits = pickTraits(seed);
-  const sim: SimState = {
-    id: 'sim-1',
-    nom: playerName,
-    ageDays: 0,
-    traits,
-    recentActions: [],
-    besoins: initialNeeds(),
-    moodlets: [],
-    emotion: 'bien',
-    x: 2,
-    z: 4,
-    targetX: null,
-    targetZ: null,
-    path: [],
-    pending: null,
-    current: null,
-    queue: [],
+  const makeSim = (id: string, nom: string, traits: readonly string[], x: number, z: number): SimState => {
+    const sim: SimState = {
+      id,
+      nom,
+      ageDays: 0,
+      traits: [...traits],
+      recentActions: [],
+      besoins: initialNeeds(),
+      moodlets: [],
+      emotion: 'bien',
+      x,
+      z,
+      targetX: null,
+      targetZ: null,
+      path: [],
+      pending: null,
+      current: null,
+      queue: [],
+    };
+    // Moodlets de personnalité (permanents) — M2.
+    for (const tid of traits) {
+      const h = TRAITS[tid]?.humeur;
+      if (h) sim.moodlets.push({ emotion: h.emotion, intensity: h.intensity, source: `trait:${tid}` });
+    }
+    return sim;
   };
-  // Moodlets de personnalité (permanents) — M2.
-  for (const id of traits) {
-    const h = TRAITS[id]?.humeur;
-    if (h) sim.moodlets.push({ emotion: h.emotion, intensity: h.intensity, source: `trait:${id}` });
+  const sims: SimState[] = [makeSim('sim-1', playerName, pickTraits(seed), 2, 4)];
+  if (nSims > 1) {
+    // Deuxième membre : traits tirés à graine décalée, à côté du spawn.
+    sims.push(
+      makeSim('sim-2', PRENOMS[(seed >>> 3) % PRENOMS.length]!, pickTraits(seed + 977), 3.6, 4),
+    );
   }
   return {
     version: SAVE_VERSION,
@@ -166,7 +182,8 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     clock: initialClock(),
     speed: 1,
     autonomyLevel: 1,
-    sims: [sim],
+    sims,
+    focus: 'sim-1',
     objects,
     seed,
     nav: buildNav(objects),
@@ -197,6 +214,9 @@ export function apply(state: GameState, cmd: Command): void {
       break;
     case 'setAutonomyLevel':
       state.autonomyLevel = cmd.level;
+      break;
+    case 'setFocus':
+      if (state.sims.some((s) => s.id === cmd.simId)) state.focus = cmd.simId;
       break;
     case 'moveSimTo': {
       const sim = findSim(state, cmd.simId);
@@ -341,6 +361,12 @@ export function step(state: GameState, minutes: number): void {
       sim.path.length === 0 &&
       state.timeMinutes >= (sim.autoHoldUntil ?? 0)
     ) {
+      // Objet en cours chez un AUTRE Sim : jamais proposé (la file d'attente
+      // se libère toute seule — verrou multi-Sims).
+      const pris = new Set<string>();
+      for (const autre of state.sims) {
+        if (autre !== sim && autre.current) pris.add(autre.current.objectId);
+      }
       const auto = chooseAutoAction(sim.besoins, state.objects, {
         traits: sim.traits,
         recentActions: sim.recentActions,
@@ -348,6 +374,7 @@ export function step(state: GameState, minutes: number): void {
         z: sim.z,
         emotion: sim.emotion,
         niveau: state.autonomyLevel,
+        busy: pris,
       });
       if (auto) {
         apply(state, { type: 'enqueueAction', simId: sim.id, objectId: auto.objectId, actionId: auto.actionId });
@@ -398,6 +425,10 @@ function followPath(state: GameState, sim: SimState, minutes: number): void {
 function tryStartPending(state: GameState, sim: SimState): void {
   const pending = sim.pending;
   if (!pending) return;
+  // Objet occupé par un AUTRE Sim : on garde la position et on re-teste à
+  // chaque pas (personne ne démarre deux fois sur le même meuble).
+  const pris = state.sims.some((s) => s !== sim && s.current?.objectId === pending.objectId);
+  if (pris) return;
   const found = actionFor(state.objects, pending.objectId, pending.actionId);
   if (!found || !isNearUse(sim, found.placed.use)) {
     // Jamais arrivé (ou objet disparu) : on abandonne proprement

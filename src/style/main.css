@@ -226,6 +226,20 @@ body {
 
 /* Visage d'humeur (4a) :40 px replié,52 px déplié — bordure =
    couleur de l'émotion (transition0,2 s sur le stroke). */
+/* Portrait = bouton de bascule du foyer (tap = l'autre Sim). */
+.sim-face-btn {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: block;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .sim-face {
   width: 34px;
   height: 34px;
@@ -237,6 +251,27 @@ body {
 .sim-card.expanded .sim-face {
   width: 42px;
   height: 42px;
+}
+
+/* Compteur du foyer « 1/2 » sur le portrait (masqué s'il n'y a qu'un Sim). */
+.sim-count {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  min-width: 17px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 13px;
+  text-align: center;
+}
+
+.sim-count:empty {
+  display: none;
 }
 
 .sim-face svg {

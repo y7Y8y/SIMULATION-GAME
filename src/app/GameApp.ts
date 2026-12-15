@@ -5,6 +5,7 @@ import {
   createInitialState,
   step,
   type GameState,
+  type SimState,
 } from '../sim/state';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
@@ -35,7 +36,11 @@ export class GameApp {
   private readonly gameRenderer: GameRenderer;
   private readonly cameraCtl: OrbitCamera;
   private readonly lot: LotView;
-  private readonly simView: SimView;
+  private readonly simViews: SimView[];
+  /** Sim focalisé : HUD, taps et caméra le suivent. */
+  private get focusSim(): SimState {
+    return this.state.sims.find((s) => s.id === this.state.focus) ?? this.state.sims[0]!;
+  }
   private readonly hud: Hud;
   private readonly acc = new ClockAccumulator();
   private readonly raycaster = new THREE.Raycaster();
@@ -65,12 +70,13 @@ export class GameApp {
     seed = Date.now() % 2147483647,
   ) {
     const quality = detectQuality();
-    this.state = restored ?? createInitialState(seed);
+    // Le jeu démarre sur un foyer de2 Sims (M2 multitâche / M3 foyers).
+    this.state = restored ?? createInitialState(seed, 'Alex', 2);
     this.gameRenderer = new GameRenderer(canvas, quality);
     this.cameraCtl = new OrbitCamera(this.gameRenderer.camera, canvas, {
-      // Cadrage initial sur le Sim : pivot/zoom autour de lui dès le départ.
-      targetX: this.state.sims[0]?.x ?? -1.5,
-      targetZ: this.state.sims[0]?.z ?? 1.5,
+      // Cadrage initial sur le foyer : pivot/zoom entre les deux Sims.
+      targetX: this.state.sims.reduce((a, s) => a + s.x, 0) / this.state.sims.length,
+      targetZ: this.state.sims.reduce((a, s) => a + s.z, 0) / this.state.sims.length,
       distance: 17,
       azimuth: Math.PI / 4,
       polar: 1.12,
@@ -84,7 +90,9 @@ export class GameApp {
       this.gameRenderer.hemi,
       this.state.objects,
     );
-    this.simView = new SimView(this.gameRenderer.scene, this.state.sims[0]!, this.state.objects);
+    this.simViews = this.state.sims.map(
+      (s) => new SimView(this.gameRenderer.scene, s, this.state.objects),
+    );
     this.hud = new Hud(hudRoot);
     this.hud.onSpeedChange = (speed) => {
       apply(this.state, { type: 'setSpeed', speed });
@@ -96,19 +104,19 @@ export class GameApp {
     // ✕ de la ligne d'action : annule SEULEMENT l'action en cours, la file
     // continue (comportement Sims). Les pastilles s'annulent une à une.
     this.hud.onCancelCurrent = () => {
-      const sim = this.state.sims[0];
+      const sim = this.focusSim;
       if (sim) apply(this.state, { type: 'cancelCurrentAction', simId: sim.id });
       this.hud.update(this.state);
       this.requestRender();
     };
     this.hud.onRemoveQueued = (objectId, actionId) => {
-      const sim = this.state.sims[0];
+      const sim = this.focusSim;
       if (sim) apply(this.state, { type: 'removeQueuedAction', simId: sim.id, objectId, actionId });
       this.hud.update(this.state);
       this.requestRender();
     };
     this.hud.onRemoveQueuedMove = (x, z) => {
-      const sim = this.state.sims[0];
+      const sim = this.focusSim;
       if (sim) apply(this.state, { type: 'removeQueuedMove', simId: sim.id, x, z });
       this.hud.update(this.state);
       this.requestRender();
@@ -117,6 +125,14 @@ export class GameApp {
     this.hud.onCurrentTap = () => {
       const t = this.hud.currentActionText;
       if (t) this.showToast(`En cours : ${t}`, 2600);
+    };
+    // Portrait tapé : basculer le foyer sur l'autre Sim.
+    this.hud.onSwitchSim = (simId) => {
+      apply(this.state, { type: 'setFocus', simId });
+      const nom = this.state.sims.find((s) => s.id === simId)?.nom ?? '';
+      this.hud.update(this.state);
+      this.requestRender();
+      this.showToast(`Vous suivez ${nom}`, 1600);
     };
     // Tap sur le glyphe d'une pastille : notification d'info (instantanée
     // = pour VOIR) ; le retrait = la croix de la pastille (retour7c).
@@ -151,7 +167,7 @@ export class GameApp {
     this.hud.hideObjectSheet();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
-    const targets = [...this.lot.tapTargets(this.cutActive), this.simView.group];
+    const targets = [...this.lot.tapTargets(this.cutActive), ...this.simViews.map((v) => v.group)];
     const hits = this.raycaster.intersectObjects(targets, true);
     // Garde-fou : on ignore tout ce qui est invisible (le raycaster three.js ne
     // le fait pas) — un toit/mur masqué ne doit jamais absorber un tap.
@@ -173,7 +189,14 @@ export class GameApp {
     let ignored = false;
     while (obj) {
       if (obj.userData.isSim === true) {
-        // Tap sur le Sim : recentrer la caméra sur lui (pivot/zoom autour).
+        // Tap sur UN Sim : basculer le focus dessus + recentrer la caméra.
+        const id = obj.userData.simId;
+        if (typeof id === 'string' && id !== this.state.focus) {
+          apply(this.state, { type: 'setFocus', simId: id });
+          const nom = this.state.sims.find((s) => s.id === id)?.nom ?? '';
+          this.hud.update(this.state);
+          this.showToast(`Vous suivez ${nom}`, 1600);
+        }
         this.cameraCtl.centerOnSim();
         this.requestRender();
         return;
@@ -208,7 +231,7 @@ export class GameApp {
         type.label,
         type.actions.map((a) => ({ id: a.id, label: a.label, durationMin: a.durationMin, icon: a.icon })),
         (actionId) => {
-          apply(this.state, { type: 'enqueueAction', simId: this.state.sims[0]!.id, objectId, actionId });
+          apply(this.state, { type: 'enqueueAction', simId: this.focusSim.id, objectId, actionId });
           this.hud.hideObjectSheet();
           this.hud.update(this.state);
           this.requestRender();
@@ -219,7 +242,7 @@ export class GameApp {
     if (door) {
       // Porte = seuil clair : on touche la porte, on entre (ou on sort).
       // Marqueur SEUL — pas de popup (info inutile, retour6v QC/UX).
-      const sim = this.state.sims[0]!;
+      const sim = this.focusSim;
       const dansMaison =
         sim.x >= HOUSE.x1 &&
         sim.x <= HOUSE.x2 &&
@@ -251,7 +274,7 @@ export class GameApp {
       const surDalle = haut !== null && isOnFloor(haut.x, haut.z);
       const pt = surDalle ? haut : plane(0);
       if (!pt) return;
-      apply(this.state, { type: 'moveSimTo', simId: this.state.sims[0]!.id, x: pt.x, z: pt.z });
+      apply(this.state, { type: 'moveSimTo', simId: this.focusSim.id, x: pt.x, z: pt.z });
       this.lot.showTapMarker(pt.x, pt.z, (surDalle ? FLOOR_H : 0) + 0.06);
       this.hud.update(this.state);
       this.requestRender();
@@ -332,8 +355,8 @@ export class GameApp {
     }
 
     // 2. Caméra + avatar + coupe du toit
-    const simCam = this.state.sims[0];
-    if (simCam) this.cameraCtl.setFocus(simCam.x, simCam.z);
+    const simCam = this.focusSim;
+    this.cameraCtl.setFocus(simCam.x, simCam.z);
     // Suivi doux à chaque changement de pièce : Alex entre/sort de la
     // maison → la caméra glisse vers lui ; le premier geste du joueur
     // reprend la main (comme le bouton cible).
@@ -344,10 +367,14 @@ export class GameApp {
     }
     if (this.cameraCtl.update(dt)) this.dirty = true;
     // Sol surélevé (dalle/perron) vs jardin : le Sim monte/descend amorti.
-    this.simView.setGroundY(isOnFloor(this.state.sims[0]?.x ?? 0, this.state.sims[0]?.z ?? 0) ? FLOOR_H : 0);
-    if (this.simView.sync(this.state.sims[0]!, dt)) {
-      this.dirty = true;
-      this.gameRenderer.markShadowsDirty(); // le Sim projette une ombre
+    for (const vue of this.simViews) {
+      const s = this.state.sims.find((x) => x.id === vue.simId);
+      if (!s) continue;
+      vue.setGroundY(isOnFloor(s.x, s.z) ? FLOOR_H : 0);
+      if (vue.sync(s, dt)) {
+        this.dirty = true;
+        this.gameRenderer.markShadowsDirty(); // chaque Sim projette une ombre
+      }
     }
     // La coupe doit être resynchronisée CHAQUE frame : c'est elle qui décide
     // si les murs/toit participent aux taps (sinon les taps dans la maison
@@ -365,8 +392,8 @@ export class GameApp {
     }
 
     // 2bis. Feedback : anneau vert sur l'objet focalisé + marqueur du tap
-    const sim0 = this.state.sims[0];
-    const focusId = this.sheetObjId ?? sim0?.current?.objectId ?? sim0?.pending?.objectId ?? null;
+    const sim0 = this.focusSim;
+    const focusId = this.sheetObjId ?? sim0.current?.objectId ?? sim0.pending?.objectId ?? null;
     if (focusId !== this.lastFocusKey) {
       this.lastFocusKey = focusId;
       const placed = focusId ? findPlaced(this.state.objects, focusId) : null;
@@ -400,16 +427,17 @@ export class GameApp {
     this.hideToast();
     this.toast?.remove();
     this.cameraCtl.dispose();
-    this.simView.dispose(this.gameRenderer.scene);
+    for (const vue of this.simViews) vue.dispose(this.gameRenderer.scene);
     this.lot.dispose();
     this.gameRenderer.dispose();
   }
 }
 
 function isSimInside(state: GameState): boolean {
-  // Coupe du toit : strictly dans l'emprise des murs (pas sur le perron).
-  const sim = state.sims[0];
-  if (!sim) return false;
-  return sim.x > HOUSE.x1 && sim.x < HOUSE.x2 && sim.z > HOUSE.z1 && sim.z < HOUSE.z2;
+  // Coupe du toit : strictement dans l'emprise des murs (pas sur le perron).
+  // Un SEUL Sim à l'intérieur suffit à couper (il faut voir la pièce).
+  return state.sims.some(
+    (sim) => sim.x > HOUSE.x1 && sim.x < HOUSE.x2 && sim.z > HOUSE.z1 && sim.z < HOUSE.z2,
+  );
 }
 
