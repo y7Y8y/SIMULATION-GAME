@@ -190,7 +190,7 @@ export class GameApp {
     }
     if (door) {
       // Porte = seuil clair : on touche la porte, on entre (ou on sort).
-      // Marqueur + toast courts — fini l'ambiguïté « maison ou porte ».
+      // Marqueur SEUL — pas de popup (info inutile, retour6v QC/UX).
       const sim = this.state.sims[0]!;
       const dansMaison =
         sim.x >= HOUSE.x1 &&
@@ -201,7 +201,6 @@ export class GameApp {
       const cible = dansMaison ? { x: -6, z: -1.6 } : { x: -6, z: -4.6 };
       apply(this.state, { type: 'moveSimTo', simId: sim.id, x: cible.x, z: cible.z });
       this.lot.showTapMarker(cible.x, cible.z, FLOOR_H + 0.06);
-      this.showToast(dansMaison ? 'Sortir de la maison' : 'Entrer dans la maison', 1600);
       this.hud.update(this.state);
       this.requestRender();
       return;

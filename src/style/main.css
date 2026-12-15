@@ -83,13 +83,16 @@ body {
 .hud-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
+  padding: 4px 6px 4px 10px;
 }
 
 .hud-bottom {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
 }
 
 .card {
@@ -105,7 +108,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px 5px 8px;
+  padding: 0;
 }
 
 .clock-icon {
@@ -153,7 +156,7 @@ body {
 .speed-controls {
   display: flex;
   gap: 2px;
-  padding: 3px;
+  padding: 0;
 }
 
 .speed-btn {
@@ -372,6 +375,9 @@ body {
   transition: opacity 0.3s ease, transform 0.3s ease;
   z-index: 3;
   max-width: calc(100vw - 40px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
 }
 
@@ -380,18 +386,18 @@ body {
   transform: translate(-50%, 0);
 }
 
-/* Recentrage caméra sur le Sim (pivot/zoom autour de lui) */
+/* Recentrage caméra : en bout de rangée basse (coin bas-droit, pouce),
+   avec la fiche — jamais dans le coin du temps (retour6v). */
 .cam-focus {
-  position: absolute;
-  right: calc(var(--safe-right) + 12px);
-  top: calc(var(--safe-top) + 88px);
-  transform: none;
+  flex: 0 0 auto;
   width: 44px;
   height: 44px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--text);
   display: grid;
   place-items: center;
@@ -462,7 +468,9 @@ body {
 /* Portrait : carte du Sim pleine largeur */
 @media (orientation: portrait) {
   .sim-card {
-    width: 100%;
+    width: auto;
+    flex: 1;
+    min-width: 0;
   }
   .hud-bottom {
     width: 100%;

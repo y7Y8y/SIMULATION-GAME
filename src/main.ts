@@ -111,7 +111,7 @@ async function boot(): Promise<void> {
   try {
     if (localStorage.getItem('sim.build') !== 'v19') {
       localStorage.setItem('sim.build', 'v19');
-      setTimeout(() => app.showToast('Version sim-v26 chargée', 2400), 600);
+      setTimeout(() => app.showToast('Version sim-v27 chargée', 2400), 600);
     }
   } catch {
     // stockage indisponible : rien
@@ -123,12 +123,10 @@ async function boot(): Promise<void> {
     if (!localStorage.getItem('sim.hint.camera.v2')) {
       localStorage.setItem('sim.hint.camera.v2', '1');
       setTimeout(() => {
-        const portrait = window.innerHeight > window.innerWidth;
-        app.showToast(
-          'Glisse pour la vue · deux doigts pour pivoter · pince pour zoomer' +
-            (portrait ? ' · en paysage, champ plus large' : ''),
-          7000,
-        );
+        // Une info à la fois, une ligne à la fois (retour6v QC/UX).
+        app.showToast('Glisse pour déplacer la vue', 2600);
+        setTimeout(() => app.showToast('Deux doigts pour pivoter · pince pour zoomer', 2600), 3000);
+        setTimeout(() => app.showToast('La cible recentre la caméra sur le Sim', 2600), 6000);
       }, 4000);
     }
   } catch {

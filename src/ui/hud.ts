@@ -153,8 +153,8 @@ export class Hud {
     root.innerHTML = '';
     this.root = root;
 
-    const top = el('div', 'hud-top');
-    const clock = el('div', 'card clock-card');
+    const top = el('div', 'hud-top card');
+    const clock = el('div', 'clock-card');
     this.clockIcon = el('span', 'clock-icon');
     this.clockIcon.innerHTML = SUN_SVG;
     const clockText = el('div', 'clock-text');
@@ -163,7 +163,7 @@ export class Hud {
     clockText.append(this.dayEl, this.timeEl);
     clock.append(this.clockIcon, clockText);
 
-    const speeds = el('div', 'card speed-controls');
+    const speeds = el('div', 'speed-controls');
     this.speedButtons = SPEED_SVG.map((svg, i) => {
       const b = document.createElement('button');
       b.className = 'speed-btn';
@@ -238,8 +238,11 @@ export class Hud {
     focusBtn.setAttribute('aria-label', 'Centrer la caméra sur le Sim');
     focusBtn.innerHTML = FOCUS_SVG;
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
+    // En bout de rangée basse : coin bas-droit, avec la fiche — jamais
+    // dans le coin du temps (retour6v).
+    bottom.append(focusBtn);
 
-    root.append(top, bottom, this.debugEl, focusBtn, this.objectSheet);
+    root.append(top, bottom, this.debugEl, this.objectSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
@@ -452,9 +455,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v26 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v27 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v26`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v27`;
   }
 }
 

@@ -327,3 +327,10 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 ## D25 — Fiche Sim densifiée (besoins moins gros) (round-6u)
 - Capture v25 : grille des besoins trop prenante. Densification SANS perte d'info : barres6→4 px, labels10,5→10, colonne libellé58→46, écarts5/14→3/10, en-tête (avatar28→26, nom13→11,5, humeur11,5→10), padding fiche réduit — la carte perd ~25 % de hauteur, les8 besoins restent tous visibles.
 - Captage : poignée orange = barre Social orange → synchronisation6s (D23) validée en jeu. v26.
+
+## D26 — Positions logiques + toasts1 ligne + checklist QC/UX (round-6v)
+- **Barre haute fusionnée** : horloge + vitesses dans UNE carte (« pas partout les cartes »).
+- **Bouton cible** : en bout de rangée bas-droit (avec la fiche, pouce) — plus dans le coin du temps (« position plus adaptée et logique »). Portrait : fiche en flex pour lui céder la place.
+- **Toasts** : une info à la fois, une ligne à la fois (`nowrap` + ellipsize) — séquence d'aide en3 messages courts au lieu d'un pavé4 lignes.
+- **Porte** : plus de popup « Entrer/Sortir » — le marqueur suffit (« l'info est utile ? » → non).
+- **Checklist QC/UX avant chaque gate** (le « responsable » demandé) :1) positions/collisions (coins logiques)2) texte =1 ligne courte3) info = utile au jeu, sinon supprimer4) états/couleurs synchronisés5) densité maîtrisée6) typecheck+tests+build+analyse de capture. v27.
