@@ -7,49 +7,15 @@
 
 import { formatTime } from '../sim/clock';
 import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
-import type { Emotion } from '../sim/mood';
 import type { GameState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
 import { traitLabel } from '../sim/traits';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { GLYPHS, NEED_ICON } from './glyphs';
+import { EMOTION_COLORS, EMOTION_LABELS, faceSvg } from './emotionStyle';
 
-/** Visage d'humeur type Sims 4 : un glyphe SVG par famille (D35). */
-type FaceKind = 'smile' | 'sad' | 'angry' | 'worried';
-const FACE_KIND: Record<Emotion, FaceKind> = {
-  bien: 'smile',
-  content: 'smile',
-  confiant: 'smile',
-  concentre: 'smile',
-  dynamique: 'smile',
-  inspire: 'smile',
-  joueux: 'smile',
-  seducteur: 'smile',
-  triste: 'sad',
-  colere: 'angry',
-  gene: 'worried',
-  tendu: 'worried',
-  malaise: 'worried',
-  ennuyeux: 'worried',
-};
-
-function faceSvg(emotion: Emotion): string {
-  const kind = FACE_KIND[emotion];
-  const eyes =
-    '<circle cx="5.9" cy="6.7" r="0.9" fill="currentColor" stroke="none"/>' +
-    '<circle cx="10.1" cy="6.7" r="0.9" fill="currentColor" stroke="none"/>';
-  let mouth: string;
-  if (kind === 'smile') mouth = '<path d="M5.2 9.7 Q8 12.2 10.8 9.7"/>';
-  else if (kind === 'sad') mouth = '<path d="M5.2 11.1 Q8 8.9 10.8 11.1"/>';
-  else if (kind === 'angry')
-    mouth = '<path d="M5.2 10.9 Q8 9.3 10.8 10.9"/><path d="M4.5 4.9 L7 5.9 M11.5 4.9 L9 5.9"/>';
-  else mouth = '<path d="M5.2 10.5 Q6.6 9.4 8 10.5 T10.8 10.5"/>';
-  return (
-    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor"' +
-    ' stroke-width="1.3" stroke-linecap="round" aria-hidden="true">' +
-    `<circle cx="8" cy="8" r="6.4"/>${eyes}${mouth}</svg>`
-  );
-}
+/** Clé de signature dédiée à la ligne d'indice (4b) dans lastNeeds. */
+const HINT_SIG = '__indice';
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -62,43 +28,8 @@ const NEED_LABELS: Record<NeedKey, string> = {
   environnement: 'Décor',
 };
 
-const EMOTION_LABELS: Record<Emotion, string> = {
-  bien: 'Bien',
-  content: 'Content',
-  confiant: 'Confiant',
-  concentre: 'Concentré',
-  dynamique: 'Dynamique',
-  inspire: 'Inspiré',
-  joueux: 'Joueux',
-  seducteur: 'Séducteur',
-  colere: 'En colère',
-  triste: 'Triste',
-  gene: 'Gêné',
-  tendu: 'Tendu',
-  malaise: "Mal à l'aise",
-  ennuyeux: 'Ennuyé',
-};
-
 /** Pastille de vitesse : le cycle Pause → ×1 → ×2 → ×3 → Pause. */
 const SPEED_LABELS: readonly string[] = ['Pause', '×1', '×2', '×3'];
-
-/** Couleurs d'humeur — carré + texte (pas de pastille). */
-const EMOTION_COLORS: Record<Emotion, string> = {
-  bien: '#9db8ff',
-  content: '#6fe3b4',
-  confiant: '#6fe3b4',
-  concentre: '#6fe3b4',
-  dynamique: '#6fe3b4',
-  inspire: '#6fe3b4',
-  joueux: '#6fe3b4',
-  seducteur: '#6fe3b4',
-  colere: '#ff9c9c',
-  triste: '#ff9c9c',
-  gene: '#ff9c9c',
-  tendu: '#ff9c9c',
-  malaise: '#ff9c9c',
-  ennuyeux: '#ff9c9c',
-};
 
 const SUN_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7" y2="7"/><line x1="17" y1="17" x2="18.7" y2="18.7"/><line x1="17" y1="7" x2="18.7" y2="5.3"/><line x1="5.3" y1="18.7" x2="7" y2="17"/></g></svg>';
@@ -120,6 +51,15 @@ const RING_SVG =
   `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#5b8cff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
   '</svg>';
 
+/** Anneau de besoin (4c) : r = 22 → circonférence 138,2 — remplissage
+ *  par stroke-dasharray, piste blanc 12 %, départ en haut (-90°). */
+const NEED_RING_C = 138.2;
+const NEED_RING_SVG =
+  '<svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">' +
+  '<circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>' +
+  `<circle class="need-fill" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 ${NEED_RING_C}" transform="rotate(-90 26 26)"/>` +
+  '</svg>';
+
 export interface ActionChoice {
   id: string;
   label: string;
@@ -135,21 +75,24 @@ export class Hud {
   private readonly clockIcon: HTMLElement;
   private readonly speedPillEl: HTMLElement;
   private readonly emotionEl: HTMLElement;
-  private readonly faceEl: HTMLElement;
-  private readonly traitsEl: HTMLElement;
-  private readonly moodletsEl: HTMLElement;
+  private readonly faceBtn: HTMLButtonElement;
   private readonly autoRow: HTMLButtonElement;
-  private lastMoodSig = '';
   private readonly nameEl: HTMLElement;
-  private readonly avatarEl: HTMLElement;
+  private readonly hintEl: HTMLElement;
   private readonly grabEl: HTMLElement;
   private readonly needRows = new Map<NeedKey, HTMLElement>();
-  private readonly needFills = new Map<NeedKey, HTMLElement>();
+  private readonly needFills = new Map<NeedKey, SVGElement>();
   private readonly actionLine: HTMLElement;
   private readonly actionPillEl: HTMLElement;
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
+  /** Fiche profil (4d) : indépendante de #app.sheet-open (feuille objet). */
+  private readonly profileBackdrop: HTMLElement;
+  private readonly profileSheet: HTMLElement;
+  private readonly profileName: HTMLElement;
+  private readonly profileMood: HTMLElement;
+  private readonly profileTraits: HTMLElement;
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
@@ -223,36 +166,61 @@ export class Hud {
     // Poignée : se déroule les besoins au tap — et prend la couleur du
     // besoin le plus bas (alerte type Sims 4, fiche repliée).
     this.grabEl = el('div', 'sim-grab');
+    this.grabEl.addEventListener('click', () => simCard.classList.toggle('expanded'));
     const header = el('div', 'sim-header');
-    this.avatarEl = el('span', 'avatar-dot', '');
+    // Visage = SEUL indicateur visuel d'humeur (4a) : 40 px replié,
+    // 52 px déplié ; tap = fiche profil (4d), sans déplier la carte.
+    this.faceBtn = document.createElement('button');
+    this.faceBtn.type = 'button';
+    this.faceBtn.className = 'sim-face';
+    this.faceBtn.setAttribute('aria-label', 'Ouvrir la fiche profil');
+    this.faceBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.showProfile();
+    });
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
-    this.faceEl = el('span', 'mood-face');
     this.emotionEl = el('span', 'mood-word', 'Bien');
-    moodLine.append(this.faceEl, this.emotionEl);
-    this.traitsEl = el('div', 'sim-traits', '');
-    titleBlock.append(this.nameEl, moodLine, this.traitsEl);
-    this.moodletsEl = el('div', 'moodlets');
-    header.append(this.avatarEl, titleBlock);
-    // Fiche repliée par défaut (écran dégagé) : tap = dérouler les besoins.
+    moodLine.append(this.emotionEl);
+    titleBlock.append(this.nameEl, moodLine);
+    header.append(this.faceBtn, titleBlock);
+    // Fiche repliée par défaut : tap sur header OU poignée = dérouler (4c).
     header.addEventListener('click', () => simCard.classList.toggle('expanded'));
 
+    // Besoins en anneaux (4c) : repliés via grid-template-rows 0fr.
+    const needsWrap = el('div', 'needs-wrap');
     const needs = el('div', 'needs');
     for (const key of NEED_KEYS) {
       const row = el('div', 'need-row');
       row.dataset.state = 'vert';
-      const label = el('span', 'need-label');
-      label.innerHTML = GLYPHS[NEED_ICON[key]] ?? '';
-      label.append(NEED_LABELS[key]);
-      const track = el('div', 'need-track');
-      const fill = el('div', 'need-fill');
-      track.append(fill);
-      row.append(label, track);
+      row.setAttribute('role', 'button');
+      const ring = el('div', 'need-ring');
+      ring.innerHTML = NEED_RING_SVG;
+      const valueCircle = ring.querySelector<SVGElement>('.need-fill');
+      if (valueCircle) this.needFills.set(key, valueCircle);
+      const glyph = el('span', 'need-glyph');
+      glyph.innerHTML = GLYPHS[NEED_ICON[key]] ?? '';
+      const label = el('span', 'need-label', NEED_LABELS[key]);
+      // Bulle de valeur au tap : « Faim · 30 % » pendant2 s.
+      const bubble = el('span', 'need-bubble');
+      bubble.hidden = true;
+      let hideTimer = 0;
+      row.addEventListener('click', () => {
+        const v = this.lastState?.sims[0]?.besoins[key] ?? 0;
+        bubble.textContent = `${NEED_LABELS[key]} · ${Math.round(v)} %`;
+        bubble.hidden = false;
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => {
+          bubble.hidden = true;
+        }, 2000);
+      });
+      ring.append(glyph, bubble);
+      row.append(ring, label);
       needs.append(row);
       this.needRows.set(key, row);
-      this.needFills.set(key, fill);
     }
+    needsWrap.append(needs);
 
     // Pastille d'actions en haut à GAUCHE (même carte/hauteur que
     // l'horloge) : repliée = action en cours ; tap = dépliée (file +
@@ -275,7 +243,9 @@ export class Hud {
       actionPill.classList.toggle('expanded');
       if (this.lastState) this.renderActionLine(this.lastState);
     });
-    simCard.append(this.grabEl, header, this.moodletsEl, needs);
+    // Indice replié (4b) : besoin le plus bas + « bientôt » / « urgent ».
+    this.hintEl = el('div', 'sim-hint', 'Tout va bien');
+    simCard.append(this.grabEl, header, this.hintEl, needsWrap);
     bottom.append(simCard);
     top.append(actionPill, right);
 
@@ -294,7 +264,27 @@ export class Hud {
     this.objectSheetList = el('div', 'object-actions');
     this.objectSheet.append(sheetHead, this.objectSheetList);
 
-    root.append(top, bottom, this.objectSheet);
+    // Fiche profil (4d) : nom, humeur, traits — JAMAIS de #app.sheet-open
+    // (la feuille d'objet gère seule cette classe).
+    this.profileBackdrop = el('div', 'profile-backdrop');
+    this.profileBackdrop.hidden = true;
+    this.profileBackdrop.addEventListener('click', () => this.hideProfile());
+    this.profileSheet = el('div', 'object-sheet profile-sheet');
+    this.profileSheet.hidden = true;
+    const pHead = el('div', 'object-sheet-head');
+    this.profileName = el('span', 'object-name', '');
+    const pClose = document.createElement('button');
+    pClose.type = 'button';
+    pClose.className = 'sheet-close';
+    pClose.setAttribute('aria-label', 'Fermer');
+    pClose.textContent = '✕';
+    pClose.addEventListener('click', () => this.hideProfile());
+    pHead.append(this.profileName, pClose);
+    this.profileMood = el('div', 'profile-mood', '');
+    this.profileTraits = el('div', 'profile-traits', '');
+    this.profileSheet.append(pHead, this.profileMood, this.profileTraits);
+
+    root.append(top, bottom, this.objectSheet, this.profileBackdrop, this.profileSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
@@ -323,7 +313,6 @@ export class Hud {
     const initial = sim.nom.charAt(0).toUpperCase();
     if (initial !== this.lastInitial) {
       this.lastInitial = initial;
-      this.avatarEl.textContent = initial;
       this.nameEl.textContent = sim.nom;
     }
     if (sim.emotion !== this.lastEmotion) {
@@ -331,54 +320,46 @@ export class Hud {
       const color = EMOTION_COLORS[sim.emotion];
       this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
       this.emotionEl.style.color = color;
-      this.faceEl.innerHTML = faceSvg(sim.emotion);
-      this.faceEl.style.color = color;
-    }
-    if (this.traitsEl.textContent === '') {
-      this.traitsEl.textContent = sim.traits.map(traitLabel).join(' · ');
-    }
-    // Moodlets actifs (top 3) — se reconstruit quand la signature change.
-    const moodSig = sim.moodlets
-      .map(
-        (m) =>
-          `${m.source}:${m.intensity}:${
-            m.expiresAt !== undefined ? Math.ceil((m.expiresAt - state.timeMinutes) / 15) : 'p'
-          }`,
-      )
-      .join('|');
-    if (moodSig !== this.lastMoodSig) {
-      this.lastMoodSig = moodSig;
-      this.moodletsEl.innerHTML = '';
-      const top = [...sim.moodlets].sort((a, b) => b.intensity - a.intensity).slice(0, 3);
-      for (const m of top) {
-        const chip = el('span', 'mood-chip');
-        const dot = el('span', 'mood-chip-dot');
-        dot.style.background = EMOTION_COLORS[m.emotion];
-        let reste = '';
-        if (m.expiresAt !== undefined) {
-          const mn = Math.max(0, m.expiresAt - state.timeMinutes);
-          reste = mn >= 60 ? ` · ${Math.ceil(mn / 60)} h` : ` · ${Math.ceil(mn)} min`;
-        }
-        chip.append(dot, `${EMOTION_LABELS[m.emotion]}${reste}`);
-        this.moodletsEl.append(chip);
-      }
+      // Visage = émotion seule ; bordure transitionne en0,2 s (4a).
+      this.faceBtn.innerHTML = faceSvg(sim.emotion);
+      this.faceBtn.style.setProperty('--face-color', color);
     }
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
     if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
     let worst = 100;
+    let worstKey: NeedKey = 'faim';
     for (const key of NEED_KEYS) {
       const v = sim.besoins[key];
-      if (v < worst) worst = v;
+      if (v < worst) {
+        worst = v;
+        worstKey = key;
+      }
       const st = needState(v);
-      // Signature largeur+état : la couleur doit basculer même quand
-      // l'arrondi de la largeur reste identique (autour des seuils50/25).
+      // Signature valeur+état : l'anneau ET la couleur ne bougent que si
+      // la signature change (remplissage = stroke-dasharray,4c).
       const sig = `${Math.round(v)}|${st}`;
-      if (this.lastNeeds.get(key) === sig) continue;
-      this.lastNeeds.set(key, sig);
-      const fill = this.needFills.get(key)!;
-      const row = this.needRows.get(key)!;
-      fill.style.width = `${Math.round(v)}%`;
-      if (row.dataset.state !== st) row.dataset.state = st;
+      if (this.lastNeeds.get(key) !== sig) {
+        this.lastNeeds.set(key, sig);
+        const fill = this.needFills.get(key)!;
+        const row = this.needRows.get(key)!;
+        fill.style.strokeDasharray = `${((v / 100) * NEED_RING_C).toFixed(1)} ${NEED_RING_C}`;
+        if (row.dataset.state !== st) row.dataset.state = st;
+        row.setAttribute('aria-label', `${NEED_LABELS[key]} · ${Math.round(v)} %`);
+      }
+    }
+    // Indice replié (4b) — sa signature vit dans lastNeeds (clé dédiée).
+    const hintState = needState(worst);
+    const hint =
+      worst < 15
+        ? `${NEED_LABELS[worstKey]} · urgent`
+        : worst < 35
+          ? `${NEED_LABELS[worstKey]} · bientôt`
+          : 'Tout va bien';
+    const hintSig = `${hint}|${hintState}`;
+    if (this.lastNeeds.get(HINT_SIG as NeedKey) !== hintSig) {
+      this.lastNeeds.set(HINT_SIG as NeedKey, hintSig);
+      this.hintEl.textContent = hint;
+      this.hintEl.dataset.state = hintState;
     }
     // Poignée = alerte besoin (indicateur TS4-style fiche repliée).
     const grabState = needState(worst);
@@ -531,6 +512,24 @@ export class Hud {
       const ringFill = this.actionLine.querySelector<HTMLElement>('.ring-fill');
       if (ringFill) ringFill.style.strokeDashoffset = String(RING_C * (1 - progress));
     }
+  }
+
+  // ------------------------------------------------------- fiche profil
+
+  private showProfile(): void {
+    const sim = this.lastState?.sims[0];
+    if (!sim) return;
+    this.profileName.textContent = sim.nom;
+    this.profileMood.textContent = EMOTION_LABELS[sim.emotion];
+    this.profileMood.style.color = EMOTION_COLORS[sim.emotion];
+    this.profileTraits.textContent = sim.traits.map(traitLabel).join(', ');
+    this.profileBackdrop.hidden = false;
+    this.profileSheet.hidden = false;
+  }
+
+  private hideProfile(): void {
+    this.profileBackdrop.hidden = true;
+    this.profileSheet.hidden = true;
   }
 
   // ------------------------------------------------------- feuille objet

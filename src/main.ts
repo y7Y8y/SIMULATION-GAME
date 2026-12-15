@@ -19,6 +19,13 @@ async function boot(): Promise<void> {
     fail('Structure HTML manquante.');
     return;
   }
+
+  // Galerie de visages (test étape4a) : /?faces — pas de jeu, juste la grille.
+  if (location.search.includes('faces')) {
+    const { renderFaceGallery } = await import('./ui/faceGallery');
+    renderFaceGallery(hudRoot);
+    return;
+  }
   if (!canvas.getContext('webgl2') && !canvas.getContext('webgl')) {
     fail('WebGL indisponible sur cet appareil.');
     return;

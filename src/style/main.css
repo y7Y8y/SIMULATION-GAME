@@ -224,17 +224,53 @@ body {
   opacity: 0.72;
 }
 
-.avatar-dot {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
+/* Visage d'humeur (4a) :40 px replié,52 px déplié — bordure =
+   couleur de l'émotion (transition0,2 s sur le stroke). */
+.sim-face {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
   flex: 0 0 auto;
+  display: block;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sim-card.expanded .sim-face {
+  width: 52px;
+  height: 52px;
+}
+
+.sim-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.face-ring {
+  transition: stroke 0.2s ease;
+}
+
+/* Indice replié (4b) : besoin le plus bas + bientôt/urgent. */
+.sim-hint {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.sim-hint[data-state='vert'] {
+  color: var(--good);
+}
+
+.sim-hint[data-state='jaune'] {
+  color: var(--warn);
+}
+
+.sim-hint[data-state='rouge'] {
+  color: var(--bad);
 }
 
 .sim-title {
@@ -257,22 +293,6 @@ body {
   gap: 6px;
 }
 
-.mood-face {
-  display: inline-flex;
-  color: #9db8ff;
-  flex: 0 0 auto;
-  transition: background 0.25s ease;
-}
-
-.sim-traits {
-  font-size: 9.5px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 1px;
-}
-
 .mood-word {
   font-size: 10.5px;
   font-weight: 500;
@@ -281,48 +301,28 @@ body {
   transition: color 0.25s ease;
 }
 
-/* Besoins :2 colonnes compactes — repliés par défaut, déroulés au tap. */
-.needs {
-  display: none;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px 10px;
-  margin-top: 6px;
-}
-
-.sim-card.expanded .needs {
+/* Besoins en anneaux (4c) : repliés = grid0fr, dépliés =1fr (250 ms). */
+.needs-wrap {
   display: grid;
-}
-
-/* Moodlets actifs (top 3) + ligne « Autonomie » — fiche déroulée. */
-.moodlets {
-  display: none;
-  flex-wrap: wrap;
-  gap: 4px;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
   margin-top: 6px;
 }
 
-.sim-card.expanded .moodlets {
-  display: flex;
+.sim-card.expanded .needs-wrap {
+  grid-template-rows: 1fr;
 }
 
-.mood-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 9.5px;
-  font-weight: 500;
-  color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 1px 6px;
+.needs-wrap > .needs {
+  overflow: hidden;
+  min-height: 0;
 }
 
-.mood-chip-dot {
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
+/* Grille4 colonnes ×2 lignes (390 px : ≈86 px par cellule). */
+.needs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 4px;
 }
 
 .auto-row {
@@ -345,63 +345,85 @@ body {
   display: block;
 }
 
+/* Cellule d'anneau : anneau52 px + glyphe centré + libellé13 px. */
 .need-row {
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  align-items: center;
-  gap: 6px;
-}
-
-.need-label {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  font-weight: 500;
+  position: relative;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
 }
 
-.need-label svg {
-  flex: 0 0 auto;
-  width: 13px;
-  height: 13px;
-  opacity: 0.9;
+.need-ring {
+  position: relative;
+  width: 52px;
+  height: 52px;
 }
 
-.need-track {
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
+.need-ring svg {
+  display: block;
 }
 
+/* Remplissage = stroke-dasharray ; couleur = data-state (needState). */
 .need-fill {
-  height: 100%;
-  width: 50%;
-  border-radius: 999px;
-  background: var(--good);
-  /* Les barres n'animent que leur valeur : 0.2 s, easing doux (D35). */
-  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease;
+  stroke: var(--good);
+  /* L'anneau n'anime QUE sa valeur :0,2 s (4c). */
+  transition: stroke-dasharray 0.2s ease, stroke 0.2s ease;
 }
 
 .need-row[data-state='jaune'] .need-fill {
-  background: var(--warn);
+  stroke: var(--warn);
 }
 
 .need-row[data-state='rouge'] .need-fill {
-  background: var(--bad);
-  animation: pulse-bad 1.4s ease-in-out infinite;
+  stroke: var(--bad);
 }
 
-@keyframes pulse-bad {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
+.need-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.need-glyph svg {
+  width: 20px;
+  height: 20px;
+}
+
+.need-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* Bulle de valeur au tap : « Faim ·30 % » pendant2 s. */
+.need-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.need-bubble[hidden] {
+  display: none;
 }
 
 /* Toast d'aide */
@@ -528,14 +550,6 @@ body {
   }
   .sim-header {
     margin-bottom: 4px;
-  }
-  .needs {
-    gap: 3px 10px;
-  }
-  .avatar-dot {
-    width: 26px;
-    height: 26px;
-    font-size: 11px;
   }
 }
 
@@ -800,6 +814,81 @@ body {
   color: var(--text-dim);
   font-weight: 600;
   flex: 0 0 auto;
+}
+
+/* Fiche profil (4d) : même châssis que la feuille objet, sans
+   #app.sheet-open — fermeture au tap en dehors (backdrop). */
+.profile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: transparent;
+}
+
+.profile-backdrop[hidden] {
+  display: none;
+}
+
+.profile-sheet {
+  z-index: 5;
+  width: min(300px, calc(100vw - 40px));
+}
+
+.profile-mood {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.profile-traits {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+/* Galerie de visages (test4a) : /?faces */
+.face-gallery {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--bg);
+  padding: 20px;
+  z-index: 20;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+
+.face-gallery h1 {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.face-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.face-demo {
+  width: 64px;
+  height: 64px;
+}
+
+.face-demo svg {
+  width: 100%;
+  height: 100%;
+}
+
+.face-cell-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

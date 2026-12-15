@@ -4,25 +4,8 @@ import type { Emotion } from '../sim/mood';
 import { OBJECT_TYPES, type PlacedObject } from '../sim/objects';
 import { worstNeed, type NeedKey } from '../sim/needs';
 import { GLYPHS, NEED_ICON } from '../ui/glyphs';
+import { PLUMBOB_COLORS } from '../ui/emotionStyle';
 import { PALETTE } from './palette';
-
-/** Couleur du plumbob selon l'émotion dominante (codes couleurs originaux). */
-const PLUMBOB_COLORS: Record<Emotion, number> = {
-  bien: 0x5ad66a,
-  content: 0x5ad66a,
-  confiant: 0x4fd6c0,
-  concentre: 0x4fa8f2,
-  dynamique: 0xf2d64f,
-  inspire: 0xb47af2,
-  joueux: 0xf28a4f,
-  seducteur: 0xf25fa8,
-  colere: 0xf25f5f,
-  triste: 0x6f8af2,
-  gene: 0xf2a84f,
-  tendu: 0xf27f4f,
-  malaise: 0xa85ff2,
-  ennuyeux: 0x93a3b8,
-};
 
 /** Avatar articulé stylisé (tête grosse, proportions chaleureuses).
  *  Animation : marche (jambes/bras/oscillation) — à l'arrêt, pose neutre
