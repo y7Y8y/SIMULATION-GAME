@@ -362,3 +362,7 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **« Pourquoi au-dessus de la carte besoins ? »** → le mode portrait empilait la colonne au-dessus de la fiche → **la barre reste À CÔTÉ de la fiche** (colonne étroite à droite : pastilles + cercle + cible), dans les deux orientations.
 - **« Pq transparents ? »** → pastilles et cercle en `var(--surface)` (surface des cartes) ; piste de l'anneau 0,14 → 0,30.
 - **« Quand on touche, au lieu de voir, il s'annule »** → **tap court sur une pastille = toast du programme** ; **appui long (480 ms) = retirer**. Cercle en cours : tap = « En cours : … », badge ✕ = annuler. Aucun texte permanent dans la barre — glyphe + anneau suffisent. v32.
+
+## D32 — Round-7c : la croix SUR chaque pastille (notification = voir, croix = retirer)
+- **« Pq le retrait doit vivre dans le popup notifié qui est instantané ? »** → raison : une notification instantanée sert à VOIR, pas à agir. Le bouton Retirer dans le toast est **annulé** (jamais poussé), toast redevenu texte seul.
+- **« L'action en cours a sa croix, pourquoi pas la programmée ? »** → chaque pastille de la file porte **sa propre croix ✕** (même style que le badge du cercle en cours, `.current-cancel`/`.q-item-x`) : tap glyphe = notification d'info, tap ✕ = retirer. L'appui long (7a) est supprimé — une seule façon par intention. v33.

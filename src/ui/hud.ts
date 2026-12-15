@@ -147,8 +147,8 @@ export class Hud {
   onCancelCurrent: (() => void) | null = null;
   /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
   onCurrentTap: (() => void) | null = null;
-  /** Tap court sur une pastille de la file : afficher ce qui est programmé
-   *  (l'appui long retire — retour7a). */
+  /** Tap sur la pastille (le glyphe) : notification d'info — le retrait
+   *  = la croix de la pastille (retour7c). */
   onQueuedTap: ((libelle: string) => void) | null = null;
   /** Libellé courant (toast au tap sur le cercle). */
   currentActionText = '';
@@ -392,42 +392,27 @@ export class Hud {
       // l'action en cours juste au-dessus du bouton cible. Pas de boîte,
       // pas de texte permanent — le tap sur le cercle dit ce qui se fait.
       if (sim.queue.length > 0) {
-        // Tap court = VOIR ce qui est programmé ; appui long (480 ms) = retirer.
-        const gestes = (dot: HTMLElement, voir: () => void, retirer: () => void): void => {
-          let timer: number | undefined;
-          let long = false;
-          const stop = () => {
-            if (timer !== undefined) window.clearTimeout(timer);
-          };
-          dot.addEventListener('pointerdown', () => {
-            long = false;
-            timer = window.setTimeout(() => {
-              long = true;
-              retirer();
-            }, 480);
-          });
-          dot.addEventListener('pointerup', () => {
-            stop();
-            if (!long) voir();
-          });
-          dot.addEventListener('pointercancel', stop);
-          dot.addEventListener('pointerleave', stop);
-        };
+        // Chaque pastille porte SA croix (comme le cercle en cours) :
+        // tap glyphe = notification d'info, tap ✕ = retirer (retour7c).
         const list = el('div', 'queue-list');
         for (const q of sim.queue) {
           if ('move' in q) {
+            const item = el('div', 'q-item');
             const dot = document.createElement('button');
             dot.type = 'button';
             dot.className = 'q-dot';
             dot.innerHTML = GLYPHS.deplacement ?? '';
             dot.title = 'Aller ici';
             dot.setAttribute('aria-label', 'Voir le déplacement');
-            gestes(
-              dot,
-              () => this.onQueuedTap?.('Aller ici'),
-              () => this.onRemoveQueuedMove?.(),
-            );
-            list.append(dot);
+            dot.addEventListener('click', () => this.onQueuedTap?.('Aller ici'));
+            const croix = document.createElement('button');
+            croix.type = 'button';
+            croix.className = 'q-item-x';
+            croix.textContent = '✕';
+            croix.setAttribute('aria-label', 'Retirer le déplacement');
+            croix.addEventListener('click', () => this.onRemoveQueuedMove?.());
+            item.append(dot, croix);
+            list.append(item);
             continue;
           }
           const placed = findPlaced(state.objects, q.objectId);
@@ -436,18 +421,22 @@ export class Hud {
           const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
           if (!action || !glyph) continue;
           const libelle = `${type?.label ?? ''} — ${action.label}`;
+          const item = el('div', 'q-item');
           const dot = document.createElement('button');
           dot.type = 'button';
           dot.className = 'q-dot';
           dot.innerHTML = glyph;
           dot.title = libelle;
           dot.setAttribute('aria-label', `Voir : ${action.label}`);
-          gestes(
-            dot,
-            () => this.onQueuedTap?.(libelle),
-            () => this.onRemoveQueued?.(q.objectId, q.actionId),
-          );
-          list.append(dot);
+          dot.addEventListener('click', () => this.onQueuedTap?.(libelle));
+          const croix = document.createElement('button');
+          croix.type = 'button';
+          croix.className = 'q-item-x';
+          croix.textContent = '✕';
+          croix.setAttribute('aria-label', `Retirer : ${action.label}`);
+          croix.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
+          item.append(dot, croix);
+          list.append(item);
         }
         this.actionLine.append(list);
       }
@@ -526,9 +515,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v32 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v33 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v32`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v33`;
   }
 }
 

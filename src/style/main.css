@@ -571,7 +571,10 @@ body {
   pointer-events: auto;
 }
 
-.current-cancel {
+/* Croix du cercle en cours ET de chaque pastille (retour7c : même
+   système, la programmée a aussi sa croix). */
+.current-cancel,
+.q-item-x {
   position: absolute;
   top: -5px;
   right: -5px;
@@ -586,6 +589,11 @@ body {
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
+}
+
+.q-item {
+  position: relative;
+  display: inline-flex;
 }
 
 /* Colonne de droite : fine ligne de l'action en cours + cercles de la
@@ -616,6 +624,10 @@ body {
   border-radius: 50%;
   background: var(--surface);
   color: var(--text);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .q-dot:active {

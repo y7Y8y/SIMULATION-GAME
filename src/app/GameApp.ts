@@ -106,7 +106,8 @@ export class GameApp {
       const t = this.hud.currentActionText;
       if (t) this.showToast(`En cours : ${t}`, 2600);
     };
-    // Tap court sur une pastille : voir le programme (l'appui long retire).
+    // Tap sur le glyphe d'une pastille : notification d'info (instantanée
+    // = pour VOIR) ; le retrait = la croix de la pastille (retour7c).
     this.hud.onQueuedTap = (libelle) => this.showToast(libelle, 2600);
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
