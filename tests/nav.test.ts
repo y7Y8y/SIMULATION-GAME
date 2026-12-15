@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildNav, findPath, GRID_SIZE } from '../src/sim/nav';
-import { DEFAULT_OBJECTS, findObjectType, findPlaced } from '../src/sim/objects';
+import { buildNav, findPath, GRID_SIZE, nearestWalkable } from '../src/sim/nav';
+import { DEFAULT_OBJECTS, HOUSE, findObjectType, findPlaced } from '../src/sim/objects';
 
 const nav = buildNav(DEFAULT_OBJECTS);
 
@@ -17,8 +17,12 @@ describe('grille de navigation', () => {
     expect(nav.isWalkable(-6, -7.25)).toBe(false);
     // Mur droit
     expect(nav.isWalkable(-2.75, -5)).toBe(false);
-    // Juste à l'extérieur du mur droit : libre
-    expect(nav.isWalkable(-2.25, -5)).toBe(true);
+    // Juste à l'extérieur du mur droit : bloqué — marge du corps (0,34) :
+    // le Sim ne doit jamais longer le mur de plus près (correctif « fonce
+    // sur la maison »).
+    expect(nav.isWalkable(-2.25, -5)).toBe(false);
+    // La cellule suivante, avec la marge respectée, est libre :
+    expect(nav.isWalkable(-1.75, -5)).toBe(true);
     // Intérieur (cœur de la pièce)
     expect(nav.isWalkable(-6, -5)).toBe(true);
   });
@@ -57,6 +61,53 @@ describe('grille de navigation', () => {
     // Aucun waypoint dans un mur
     for (const p of path) {
       expect(nav.isWalkable(p.x, p.z), `waypoint ${p.x},${p.z}`).toBe(true);
+    }
+  });
+
+  it('faire le tour de la maison garde le corps du Sim des murs', () => {
+    // Rayon du Sim =0,34 (AGENT_RADIUS) — tout waypoint extérieur doit
+    // rester à cette distance du rectangle maison, sauf dans l'ouverture
+    // de porte. Depuis l'extérieur, le chemin ne entre JAMAIS dedans.
+    const R = 0.34;
+    // Exempté seulement dans l'ouverture de porte (devant le front).
+    const horsPorte = (p: { x: number; z: number }): boolean =>
+      p.x < HOUSE.doorX1 || p.x > HOUSE.doorX2 || p.z < HOUSE.z2 - 0.5 || p.z > HOUSE.z2 + 0.5;
+    const distanceMaison = (p: { x: number; z: number }): number => {
+      const dx = Math.max(HOUSE.x1 - p.x, 0, p.x - HOUSE.x2);
+      const dz = Math.max(HOUSE.z1 - p.z, 0, p.z - HOUSE.z2);
+      return Math.hypot(dx, dz);
+    };
+    const inside = (p: { x: number; z: number }): boolean =>
+      p.x > HOUSE.x1 && p.x < HOUSE.x2 && p.z > HOUSE.z1 && p.z < HOUSE.z2;
+
+    const depuisJardin = [
+      { x: -6, z: -9 },
+      { x: -6, z: -10 },
+      { x: -11, z: -5 },
+      { x: 0, z: -9 },
+    ];
+    for (const cible of depuisJardin) {
+      const goal = nearestWalkable(nav, cible.x, cible.z)!;
+      const path = findPath(nav, { x: 2, z: 4 }, goal);
+      expect(path.length, `atteignable ${cible.x},${cible.z}`).toBeGreaterThan(0);
+      for (const p of path) {
+        // Depuis le jardin : jamais à travers la maison.
+        expect(inside(p), `pas de traversée ${p.x},${p.z}`).toBe(false);
+        if (horsPorte(p)) {
+          expect(distanceMaison(p), `marge ${p.x},${p.z}`).toBeGreaterThanOrEqual(R - 1e-6);
+        }
+      }
+    }
+
+    // Depuis l'intérieur : sortie par la porte, puis marge respectée dehors.
+    const path = findPath(nav, { x: -8, z: -6 }, nearestWalkable(nav, -6, -9)!);
+    expect(path.length).toBeGreaterThan(0);
+    const passePorte = path.some((p) => p.x > -6.5 && p.x < -5.5 && p.z > -3.4 && p.z < -2.0);
+    expect(passePorte).toBe(true);
+    for (const p of path) {
+      if (!inside(p) && horsPorte(p)) {
+        expect(distanceMaison(p), `marge ext ${p.x},${p.z}`).toBeGreaterThanOrEqual(R - 1e-6);
+      }
     }
   });
 

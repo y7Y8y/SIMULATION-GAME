@@ -91,12 +91,21 @@ export function buildNav(objects: readonly PlacedObject[]): NavGrid {
     }
   }
 
-  // Maison : bande de murs (extérieur − intérieur dégagé), avec passage de porte
+  // Maison : bande de murs (extérieur − intérieur dégagé), avec passage de
+  // porte. La bande EXTÉRIEURE est élargie par le rayon de l'agent comme les
+  // meubles : sans ça, les waypoints longent le mur à0,15 et le corps du Sim
+  // (0,34) traverse visuellement les murs — « il fonce sur la maison ».
   const innerX1 = HOUSE.x1 + HOUSE.wall + AGENT_RADIUS;
   const innerX2 = HOUSE.x2 - HOUSE.wall - AGENT_RADIUS;
   const innerZ1 = HOUSE.z1 + HOUSE.wall + AGENT_RADIUS;
   const innerZ2 = HOUSE.z2 - HOUSE.wall - AGENT_RADIUS;
-  blockRect(blocked, HOUSE.x1, HOUSE.z1, HOUSE.x2, HOUSE.z2);
+  blockRect(
+    blocked,
+    HOUSE.x1 - AGENT_RADIUS,
+    HOUSE.z1 - AGENT_RADIUS,
+    HOUSE.x2 + AGENT_RADIUS,
+    HOUSE.z2 + AGENT_RADIUS,
+  );
   unblockRect(blocked, innerX1, innerZ1, innerX2, innerZ2);
   // Ouverture de porte (traverse la bande avant)
   unblockRect(blocked, HOUSE.doorX1, HOUSE.z2 - HOUSE.wall - AGENT_RADIUS - 0.05, HOUSE.doorX2, HOUSE.z2 + 0.35);

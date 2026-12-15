@@ -309,3 +309,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Recherche** : Sims Wiki *Action queue* (Go Here = action de file player-chosen), patch officiel 1.68 « Action progress bars no longer are interrupted when a new action is added » (EA Answers), attente des joueurs « lined-up tasks wait sequentially until the action finishes » (EA Forums), mod *Stackable Go Here* (vanilla : un nouveau Go Here remplace les précédents).
 - **Comportement livré** : `moveSimTo` pousse une entrée `{ move }` en file — l'action en cours continue, le déplacement part à son tour ; un nouveau tap **remplace** les déplacements en file ; si le Sim est déjà en route sur un déplacement, **redirection sur place** ; `pump` ne rabat plus un trajet en cours (`path > 0`).
 - File union `QueueEntry` (action | move), commande `removeQueuedMove`, ligne « Aller ici » retirable dans la fiche, glyphe `deplacement` (flèche). 3 tests réécrits/ajoutés. v22.
+
+## D22 — La maison garde la marge du corps (plus de « fonce sur les murs ») (round-6r)
+- **Cause** : la maison était bloquée sur sa **voie au ras du mur** alors que les meubles reçoivent `+ AGENT_RADIUS (0,34)` — les waypoints longeaient les murs à0,15 : le corps du Sim (0,34) traversait visuellement les murs en tournant autour (plainte : « il va essayer de foncer sur la maison »).
+- **Correctif** : `blockRect` de la maison élargi de `±AGENT_RADIUS` (intérieur et passage de porte inchangés — l'ouverture de porte est re-débloquée après).
+- **Test** : « faire le tour de la maison garde le corps des murs » — tout waypoint extérieur ≥0,34 du rectangle (sauf ouverture de porte), jamais de traversée depuis le jardin, sortie par la porte depuis l'intérieur. v23.
