@@ -145,6 +145,10 @@ export class Hud {
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
   onCancelCurrent: (() => void) | null = null;
+  /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
+  onCurrentTap: (() => void) | null = null;
+  /** Libellé courant (toast au tap sur le cercle). */
+  currentActionText = '';
   /** Tap sur une pastille de file : retire cette seule action. */
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ligne « Aller ici » : retire ce déplacement de la file. */
@@ -225,10 +229,10 @@ export class Hud {
       this.needFills.set(key, fill);
     }
 
-    this.actionLine = el('div', 'action-line');
+    this.actionLine = el('div', 'action-strip');
     this.actionLine.hidden = true;
-    // Fiche = besoins (avec icônes) ; les actions (fine ligne + cercles)
-    // vivent dans la colonne de droite, au-dessus du bouton cible (retour6y).
+    // Fiche = besoins (avec icônes) ; la « barre latérale » d'actions de
+    // Sims 4 = cercles empilés au-dessus du bouton cible (retour6z).
     const rail = el('div', 'action-rail');
     simCard.append(this.grabEl, header, needs);
     bottom.append(simCard, rail);
@@ -379,28 +383,11 @@ export class Hud {
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
-      const ring = el('span', 'action-ring');
-      ring.innerHTML = RING_SVG;
       const ref = sim.current ?? sim.pending;
-      if (ref) {
-        const placed = findPlaced(state.objects, ref.objectId);
-        const type = placed ? findObjectType(placed.typeId) : null;
-        const action = type?.actions.find((a) => a.id === ref.actionId);
-        const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
-        if (glyph) {
-          const g = el('span', 'action-glyph');
-          g.innerHTML = glyph;
-          ring.append(g);
-        }
-      }
-      const label = el('span', 'action-text', text);
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'action-cancel';
-      cancel.setAttribute('aria-label', 'Annuler l’action');
-      cancel.textContent = '✕';
-      cancel.addEventListener('click', () => this.onCancelCurrent?.());
-      this.actionLine.append(ring, label, cancel);
+      const walking = !ref && sim.path.length > 0;
+      // Barre latérale type Sims 4 : les cercles de la file AU-DESSUS,
+      // l'action en cours juste au-dessus du bouton cible. Pas de boîte,
+      // pas de texte permanent — le tap sur le cercle dit ce qui se fait.
       if (sim.queue.length > 0) {
         // File en CERCLES (glyphe seul, comme la file Sims 4) : tap = retirer
         // (le toast affiche le libellé).
@@ -432,6 +419,41 @@ export class Hud {
           list.append(dot);
         }
         this.actionLine.append(list);
+      }
+      if (ref || walking) {
+        const unit = el('div', 'current-unit');
+        const circle = document.createElement('button');
+        circle.type = 'button';
+        circle.className = 'current-circle';
+        circle.innerHTML = RING_SVG;
+        if (walking) {
+          const g = el('span', 'action-glyph');
+          g.innerHTML = GLYPHS.deplacement ?? '';
+          circle.append(g);
+        } else if (ref) {
+          const placed = findPlaced(state.objects, ref.objectId);
+          const type = placed ? findObjectType(placed.typeId) : null;
+          const action = type?.actions.find((a) => a.id === ref.actionId);
+          const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
+          if (glyph) {
+            const g = el('span', 'action-glyph');
+            g.innerHTML = glyph;
+            circle.append(g);
+          }
+        }
+        circle.title = text;
+        circle.addEventListener('click', () => this.onCurrentTap?.());
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'current-cancel';
+        cancel.setAttribute('aria-label', 'Annuler l’action');
+        cancel.textContent = '✕';
+        cancel.addEventListener('click', () => this.onCancelCurrent?.());
+        unit.append(circle, cancel);
+        this.actionLine.append(unit);
+        this.currentActionText = text;
+      } else {
+        this.currentActionText = '';
       }
       this.actionLine.hidden = false;
     }
@@ -473,9 +495,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v30 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v31 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v30`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v31`;
   }
 }
 

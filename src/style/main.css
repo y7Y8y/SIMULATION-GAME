@@ -515,20 +515,16 @@ body {
 }
 
 /* ---------- Ligne d'action (M1) : progression + annulation ---------- */
-.action-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 9px;
-  width: min(260px, 60vw);
-  margin-top: 0;
-  padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+/* Barre latérale d'actions type Sims 4 : cercles empilés au-dessus du
+   bouton cible — pas de boîte, pas de texte permanent (retour6z). */
+.action-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
 }
 
-.action-line[hidden] {
+.action-strip[hidden] {
   display: none;
 }
 
@@ -557,31 +553,43 @@ body {
   color: var(--text);
 }
 
-.action-text {
-  min-width: 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Cercle de l'action en cours : anneau + glyphe — tap = le jeu dit ce
+   qui se fait ; le ✕ (badge) annule. */
+.current-unit {
+  position: relative;
+  display: inline-flex;
 }
 
-.action-cancel {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  border: none;
+.current-circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(242, 109, 109, 0.2);
-  color: #ff9c9c;
-  font-size: 11px;
-  line-height: 1;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
   cursor: pointer;
   pointer-events: auto;
 }
 
-.action-cancel:active {
-  background: rgba(242, 109, 109, 0.4);
+.current-cancel {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(242, 109, 109, 0.92);
+  color: #2a1414;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 /* Colonne de droite : fine ligne de l'action en cours + cercles de la
@@ -595,13 +603,10 @@ body {
 
 /* File en attente : liste verticale sous l'action en cours (type Sims 4). */
 .queue-list {
-  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  padding-top: 6px;
 }
 
 /* Pastille cercle d'une action en attente — glyphe seul (type Sims 4). */

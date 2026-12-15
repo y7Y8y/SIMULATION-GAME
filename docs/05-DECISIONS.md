@@ -347,3 +347,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **« En cours/À faire/Fait, ça n'existe pas dans les Sims »** → résumé tap avatar + historique `sim.done` **supprimés** (code mort retiré).
 - **« Les cercles circulaires d'actions en cartes verticales dans l'espace du bouton cible, pour libérer la carte besoins »** → colonne de droite (`.action-rail`) : fine ligne de l'action en cours (anneau + libellé + ✕) + **file en cercles** (pastilles glyphes uniquement, tap = retirer, toast du libellé) + bouton cible. La fiche = en-tête + besoins seuls.
 - **« Pq eux n'ont pas d'icônes ? »** → chaque besoin porte son glyphe SVG (repas, eclair, tv, lit, wc, chat, douche, plante) — glyphes dessinés, jamais d'emoji. v30.
+
+## D30 — Round-6z : la « barre latérale » Sims 4 au-dessus du bouton cible
+- **Compris enfin** : la rangée du bas = [carte besoins] + [espace libre] ; l'espace libre **au-dessus du bouton cible** = la barre latérale d'actions de Sims 4 (référence : le panneau d'actions en bas-gauche de TS4 — reconstitution mobile à droite).
+- **Plus de boîte ni de texte permanent** : la strip (`.action-strip`) = cercles seulement — file en pastilles AU-DESSUS, action en cours (anneau + glyphe + badge ✕) juste au-dessus du cible.
+- **Tap sur le cercle en cours → toast « En cours : … »** (l'idée « si on appuie sur l'icône, il dit ce qui est en train d'être fait » du6w) ; tap pastille = retirer (toast du libellé) ; badge ✕ = annuler. v31.

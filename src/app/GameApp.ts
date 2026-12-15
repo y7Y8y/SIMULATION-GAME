@@ -101,6 +101,11 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
+    // Tap sur le cercle en cours : « il dit ce qui est en train d'être fait ».
+    this.hud.onCurrentTap = () => {
+      const t = this.hud.currentActionText;
+      if (t) this.showToast(`En cours : ${t}`, 2600);
+    };
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');
