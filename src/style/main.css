@@ -90,9 +90,10 @@ body {
 
 .hud-bottom {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
 }
 
 .card {
@@ -193,7 +194,7 @@ body {
 
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
 .sim-card {
-  width: min(430px, calc(100vw - 24px));
+  width: 100%;
   padding: 6px 10px 7px;
   /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
      sol et le Sim se met à marcher au lieu de dérouler les besoins). */
@@ -206,7 +207,7 @@ body {
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.22);
   margin: 0 auto 5px;
-  transition: background 0.3s ease;
+  transition: background 0.2s ease;
 }
 
 /* Alerte besoin sur la poignée (fiche repliée) — repérable d'un coup d'œil. */
@@ -252,7 +253,7 @@ body {
 }
 
 .sim-name {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
 }
@@ -264,11 +265,9 @@ body {
   gap: 6px;
 }
 
-.mood-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: #9db8ff;
+.mood-face {
+  display: inline-flex;
+  color: #9db8ff;
   flex: 0 0 auto;
   transition: background 0.25s ease;
 }
@@ -283,8 +282,8 @@ body {
 }
 
 .mood-word {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 500;
   color: #9db8ff;
   line-height: 1;
   transition: color 0.25s ease;
@@ -319,7 +318,7 @@ body {
   align-items: center;
   gap: 4px;
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-dim);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border);
@@ -344,7 +343,7 @@ body {
   background: transparent;
   color: var(--text-dim);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
@@ -368,7 +367,7 @@ body {
   font-size: 10px;
   color: var(--text-dim);
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .need-label svg {
@@ -390,7 +389,8 @@ body {
   width: 50%;
   border-radius: 999px;
   background: var(--good);
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
+  /* Les barres n'animent que leur valeur : 0.2 s, easing doux (D35). */
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease;
 }
 
 .need-row[data-state='jaune'] .need-fill {
@@ -443,7 +443,7 @@ body {
   border-radius: 6px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 3;
   max-width: calc(100vw - 40px);
   white-space: nowrap;
@@ -461,6 +461,7 @@ body {
    avec la fiche — jamais dans le coin du temps (retour6v). */
 .cam-focus {
   flex: 0 0 auto;
+  margin-left: auto;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -501,7 +502,7 @@ body {
   justify-content: center;
   gap: 14px;
   z-index: 10;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.2s ease;
 }
 
 #boot-screen.hidden {
@@ -537,18 +538,7 @@ body {
 /* ---------- Adaptations ---------- */
 
 /* Portrait : carte du Sim pleine largeur */
-@media (orientation: portrait) {
-  /* La barre d'actions reste À CÔTÉ de la fiche (colonne étroite à
-     droite), jamais au-dessus (retour7a). */
-  .sim-card {
-    width: auto;
-    flex: 1;
-    min-width: 0;
-  }
-  .hud-bottom {
-    width: 100%;
-  }
-}
+
 
 /* Petit écran (iPhone en paysage : hauteur ~390 px) */
 @media (max-height: 430px) {
@@ -572,12 +562,21 @@ body {
 }
 
 /* ---------- Ligne d'action (M1) : progression + annulation ---------- */
-/* Barre latérale d'actions type Sims 4 : cercles empilés au-dessus du
-   bouton cible — pas de boîte, pas de texte permanent (retour6z). */
+/* Rangée d'actions : cercles en ligne (action en cours à gauche, file). */
+/* Barre d'actions pleine largeur sous la fiche — même carte que
+   l'horloge en haut (retour7d). Cercles à gauche, cible à droite. */
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  pointer-events: auto;
+}
+
 .action-strip {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
   gap: 7px;
 }
 
@@ -599,7 +598,7 @@ body {
 }
 
 .ring-fill {
-  transition: stroke-dashoffset 0.35s linear;
+  transition: stroke-dashoffset 0.2s linear;
 }
 
 .action-glyph {
@@ -657,20 +656,11 @@ body {
   display: inline-flex;
 }
 
-/* Colonne de droite : fine ligne de l'action en cours + cercles de la
-   file + bouton cible — la fiche ne garde que les besoins (retour6y). */
-.action-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
 /* File en attente : liste verticale sous l'action en cours (type Sims 4). */
 .queue-list {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
   gap: 6px;
 }
 
@@ -699,7 +689,7 @@ body {
 .object-sheet {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 86px);
+  bottom: calc(var(--safe-bottom) + 72px);
   transform: translateX(-50%);
   width: min(340px, calc(100vw - 28px));
   background: rgba(16, 19, 28, 0.94);

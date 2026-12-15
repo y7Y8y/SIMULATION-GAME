@@ -12,6 +12,44 @@ import type { GameState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
 import { traitLabel } from '../sim/traits';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
+import { GLYPHS, NEED_ICON } from './glyphs';
+
+/** Visage d'humeur type Sims 4 : un glyphe SVG par famille (D35). */
+type FaceKind = 'smile' | 'sad' | 'angry' | 'worried';
+const FACE_KIND: Record<Emotion, FaceKind> = {
+  bien: 'smile',
+  content: 'smile',
+  confiant: 'smile',
+  concentre: 'smile',
+  dynamique: 'smile',
+  inspire: 'smile',
+  joueux: 'smile',
+  seducteur: 'smile',
+  triste: 'sad',
+  colere: 'angry',
+  gene: 'worried',
+  tendu: 'worried',
+  malaise: 'worried',
+  ennuyeux: 'worried',
+};
+
+function faceSvg(emotion: Emotion): string {
+  const kind = FACE_KIND[emotion];
+  const eyes =
+    '<circle cx="5.9" cy="6.7" r="0.9" fill="currentColor" stroke="none"/>' +
+    '<circle cx="10.1" cy="6.7" r="0.9" fill="currentColor" stroke="none"/>';
+  let mouth: string;
+  if (kind === 'smile') mouth = '<path d="M5.2 9.7 Q8 12.2 10.8 9.7"/>';
+  else if (kind === 'sad') mouth = '<path d="M5.2 11.1 Q8 8.9 10.8 11.1"/>';
+  else if (kind === 'angry')
+    mouth = '<path d="M5.2 10.9 Q8 9.3 10.8 10.9"/><path d="M4.5 4.9 L7 5.9 M11.5 4.9 L9 5.9"/>';
+  else mouth = '<path d="M5.2 10.5 Q6.6 9.4 8 10.5 T10.8 10.5"/>';
+  return (
+    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor"' +
+    ' stroke-width="1.3" stroke-linecap="round" aria-hidden="true">' +
+    `<circle cx="8" cy="8" r="6.4"/>${eyes}${mouth}</svg>`
+  );
+}
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -50,34 +88,7 @@ const SPEED_SVG: readonly string[] = [
 ];
 const SPEED_NAMES: readonly string[] = ['Pause', 'Vitesse 1×', 'Vitesse 3×', 'Vitesse 8×'];
 
-/** Glyphes d'action — clés posées dans `icon` (src/sim/objects.ts). */
-const GLYPH_ATTRS =
-  'viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
-const GLYPHS: Record<string, string> = {
-  repas: `<svg ${GLYPH_ATTRS}><circle cx="8" cy="8" r="5.4"/><circle cx="8" cy="8" r="2.7"/></svg>`,
-  encas: `<svg ${GLYPH_ATTRS}><path d="M2.6 12.6h10.8L8 3.4z"/><path d="M4.9 9.6h6.2"/></svg>`,
-  lit: `<svg ${GLYPH_ATTRS}><path d="M2.6 12.6V5.6M2.6 9.8h10.8v2.8M13.4 9.8v2.8M4.2 9.8V8h3v1.8"/></svg>`,
-  douche: `<svg ${GLYPH_ATTRS}><path d="M8 2.4v1.8M4.6 7.6Q8 3.4 11.4 7.6M4.6 7.6h6.8M6.2 9.8v1.5M8 10.2v1.8M9.8 9.8v1.5"/></svg>`,
-  wc: `<svg ${GLYPH_ATTRS}><path d="M8 2.8c2.7 3.4 4.1 5.6 4.1 7.4a4.1 4.1 0 0 1-8.2 0c0-1.8 1.4-4 4.1-7.4z"/></svg>`,
-  tv: `<svg ${GLYPH_ATTRS}><rect x="2.4" y="3.8" width="11.2" height="7.2" rx="1.2"/><path d="M6 13.4h4"/></svg>`,
-  chaise: `<svg ${GLYPH_ATTRS}><path d="M4.6 3.6v9.2M4.6 8.6h6.8M11.4 8.6v4.2"/></svg>`,
-  deplacement: `<svg ${GLYPH_ATTRS}><path d="M4.5 11.5 11.5 4.5M6.2 4.5h5.3v5.3"/></svg>`,
-  eclair: `<svg ${GLYPH_ATTRS}><path d="M9.2 1.8 3.4 9h3.6L6.8 14.2 12.6 7H9z"/></svg>`,
-  chat: `<svg ${GLYPH_ATTRS}><path d="M3 4.2h10v6.4H7.4L4.4 13v-2.4H3z"/></svg>`,
-  plante: `<svg ${GLYPH_ATTRS}><path d="M8 14V8M8 8c0-3 2.2-5.2 5.4-5.2C13.4 5.8 11.2 8 8 8zM8 10.4c0-2.2-1.7-3.8-4.2-3.8C3.8 8.8 5.6 10.4 8 10.4z"/></svg>`,
-};
 
-/** Icône de chaque besoin (fiche : libellé + icône + barre). */
-const NEED_ICON: Record<NeedKey, string> = {
-  faim: 'repas',
-  vessie: 'wc',
-  energie: 'eclair',
-  social: 'chat',
-  divertissement: 'tv',
-  hygiene: 'douche',
-  confort: 'lit',
-  environnement: 'plante',
-};
 
 /** Couleurs d'humeur — carré + texte (pas de pastille). */
 const EMOTION_COLORS: Record<Emotion, string> = {
@@ -131,7 +142,7 @@ export class Hud {
   private readonly timeEl: HTMLElement;
   private readonly clockIcon: HTMLElement;
   private readonly emotionEl: HTMLElement;
-  private readonly moodDot: HTMLElement;
+  private readonly faceEl: HTMLElement;
   private readonly traitsEl: HTMLElement;
   private readonly moodletsEl: HTMLElement;
   private readonly autoRow: HTMLButtonElement;
@@ -216,9 +227,9 @@ export class Hud {
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
-    this.moodDot = el('span', 'mood-dot');
+    this.faceEl = el('span', 'mood-face');
     this.emotionEl = el('span', 'mood-word', 'Bien');
-    moodLine.append(this.moodDot, this.emotionEl);
+    moodLine.append(this.faceEl, this.emotionEl);
     this.traitsEl = el('div', 'sim-traits', '');
     titleBlock.append(this.nameEl, moodLine, this.traitsEl);
     this.moodletsEl = el('div', 'moodlets');
@@ -244,16 +255,16 @@ export class Hud {
 
     this.actionLine = el('div', 'action-strip');
     this.actionLine.hidden = true;
-    // Fiche = besoins (avec icônes) ; la « barre latérale » d'actions de
-    // Sims 4 = cercles empilés au-dessus du bouton cible (retour6z).
-    const rail = el('div', 'action-rail');
+    // Barre d'actions pleine largeur SOUS la fiche — même carte que
+    // l'horloge en haut : charte cohérente (retour7d).
+    const bar = el('div', 'action-bar card');
     // Ligne « Autonomie » : réglage du joueur, tap = cycle des niveaux.
     this.autoRow = document.createElement('button');
     this.autoRow.type = 'button';
     this.autoRow.className = 'auto-row';
     this.autoRow.addEventListener('click', () => this.onAutonomyTap?.());
     simCard.append(this.grabEl, header, this.moodletsEl, needs, this.autoRow);
-    bottom.append(simCard, rail);
+    bottom.append(simCard, bar);
 
     this.debugEl = el('div', 'debug-stats', '');
     this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
@@ -282,7 +293,7 @@ export class Hud {
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
     // En bout de rangée basse : coin bas-droit, avec la fiche — jamais
     // dans le coin du temps (retour6v).
-    rail.append(this.actionLine, focusBtn);
+    bar.append(this.actionLine, focusBtn);
 
     root.append(top, bottom, this.debugEl, this.objectSheet);
   }
@@ -324,7 +335,8 @@ export class Hud {
       const color = EMOTION_COLORS[sim.emotion];
       this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
       this.emotionEl.style.color = color;
-      this.moodDot.style.background = color;
+      this.faceEl.innerHTML = faceSvg(sim.emotion);
+      this.faceEl.style.color = color;
     }
     if (this.traitsEl.textContent === '') {
       this.traitsEl.textContent = sim.traits.map(traitLabel).join(' · ');
@@ -437,6 +449,41 @@ export class Hud {
       // Barre latérale type Sims 4 : les cercles de la file AU-DESSUS,
       // l'action en cours juste au-dessus du bouton cible. Pas de boîte,
       // pas de texte permanent — le tap sur le cercle dit ce qui se fait.
+      if (ref || walking) {
+        const unit = el('div', 'current-unit');
+        const circle = document.createElement('button');
+        circle.type = 'button';
+        circle.className = 'current-circle';
+        circle.innerHTML = RING_SVG;
+        if (walking) {
+          const g = el('span', 'action-glyph');
+          g.innerHTML = GLYPHS.deplacement ?? '';
+          circle.append(g);
+        } else if (ref) {
+          const placed = findPlaced(state.objects, ref.objectId);
+          const type = placed ? findObjectType(placed.typeId) : null;
+          const action = type?.actions.find((a) => a.id === ref.actionId);
+          const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
+          if (glyph) {
+            const g = el('span', 'action-glyph');
+            g.innerHTML = glyph;
+            circle.append(g);
+          }
+        }
+        circle.title = text;
+        circle.addEventListener('click', () => this.onCurrentTap?.());
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'current-cancel';
+        cancel.setAttribute('aria-label', 'Annuler l’action');
+        cancel.textContent = '✕';
+        cancel.addEventListener('click', () => this.onCancelCurrent?.());
+        unit.append(circle, cancel);
+        this.actionLine.append(unit);
+        this.currentActionText = text;
+      } else {
+        this.currentActionText = '';
+      }
       if (sim.queue.length > 0) {
         // Chaque pastille porte SA croix (comme le cercle en cours) :
         // tap glyphe = notification d'info, tap ✕ = retirer (retour7c).
@@ -486,41 +533,6 @@ export class Hud {
         }
         this.actionLine.append(list);
       }
-      if (ref || walking) {
-        const unit = el('div', 'current-unit');
-        const circle = document.createElement('button');
-        circle.type = 'button';
-        circle.className = 'current-circle';
-        circle.innerHTML = RING_SVG;
-        if (walking) {
-          const g = el('span', 'action-glyph');
-          g.innerHTML = GLYPHS.deplacement ?? '';
-          circle.append(g);
-        } else if (ref) {
-          const placed = findPlaced(state.objects, ref.objectId);
-          const type = placed ? findObjectType(placed.typeId) : null;
-          const action = type?.actions.find((a) => a.id === ref.actionId);
-          const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
-          if (glyph) {
-            const g = el('span', 'action-glyph');
-            g.innerHTML = glyph;
-            circle.append(g);
-          }
-        }
-        circle.title = text;
-        circle.addEventListener('click', () => this.onCurrentTap?.());
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'current-cancel';
-        cancel.setAttribute('aria-label', 'Annuler l’action');
-        cancel.textContent = '✕';
-        cancel.addEventListener('click', () => this.onCancelCurrent?.());
-        unit.append(circle, cancel);
-        this.actionLine.append(unit);
-        this.currentActionText = text;
-      } else {
-        this.currentActionText = '';
-      }
       this.actionLine.hidden = false;
     }
     if (progress !== null) {
@@ -561,9 +573,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v35 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v36 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v35`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v36`;
   }
 }
 

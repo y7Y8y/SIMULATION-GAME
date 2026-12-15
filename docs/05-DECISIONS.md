@@ -381,3 +381,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Bonus d'humeur par trait** : Gourmand +1 sur manger, Propre +1 sur douche, Dormeur +1 sur sommeil, Paresseux +1 sur s'asseoir.
 - **Moodlets visibles** : top 3 en pastilles sur la fiche déroulée (pastille de couleur + libellé + temps restant).
 - Tests : +5 → **91**. v35.
+
+## D35 — Round-7d : charte et layout (v36)
+- **Layout** : la fiche besoins est **pleine largeur** ; dessous, une **barre d'actions pleine largeur** portant la MÊME carte que l'horloge en haut (cercles à gauche, bouton cible à droite) — deux cartes empilées, plus de colonne latérale (retour7d, proposition1 retenue).
+- **Charte de la fiche** : hiérarchie assumée — nom 12/700, humeur 10.5/**500**, besoins 10/500 (plus tout en gras), traits 9.5. Le carré d'humeur devient un **visage SVG** type Sims 4 (sourire / triste / colère / inquiet) coloré selon l'émotion — glyphes dessinés, jamais d'emoji.
+- **Transitions** : toutes entre 150 et 250 ms, easing doux `cubic-bezier(0.4,0,0.2,1)` sans rebond ; les barres de besoins n'animent **que** leur valeur (0.2 s). Feuille objet repositionnée au-dessus de la barre.
+- Glyphes extraits dans `src/ui/glyphs.ts` (partagés HUD + rendu). v36.
