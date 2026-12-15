@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { SimState } from '../sim/state';
 import type { Emotion } from '../sim/mood';
 import { OBJECT_TYPES, type PlacedObject } from '../sim/objects';
+import { worstNeed, type NeedKey } from '../sim/needs';
+import { GLYPHS, NEED_ICON } from '../ui/glyphs';
 import { PALETTE } from './palette';
 
 /** Couleur du plumbob selon l'émotion dominante (codes couleurs originaux). */
@@ -51,6 +53,14 @@ export class SimView {
   private readonly objects: readonly PlacedObject[];
   /** Dernier objet de pose — l'ancrage tient pendant l'easing de retour. */
   private poseObjId: string | null = null;
+  /** Vie au repos (retour7d) : respiration + regards — compteur10 Hz. */
+  private idleAcc = 0;
+  private lookT = 0;
+  private lookTarget = 0;
+  /** Bulle de pensée : icône du besoin critique, jamais de texte. */
+  private bubble: THREE.Sprite | null = null;
+  private bubbleKey: NeedKey | '' = '';
+  private readonly bubbleTextures = new Map<string, THREE.CanvasTexture>();
 
   constructor(scene: THREE.Scene, sim: SimState, objects: readonly PlacedObject[] = []) {
     this.objects = objects;
@@ -319,7 +329,106 @@ export class SimView {
       changed = true;
     }
 
+    // — Vie au repos (retour7d) : respiration légère + regards, seulement
+    // debout immobile. Calcul à10 Hz : la respiration ne fait pas tourner
+    // le rendu à60 image/s (batterie iPhone, docs/02 §3).
+    const enMarche = moved && sim.targetX !== null && sim.targetZ !== null;
+    const auRepos = !enMarche && this.sitT < 0.01 && this.lieT < 0.01;
+    if (auRepos) {
+      this.idleAcc += dtSeconds;
+      this.lookT -= dtSeconds;
+      if (this.lookT <= 0) {
+        // Un regard qui dérive de temps en temps, puis revient au centre.
+        this.lookT = 2.4 + Math.random() * 3;
+        this.lookTarget = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * 0.5;
+      }
+      if (this.idleAcc >= 0.1) {
+        this.idleAcc = 0;
+        this.rig.position.y = Math.sin(performance.now() * 0.0017) * 0.016;
+        this.rig.rotation.y += (this.lookTarget - this.rig.rotation.y) * 0.2;
+        changed = true;
+      }
+    } else {
+      this.idleAcc = 0;
+      if (Math.abs(this.rig.rotation.y) > 0.001) {
+        this.rig.rotation.y += (0 - this.rig.rotation.y) * Math.min(1, dtSeconds * 6);
+        changed = true;
+      }
+    }
+
+    // — Bulle de pensée : l'icône du besoin critique parle (jamais de
+    // texte, standard permanent). Seuil de besoin rouge =25.
+    const critique = worstNeed(sim.besoins);
+    const cle: NeedKey | '' = critique.value < 25 ? critique.key : '';
+    if (cle !== this.bubbleKey) {
+      this.bubbleKey = cle;
+      if (cle) {
+        if (!this.bubble) {
+          const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+          this.bubble = new THREE.Sprite(mat);
+          this.bubble.scale.set(0.5, 0.5, 1);
+          this.bubble.position.set(0.5, 2.55, 0);
+          this.group.add(this.bubble);
+        }
+        const mat = this.bubble.material;
+        mat.map = this.bubbleTexture(cle);
+        mat.needsUpdate = true;
+        this.bubble.visible = true;
+      } else if (this.bubble) {
+        this.bubble.visible = false;
+      }
+      changed = true;
+    }
+
     return changed;
+  }
+
+  /** Texture de bulle : rond blanc + icône du besoin (glyphes partagés). */
+  private bubbleTexture(key: NeedKey): THREE.CanvasTexture {
+    const cached = this.bubbleTextures.get(key);
+    if (cached) return cached;
+    const size = 96;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    // Bulle : rectangle arrondi + petite queue — aucun texte (D18/D36).
+    ctx.fillStyle = '#f2f4fa';
+    const x = 6;
+    const y = 6;
+    const w = size - 12;
+    const h = size - 26;
+    const r = 16;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(38, y + h - 2);
+    ctx.lineTo(48, size - 4);
+    ctx.lineTo(56, y + h - 2);
+    ctx.closePath();
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(canvas);
+    const interne = GLYPHS[NEED_ICON[key]];
+    if (interne) {
+      const svg = interne
+        .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+        .split('currentColor')
+        .join('#1a1d28');
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 26, 14, 44, 44);
+        tex.needsUpdate = true;
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+    this.bubbleTextures.set(key, tex);
+    return tex;
   }
 
   /** Hauteur cible du sol sous les pieds (FLOOR_H sur la dalle, 0 au jardin). */
@@ -329,6 +438,8 @@ export class SimView {
 
   dispose(scene: THREE.Scene): void {
     scene.remove(this.group);
+    for (const t of this.bubbleTextures.values()) t.dispose();
+    this.bubbleTextures.clear();
     this.group.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       mesh.geometry?.dispose();

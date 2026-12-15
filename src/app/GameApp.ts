@@ -41,6 +41,9 @@ export class GameApp {
   private lastStatsTs = 0;
   private lastSaveTs = 0;
   private cutActive = false;
+  /** Dernière zone connue d'Alex (dedans/dehors) — le suivi de caméra
+   *  ne se déclenche qu'au CHANGEMENT (retour7d). */
+  private lastInside = false;
   private disposed = false;
   /** Objet de la feuille d'action ouverte (pour l'anneau de sélection). */
   private sheetObjId: string | null = null;
@@ -323,6 +326,14 @@ export class GameApp {
     // 2. Caméra + avatar + coupe du toit
     const simCam = this.state.sims[0];
     if (simCam) this.cameraCtl.setFocus(simCam.x, simCam.z);
+    // Suivi doux à chaque changement de pièce : Alex entre/sort de la
+    // maison → la caméra glisse vers lui ; le premier geste du joueur
+    // reprend la main (comme le bouton cible).
+    const dansMaison = isSimInside(this.state);
+    if (dansMaison !== this.lastInside) {
+      this.lastInside = dansMaison;
+      this.cameraCtl.centerOnSim();
+    }
     if (this.cameraCtl.update(dt)) this.dirty = true;
     // Sol surélevé (dalle/perron) vs jardin : le Sim monte/descend amorti.
     this.simView.setGroundY(isOnFloor(this.state.sims[0]?.x ?? 0, this.state.sims[0]?.z ?? 0) ? FLOOR_H : 0);

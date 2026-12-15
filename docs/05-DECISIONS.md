@@ -387,3 +387,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Charte de la fiche** : hiérarchie assumée — nom 12/700, humeur 10.5/**500**, besoins 10/500 (plus tout en gras), traits 9.5. Le carré d'humeur devient un **visage SVG** type Sims 4 (sourire / triste / colère / inquiet) coloré selon l'émotion — glyphes dessinés, jamais d'emoji.
 - **Transitions** : toutes entre 150 et 250 ms, easing doux `cubic-bezier(0.4,0,0.2,1)` sans rebond ; les barres de besoins n'animent **que** leur valeur (0.2 s). Feuille objet repositionnée au-dessus de la barre.
 - Glyphes extraits dans `src/ui/glyphs.ts` (partagés HUD + rendu). v36.
+
+## D36 — Round-7d : vie du Sim (v37)
+- **Caméra** : la vue **glisse doucement vers Alex à chaque changement de pièce** (entrée/sortie de la maison — `centerOnSim` = suivi amorti existant) ; le premier geste du joueur reprend la main, comme pour le bouton cible.
+- **Repos** : respiration légère (1,6 cm, ~1 Hz) + regards qui dérivent puis reviennent au centre — uniquement debout immobile, calcul à **10 Hz** pour ne pas faire tourner le rendu à 60 img/s (batterie, docs/02 §3).
+- **Bulle de pensée** : sprite au-dessus de la tête avec **l'icône du besoin critique** (seuil 25) — jamais de texte (D18). Texture canvas : fond blanc + glyphe partagé (`src/ui/glyphs.ts`), cache par besoin.
+- v37 — aucune évolution de simulation : gate inchangée (91).
