@@ -64,7 +64,7 @@ export class GameApp {
       // Cadrage initial sur le Sim : pivot/zoom autour de lui dès le départ.
       targetX: this.state.sims[0]?.x ?? -1.5,
       targetZ: this.state.sims[0]?.z ?? 1.5,
-      distance: 27,
+      distance: 17,
       azimuth: Math.PI / 4,
       polar: 1.12,
     });

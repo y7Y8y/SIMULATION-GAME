@@ -297,7 +297,7 @@ export class OrbitCamera {
     // pivote et on zoome donc « autour du Sim » (dès que le joueur déplace la
     // vue d'un doigt, le suivi se coupe et il garde la main).
     if (this.followSim && this.hasFocus) {
-      const k = Math.min(1, dtSeconds * 4);
+      const k = Math.min(1, dtSeconds * 2.5);
       const dx = this.focusX - this.target.x;
       const dz = this.focusZ - this.target.z;
       if (Math.abs(dx) > 1e-3 || Math.abs(dz) > 1e-3) {
