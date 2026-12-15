@@ -405,3 +405,12 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Fuite de taps corrigée** : `.action-pill` n'avait pas `pointer-events: auto` — un tap sur son fond traversait jusqu'au sol (« Aller ici »), d'où le « Sim qui bouge tout seul » au tap de l'UI.
 - **Libellé** : « Alex décide » → **« Alex choisit seul »**, tap = toast d'explication avec le niveau d'autonomie. Cycle d'autonomie : toast décrit l'effet (Basse = seulement si critique / Moyenne = il choisit seul / Haute = il s'amuse tout seul).
 - v39.
+
+## D39 — Retour : couleurs, déplacements multiples, traits, compacité (v40)
+- **14 émotions =14 teintes distinctes** (une table `EMOTION_COLORS`, plumbob DÉRIVÉ — plus aucune divergence HUD/3D).
+- **Déplacements multiples** : `moveSimTo` n'épurplus ni ne redirige — chaque tap empile (marche → manger → marche → …) ; `removeQueuedMove` retire le déplacement visé (x/z). L'ancien test « redirection » réécrit en « programmation » (demande explicite).
+- **Inactivité = vide** : plus aucun libellé (« Alex décide »/« Alex attend » supprimés, callback `onIdleTap` retiré).
+- **File bornée en replié** : max2 pastilles + compteur « +N » (tap = déplier) ; dépliée = tout, scroll 42vh.
+- **Traits en haut à droite, toujours visibles** : `flex:0 0 auto` sur le titre + ellipsis sur les traits —12 traits = tronqué avec « … », jamais de débordement. Fiche profil centrée supprimée.
+- **Compacité** : horloge/pastille36, anneau36, visage34/42, cercle28, file24, padding carte réduit.
+- Test réécrit (ancien comportement interdit par la demande) : gate93/93. v40.

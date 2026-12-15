@@ -169,14 +169,19 @@ describe('GameState : commandes et step', () => {
     expect(findSim(a, 'sim-1')!.x).toBeCloseTo(findSim(b, 'sim-1')!.x, 10);
   });
 
-  it('moveSimTo : sans rien en file, un tap pendant la marche redirige', () => {
+  it('moveSimTo : plusieurs déplacements programmés, la ✕ retire le bon', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 8, z: 4 });
-    expect(sim.path.length).toBeGreaterThan(0);
+    expect(sim.path.length).toBeGreaterThan(0); // le1er est en marche
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: -8, z: -5 });
-    expect(sim.targetX).toBe(-8); // redirection du trajet seul
-    expect(sim.queue).toHaveLength(0);
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 0, z: -10 });
+    expect(sim.queue).toHaveLength(2); // les2 suivants sont programmés
+    expect(sim.targetX).toBe(8); // le trajet en cours n'est pas touché
+    apply(state, { type: 'removeQueuedMove', simId: 'sim-1', x: -8, z: -5 });
+    expect(sim.queue).toHaveLength(1);
+    const seul = sim.queue[0]!;
+    expect('move' in seul ? seul.move.z : null).toBe(-10); // le2e intact
   });
 
   it('moveSimTo : avec une action en file, le tap sol AJOUTE le déplacement', () => {

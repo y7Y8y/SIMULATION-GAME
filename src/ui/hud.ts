@@ -46,7 +46,7 @@ const FOCUS_SVG =
  *  autour du glyphe de l'action en cours (recherche docs/05 D20). */
 const RING_C = 2 * Math.PI * 13; // circonférence (r = 13)
 const RING_SVG =
-  '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">' +
+  '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">' +
   '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="3"/>' +
   `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#3ecf8e" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
   '</svg>';
@@ -55,7 +55,7 @@ const RING_SVG =
  *  par stroke-dasharray, piste blanc 12 %, départ en haut (-90°). */
 const NEED_RING_C = 138.2;
 const NEED_RING_SVG =
-  '<svg viewBox="0 0 52 52" width="40" height="40" aria-hidden="true">' +
+  '<svg viewBox="0 0 52 52" width="36" height="36" aria-hidden="true">' +
   '<circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>' +
   `<circle class="need-fill" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 ${NEED_RING_C}" transform="rotate(-90 26 26)"/>` +
   '</svg>';
@@ -75,7 +75,7 @@ export class Hud {
   private readonly clockIcon: HTMLElement;
   private readonly speedPillEl: HTMLElement;
   private readonly emotionEl: HTMLElement;
-  private readonly faceBtn: HTMLButtonElement;
+  private readonly faceEl: HTMLElement;
   private readonly autoRow: HTMLButtonElement;
   private readonly nameEl: HTMLElement;
   private readonly hintEl: HTMLElement;
@@ -87,20 +87,13 @@ export class Hud {
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
-  /** Fiche profil (4d) : indépendante de #app.sheet-open (feuille objet). */
-  private readonly profileBackdrop: HTMLElement;
-  private readonly profileSheet: HTMLElement;
-  private readonly profileName: HTMLElement;
-  private readonly profileMood: HTMLElement;
-  private readonly profileTraits: HTMLElement;
+  private readonly traitsEl: HTMLElement;
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
   onCancelCurrent: (() => void) | null = null;
   /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
   onCurrentTap: (() => void) | null = null;
-  /** Tap sur « Alex choisit seul » : le jeu explique l'autonomie. */
-  onIdleTap: (() => void) | null = null;
   /** Tap sur la pastille (le glyphe) : notification d'info — le retrait
    *  = la croix de la pastille (retour7c). */
   onQueuedTap: ((libelle: string) => void) | null = null;
@@ -110,8 +103,8 @@ export class Hud {
   currentActionText = '';
   /** Tap sur une pastille de file : retire cette seule action. */
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
-  /** Tap sur la ligne « Aller ici » : retire ce déplacement de la file. */
-  onRemoveQueuedMove: (() => void) | null = null;
+  /** Tap sur la ✕ d'un « Aller ici » : retire CE déplacement (x/z). */
+  onRemoveQueuedMove: ((x: number, z: number) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -172,21 +165,17 @@ export class Hud {
     const header = el('div', 'sim-header');
     // Visage = SEUL indicateur visuel d'humeur (4a) : 40 px replié,
     // 52 px déplié ; tap = fiche profil (4d), sans déplier la carte.
-    this.faceBtn = document.createElement('button');
-    this.faceBtn.type = 'button';
-    this.faceBtn.className = 'sim-face';
-    this.faceBtn.setAttribute('aria-label', 'Ouvrir la fiche profil');
-    this.faceBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.showProfile();
-    });
+    this.faceEl = el('span', 'sim-face');
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
     this.emotionEl = el('span', 'mood-word', 'Bien');
     moodLine.append(this.emotionEl);
     titleBlock.append(this.nameEl, moodLine);
-    header.append(this.faceBtn, titleBlock);
+    // Traits toujours visibles à DROITE, tronqués si longs (retour :
+    // ni popup centrée, ni « caractères » à gérer — le CSS gère l'excès).
+    this.traitsEl = el('div', 'sim-traits');
+    header.append(this.faceEl, titleBlock, this.traitsEl);
     // Fiche repliée par défaut : tap sur header OU poignée = dérouler (4c).
     header.addEventListener('click', () => simCard.classList.toggle('expanded'));
 
@@ -266,27 +255,7 @@ export class Hud {
     this.objectSheetList = el('div', 'object-actions');
     this.objectSheet.append(sheetHead, this.objectSheetList);
 
-    // Fiche profil (4d) : nom, humeur, traits — JAMAIS de #app.sheet-open
-    // (la feuille d'objet gère seule cette classe).
-    this.profileBackdrop = el('div', 'profile-backdrop');
-    this.profileBackdrop.hidden = true;
-    this.profileBackdrop.addEventListener('click', () => this.hideProfile());
-    this.profileSheet = el('div', 'object-sheet profile-sheet');
-    this.profileSheet.hidden = true;
-    const pHead = el('div', 'object-sheet-head');
-    this.profileName = el('span', 'object-name', '');
-    const pClose = document.createElement('button');
-    pClose.type = 'button';
-    pClose.className = 'sheet-close';
-    pClose.setAttribute('aria-label', 'Fermer');
-    pClose.textContent = '✕';
-    pClose.addEventListener('click', () => this.hideProfile());
-    pHead.append(this.profileName, pClose);
-    this.profileMood = el('div', 'profile-mood', '');
-    this.profileTraits = el('div', 'profile-traits', '');
-    this.profileSheet.append(pHead, this.profileMood, this.profileTraits);
-
-    root.append(top, bottom, this.objectSheet, this.profileBackdrop, this.profileSheet);
+    root.append(top, bottom, this.objectSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
@@ -323,8 +292,11 @@ export class Hud {
       this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
       this.emotionEl.style.color = color;
       // Visage = émotion seule ; bordure transitionne en0,2 s (4a).
-      this.faceBtn.innerHTML = faceSvg(sim.emotion);
-      this.faceBtn.style.setProperty('--face-color', color);
+      this.faceEl.innerHTML = faceSvg(sim.emotion);
+      this.faceEl.style.setProperty('--face-color', color);
+    }
+    if (this.traitsEl.textContent === '') {
+      this.traitsEl.textContent = sim.traits.map(traitLabel).join(', ');
     }
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
     if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
@@ -456,20 +428,16 @@ export class Hud {
         this.actionLine.append(unit);
         this.currentActionText = text;
       } else {
-        const decide = document.createElement('button');
-        decide.type = 'button';
-        decide.className = 'action-decide';
-        decide.textContent = 'Alex choisit seul';
-        decide.addEventListener('click', () => this.onIdleTap?.());
-        this.actionLine.append(decide);
+        // Rien en cours : VIDE (retour — pas de libellé d'inactivité).
         this.currentActionText = '';
       }
       if (sim.queue.length > 0) {
-        // File TOUJOURS visible (retour utilisateur) : en ligne repliée,
-        // en colonne dépliée. Chaque pastille porte SA croix — tap glyphe
-        // = info, tap ✕ = retirer (retour7c).
+        // File TOUJOURS visible : en ligne repliée (max2 + « +N », sinon
+        // la barre déborde), en colonne dépliée avec tout. Chaque pastille
+        // porte SA croix — tap glyphe = info, tap ✕ = retirer (retour7c).
         const list = el('div', 'queue-list');
-        for (const q of sim.queue) {
+        const limite = expanded ? sim.queue.length : 2;
+        for (const q of sim.queue.slice(0, limite)) {
           if ('move' in q) {
             const item = el('div', 'q-item');
             const dot = document.createElement('button');
@@ -484,7 +452,7 @@ export class Hud {
             croix.className = 'q-item-x';
             croix.textContent = '✕';
             croix.setAttribute('aria-label', 'Retirer le déplacement');
-            croix.addEventListener('click', () => this.onRemoveQueuedMove?.());
+            croix.addEventListener('click', () => this.onRemoveQueuedMove?.(q.move.x, q.move.z));
             item.append(dot, croix);
             list.append(item);
             continue;
@@ -513,30 +481,16 @@ export class Hud {
           list.append(item);
         }
         this.actionLine.append(list);
+        // Repliée et file longue : « +N » (span → tap = déplier la pastille).
+        if (!expanded && sim.queue.length > limite) {
+          this.actionLine.append(el('span', 'q-more', `+${sim.queue.length - limite}`));
+        }
       }
     }
     if (progress !== null) {
       const ringFill = this.actionLine.querySelector<HTMLElement>('.ring-fill');
       if (ringFill) ringFill.style.strokeDashoffset = String(RING_C * (1 - progress));
     }
-  }
-
-  // ------------------------------------------------------- fiche profil
-
-  private showProfile(): void {
-    const sim = this.lastState?.sims[0];
-    if (!sim) return;
-    this.profileName.textContent = sim.nom;
-    this.profileMood.textContent = EMOTION_LABELS[sim.emotion];
-    this.profileMood.style.color = EMOTION_COLORS[sim.emotion];
-    this.profileTraits.textContent = sim.traits.map(traitLabel).join(', ');
-    this.profileBackdrop.hidden = false;
-    this.profileSheet.hidden = false;
-  }
-
-  private hideProfile(): void {
-    this.profileBackdrop.hidden = true;
-    this.profileSheet.hidden = true;
   }
 
   // ------------------------------------------------------- feuille objet

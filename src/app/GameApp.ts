@@ -107,9 +107,9 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
-    this.hud.onRemoveQueuedMove = () => {
+    this.hud.onRemoveQueuedMove = (x, z) => {
       const sim = this.state.sims[0];
-      if (sim) apply(this.state, { type: 'removeQueuedMove', simId: sim.id });
+      if (sim) apply(this.state, { type: 'removeQueuedMove', simId: sim.id, x, z });
       this.hud.update(this.state);
       this.requestRender();
     };
@@ -133,12 +133,6 @@ export class GameApp {
       this.requestRender();
       this.showToast(AUTO_TOASTS[niveau], 2600);
     };
-    // Tap sur « Alex choisit seul » : dire POURQUOI il bouge tout seul.
-    this.hud.onIdleTap = () =>
-      this.showToast(
-        `Sans ordre : Alex choisit selon son autonomie (${AUTONOMY_LABELS[this.state.autonomyLevel]})`,
-        3000,
-      );
     this.hud.onCenterSim = () => {
       this.cameraCtl.centerOnSim();
       this.requestRender();

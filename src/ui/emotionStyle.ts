@@ -5,22 +5,23 @@
 import type { Emotion } from '../sim/mood';
 import { PALETTE } from '../render/palette';
 
-/** Couleurs d'humeur (mot d'humeur + bordure du visage, HUD). */
+/** Couleurs d'humeur — UNE teinte par émotion (retour : les visages
+ *  se différencient d'un coup d'œil ; mot, bordure et plumbob = même table). */
 export const EMOTION_COLORS: Record<Emotion, string> = {
-  bien: '#9db8ff',
-  content: '#6fe3b4',
-  confiant: '#6fe3b4',
-  concentre: '#6fe3b4',
-  dynamique: '#6fe3b4',
-  inspire: '#6fe3b4',
-  joueux: '#6fe3b4',
-  seducteur: '#6fe3b4',
-  colere: '#ff9c9c',
-  triste: '#ff9c9c',
-  gene: '#ff9c9c',
-  tendu: '#ff9c9c',
-  malaise: '#ff9c9c',
-  ennuyeux: '#ff9c9c',
+  bien: '#5ad66a', // vert
+  content: '#9be15d', // jaune-vert
+  confiant: '#4fd6c0', // sarcelle
+  concentre: '#35b8f0', // azur
+  dynamique: '#f2d64f', // jaune
+  inspire: '#b47af2', // violet
+  joueux: '#ff9f43', // orange clair
+  seducteur: '#f25fa8', // rose
+  colere: '#f25f5f', // rouge
+  triste: '#6f8af2', // indigo
+  gene: '#f5a26f', // pêche
+  tendu: '#e0653f', // terracotta
+  malaise: '#a85ff2', // prune
+  ennuyeux: '#93a3b8', // gris-bleu
 };
 
 /** Libellés français des émotions (HUD + galerie de test). */
@@ -41,23 +42,14 @@ export const EMOTION_LABELS: Record<Emotion, string> = {
   ennuyeux: 'Ennuyé',
 };
 
-/** Couleur du plumbob selon l'émotion (three.js, simView). */
-export const PLUMBOB_COLORS: Record<Emotion, number> = {
-  bien: 0x5ad66a,
-  content: 0x5ad66a,
-  confiant: 0x4fd6c0,
-  concentre: 0x4fa8f2,
-  dynamique: 0xf2d64f,
-  inspire: 0xb47af2,
-  joueux: 0xf28a4f,
-  seducteur: 0xf25fa8,
-  colere: 0xf25f5f,
-  triste: 0x6f8af2,
-  gene: 0xf2a84f,
-  tendu: 0xf27f4f,
-  malaise: 0xa85ff2,
-  ennuyeux: 0x93a3b8,
-};
+/** Plumbob : DÉRIVÉ de la table ci-dessus — trois.js et HUD ne peuvent
+ *  plus diverger (une seule source de vérité, D39). */
+export const PLUMBOB_COLORS: Record<Emotion, number> = Object.fromEntries(
+  (Object.entries(EMOTION_COLORS) as [Emotion, string][]).map(([k, v]) => [
+    k,
+    parseInt(v.slice(1), 16),
+  ]),
+) as Record<Emotion, number>;
 
 /** Liste complète des émotions (galerie de test : chaque valeur du type). */
 export const EMOTION_LIST: readonly Emotion[] = Object.keys(EMOTION_COLORS) as Emotion[];

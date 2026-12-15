@@ -107,15 +107,16 @@ describe('actions sur les objets', () => {
     expect(Math.hypot(sim.x - 5, sim.z - 5)).toBeLessThan(1.6);
   });
 
-  it('un deuxième tap au sol redirige le déplacement en cours', () => {
+  it('un deuxième tap au sol PROGRAMME le déplacement suivant (pas de redirection)', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 8, z: 4 });
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: -8, z: -6 });
-    expect(sim.queue).toHaveLength(0); // remplacé, pas empilé
-    expect(sim.path.length).toBeGreaterThan(0);
+    expect(sim.queue).toHaveLength(1); // empilé, pas remplacé
+    expect(sim.path.length).toBeGreaterThan(0); // le trajet en cours continue
+    expect(sim.targetX).toBe(8);
     jusquFin(state, 600);
-    expect(Math.hypot(sim.x - -8, sim.z - -6)).toBeLessThan(1.6);
+    expect(Math.hypot(sim.x - -8, sim.z - -6)).toBeLessThan(1.6); // y va ensuite
   });
 
   it('dormir restaure réellement l’énergie (420 min)', () => {

@@ -92,7 +92,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 5px;
 }
 
 .hud-bottom {
@@ -115,9 +115,9 @@ body {
 .clock-card {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 8px;
+  gap: 5px;
+  height: 36px;
+  padding: 0 7px;
   font-family: var(--font);
   color: var(--text);
   text-align: left;
@@ -132,8 +132,8 @@ body {
 /* Pastille de vitesse à droite de l'heure. */
 .speed-pill {
   margin-left: 2px;
-  padding: 1px 6px;
-  min-width: 36px;
+  padding: 1px 5px;
+  min-width: 32px;
   text-align: center;
   font-size: 13px;
   font-weight: 600;
@@ -146,8 +146,8 @@ body {
 .clock-icon {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: rgba(242, 182, 76, 0.16);
   color: #f2b64c;
@@ -187,18 +187,18 @@ body {
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
 .sim-card {
   width: 100%;
-  padding: 6px 10px 7px;
+  padding: 4px 8px 5px;
   /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
      sol et le Sim se met à marcher au lieu de dérouler les besoins). */
   pointer-events: auto;
 }
 
 .sim-grab {
-  width: 32px;
+  width: 28px;
   height: 3px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.22);
-  margin: 0 auto 5px;
+  margin: 0 auto 3px;
   transition: background 0.2s ease;
 }
 
@@ -214,7 +214,7 @@ body {
 .sim-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -227,21 +227,16 @@ body {
 /* Visage d'humeur (4a) :40 px replié,52 px déplié — bordure =
    couleur de l'émotion (transition0,2 s sur le stroke). */
 .sim-face {
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  background: transparent;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   flex: 0 0 auto;
   display: block;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .sim-card.expanded .sim-face {
-  width: 52px;
-  height: 52px;
+  width: 42px;
+  height: 42px;
 }
 
 .sim-face svg {
@@ -258,7 +253,7 @@ body {
 .sim-hint {
   font-size: 13px;
   color: var(--text-dim);
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .sim-hint[data-state='vert'] {
@@ -276,8 +271,21 @@ body {
 .sim-title {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+/* Traits : toujours visibles à droite du nom, tronqués avec … si la
+   liste est longue (le CSS gère l'excès — pas de popup). */
+.sim-traits {
+  flex: 1;
   min-width: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
 }
 
 .sim-name {
@@ -322,7 +330,7 @@ body {
 .needs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px 4px;
+  gap: 8px 2px;
 }
 
 .auto-row {
@@ -362,8 +370,8 @@ body {
 
 .need-ring {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
 }
 
 .need-ring svg {
@@ -432,7 +440,7 @@ body {
   left: 50%;
   /* En haut, sous la barre horloge : jamais par-dessus la carte du Sim
      ni la feuille d'actions en bas. */
-  top: calc(var(--safe-top) + 116px);
+  top: calc(var(--safe-top) + 100px);
   bottom: auto;
   transform: translate(-50%, -12px);
   background: var(--surface);
@@ -462,8 +470,8 @@ body {
 
 /* Recentrage caméra : rond40 px sous l'horloge (coin haut droit). */
 .cam-focus {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
@@ -546,7 +554,7 @@ body {
     font-size: 15px;
   }
   .sim-card {
-    padding: 6px 10px 7px;
+    padding: 4px 8px 5px;
   }
   .sim-header {
     margin-bottom: 4px;
@@ -565,10 +573,10 @@ body {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 5px;
-  height: 40px;
+  gap: 4px;
+  height: 36px;
   min-width: 0;
-  padding: 4px 8px;
+  padding: 3px 7px;
   max-width: 200px;
   overflow: hidden;
   cursor: pointer;
@@ -578,7 +586,7 @@ body {
 .action-pill.expanded {
   max-width: 224px;
   height: auto;
-  padding: 6px 8px;
+  padding: 5px 7px;
 }
 
 /* Repliée : action + file EN LIGNE (retour utilisateur). Dépliée : colonne. */
@@ -592,20 +600,6 @@ body {
 .action-pill.expanded .action-strip {
   flex-direction: column;
   align-items: flex-start;
-}
-
-/* Rien en cours : « Alex choisit seul » — tap = explication (13 px). */
-.action-decide {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  text-align: left;
-  cursor: pointer;
-  pointer-events: auto;
 }
 
 .action-strip[hidden] {
@@ -635,8 +629,8 @@ body {
   position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -651,8 +645,8 @@ body {
 .current-cancel,
 .q-item-x {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -3px;
+  right: -3px;
   width: 14px;
   height: 14px;
   padding: 0;
@@ -684,12 +678,26 @@ body {
   align-items: flex-start;
 }
 
+/* Compteur « +N » quand la file dépasse2 en replié (tap = déplier). */
+.q-more {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* File dépliée très longue : défile dans la pastille, pas par-dessus. */
+.action-pill.expanded .action-strip {
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
 /* Pastille cercle d'une action en attente — glyphe seul (type Sims 4). */
 .q-dot {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -821,36 +829,6 @@ body {
   color: var(--text-dim);
   font-weight: 600;
   flex: 0 0 auto;
-}
-
-/* Fiche profil (4d) : même châssis que la feuille objet, sans
-   #app.sheet-open — fermeture au tap en dehors (backdrop). */
-.profile-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 4;
-  background: transparent;
-}
-
-.profile-backdrop[hidden] {
-  display: none;
-}
-
-.profile-sheet {
-  z-index: 5;
-  width: min(300px, calc(100vw - 40px));
-}
-
-.profile-mood {
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.profile-traits {
-  font-size: 13px;
-  color: var(--text-dim);
-  line-height: 1.4;
 }
 
 /* Galerie de visages (test4a) : /?faces */
