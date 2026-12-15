@@ -13,6 +13,7 @@ import { traitLabel } from '../sim/traits';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { GLYPHS, NEED_ICON } from './glyphs';
 import { EMOTION_COLORS, EMOTION_LABELS, faceSvg } from './emotionStyle';
+import { SOCIAL_ACTIONS } from '../sim/relations';
 
 /** Clé de signature dédiée à la ligne d'indice (4b) dans lastNeeds. */
 const HINT_SIG = '__indice';
@@ -111,6 +112,8 @@ export class Hud {
   onRemoveQueuedMove: ((x: number, z: number) => void) | null = null;
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
+  /** Tap sur la pastille de conversation : dire avec qui/quoi (R1). */
+  onSocialTap: ((libelle: string) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -429,7 +432,10 @@ export class Hud {
       .join('|');
     // Signature = état de pliage + action + file + niveau d'autonomie
     // (l'autonomie s'affiche dans la pastille dépliée).
-    const fullKey = `${expanded ? 'x' : 'c'}|${key}|${queueKey}|a${state.autonomyLevel}`;
+    // La conversation fait partie de la signature : elle apparaît et
+    // disparaît dans la pastille en temps réel (R1).
+    const soc = sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : '';
+    const fullKey = `${expanded ? 'x' : 'c'}|${key}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
@@ -473,6 +479,28 @@ export class Hud {
       } else {
         // Rien en cours : VIDE (retour — pas de libellé d'inactivité).
         this.currentActionText = '';
+      }
+      // Conversation (R1) : elle doit SE VOIR dans la barre d'actions —
+      // seule (aucune action) ou en parallèle (multitâche « parler en
+      // mangeant »). Glyph seul en replié quand l'action occupe déjà la
+      // place ; libellé complet dès qu'il y a de la place (ou déplié).
+      if (sim.social) {
+        const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
+        const autre = state.sims.find((s) => s.id === sim.social!.autreId);
+        const libelle = `${act?.label ?? 'Discuter'}${autre ? ` · ${autre.nom}` : ''}`;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'social-chip';
+        chip.title = libelle;
+        chip.setAttribute('aria-label', `En conversation : ${libelle}`);
+        const ic = el('span', 'social-glyph');
+        ic.innerHTML = GLYPHS[act?.icon ?? 'chat'] ?? '';
+        chip.append(ic);
+        if (expanded || (!ref && !walking)) {
+          chip.append(el('span', 'social-text', libelle));
+        }
+        chip.addEventListener('click', () => this.onSocialTap?.(libelle));
+        this.actionLine.append(chip);
       }
       if (sim.queue.length > 0) {
         // File TOUJOURS visible : en ligne repliée (max2 + « +N », sinon

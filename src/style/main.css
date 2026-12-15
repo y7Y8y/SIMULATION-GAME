@@ -734,6 +734,38 @@ body {
   overflow-y: auto;
 }
 
+/* Conversation en cours (R1) : pastille visible dans la barre d'actions. */
+.social-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.social-chip svg {
+  flex: 0 0 auto;
+}
+
+.social-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.action-pill.expanded .social-chip {
+  align-self: flex-start;
+}
+
 /* Pastille cercle d'une action en attente — glyphe seul (type Sims 4). */
 .q-dot {
   display: grid;

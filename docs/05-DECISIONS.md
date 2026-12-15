@@ -438,3 +438,7 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - Autonomie sociale dans `step()` : à portée (3,5 m), pas en route → il va discuter tout seul (test24 h : relation ≥60 = « ami proche »).
 - UI : **tap sur un AUTRE Sim = menu social** (même feuille F5, titre « Léa · ami proche », glyphe par action, toast du delta d'amitié) ; tap sur soi = recentrage ; switch de focus = portrait. Nouveaux glyphes rire/étoile/cœur/flèches.
 - Tests **106**. v44.
+
+## D44 — La conversation vit dans la barre d'actions (v45)
+- Réponse au retour « Discuter n'est pas dans la bulle d'action ? » : **`.social-chip`** dans la pastille — glyph seul en replié si l'action occupe la place, libellé « Discuter · Léa » sinon (et déplié toujours). Tap = info (`En conversation : …`).
+- La conversation est entrée dans la signature `lastActionKey` : la pastille s'ouvre/ferme en temps réel. v45.

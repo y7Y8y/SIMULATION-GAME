@@ -127,6 +127,8 @@ export class GameApp {
       const t = this.hud.currentActionText;
       if (t) this.showToast(`En cours : ${t}`, 2600);
     };
+    // Pastille de conversation : dire avec qui/quoi (tap glyphe = info).
+    this.hud.onSocialTap = (libelle) => this.showToast(`En conversation : ${libelle}`, 2400);
     // Portrait tapé : basculer le foyer sur l'autre Sim.
     this.hud.onSwitchSim = (simId) => {
       apply(this.state, { type: 'setFocus', simId });
