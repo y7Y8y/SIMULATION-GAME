@@ -146,6 +146,7 @@ export class Hud {
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
   private readonly actionLine: HTMLElement;
+  private readonly actionPillEl: HTMLElement;
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
@@ -170,6 +171,9 @@ export class Hud {
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
   onCenterSim: (() => void) | null = null;
+
+  /** Dernier état vu — pour re-rendre au tap sur la pastille (et4d). */
+  private lastState: GameState | null = null;
 
   // Cache des valeurs affichées (DOM write seulement si changement)
   private lastDay = -1;
@@ -213,7 +217,6 @@ export class Hud {
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
     const right = el('div', 'hud-right');
     right.append(clock, focusBtn);
-    top.append(right);
 
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
@@ -251,18 +254,30 @@ export class Hud {
       this.needFills.set(key, fill);
     }
 
+    // Pastille d'actions en haut à GAUCHE (même carte/hauteur que
+    // l'horloge) : repliée = action en cours ; tap = dépliée (file +
+    // autonomie). La barre du bas disparaît (refonte étape 3).
+    const actionPill = el('div', 'action-pill card');
+    this.actionPillEl = actionPill;
     this.actionLine = el('div', 'action-strip');
     this.actionLine.hidden = true;
-    // Barre d'actions pleine largeur SOUS la fiche — même carte que
-    // l'horloge en haut : charte cohérente (retour7d).
-    const bar = el('div', 'action-bar card');
-    // Ligne « Autonomie » : réglage du joueur, tap = cycle des niveaux.
+    // Ligne « Autonomie » : bas de la pastille dépliée, tap = cycle.
     this.autoRow = document.createElement('button');
     this.autoRow.type = 'button';
     this.autoRow.className = 'auto-row';
     this.autoRow.addEventListener('click', () => this.onAutonomyTap?.());
-    simCard.append(this.grabEl, header, this.moodletsEl, needs, this.autoRow);
-    bottom.append(simCard, bar);
+    actionPill.append(this.actionLine, this.autoRow);
+    // Tap sur le vide de la pastille = déplier/replier ; les boutons
+    // internes (cercle, ✕) gèrent leur propre tap.
+    actionPill.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('button')) return;
+      actionPill.classList.toggle('expanded');
+      if (this.lastState) this.renderActionLine(this.lastState);
+    });
+    simCard.append(this.grabEl, header, this.moodletsEl, needs);
+    bottom.append(simCard);
+    top.append(actionPill, right);
 
     // Feuille d'actions d'objet (tap sur meuble)
     this.objectSheet = el('div', 'object-sheet');
@@ -279,13 +294,12 @@ export class Hud {
     this.objectSheetList = el('div', 'object-actions');
     this.objectSheet.append(sheetHead, this.objectSheetList);
 
-    bar.append(this.actionLine);
-
     root.append(top, bottom, this.objectSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
   update(state: GameState): void {
+    this.lastState = state;
     const sim = state.sims[0];
 
     if (state.clock.day !== this.lastDay) {
@@ -384,7 +398,9 @@ export class Hud {
       this.actionLine.hidden = true;
       return;
     }
+    this.actionLine.hidden = false;
 
+    const expanded = this.actionPillEl.classList.contains('expanded');
     let key: string;
     let text: string;
     let progress: number | null = null;
@@ -404,33 +420,23 @@ export class Hud {
     } else if (sim.path.length > 0) {
       key = 'walk';
       text = 'Déplacement…';
-    } else if (sim.queue.length > 0) {
-      key = `q:${sim.queue.length}`;
-      text = `${sim.queue.length} action(s) en attente`;
     } else {
-      if (this.lastActionKey !== 'idle') {
-        this.lastActionKey = 'idle';
-        this.actionLine.hidden = true;
-        this.actionLine.innerHTML = '';
-      }
-      return;
+      // Repliée comme dépliée : « Alex décide » quand rien n'est en cours.
+      key = 'idle';
+      text = 'Alex décide';
     }
 
-    // Disposition Sims 4 (recherche IGN / forums) : l'action en cours porte un
-    // anneau qui se remplit dans le sens horaire ; les actions en attente
-    // forment une liste verticale sous elle.
     const queueKey = sim.queue
       .map((q) => ('move' in q ? `mv:${q.move.x}:${q.move.z}` : `${q.objectId}:${q.actionId}`))
       .join('|');
-    const fullKey = `${key}|${queueKey}`;
+    // Signature = état de pliage + action + file + niveau d'autonomie
+    // (l'autonomie s'affiche dans la pastille dépliée).
+    const fullKey = `${expanded ? 'x' : 'c'}|${key}|${queueKey}|a${state.autonomyLevel}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
       const ref = sim.current ?? sim.pending;
       const walking = !ref && sim.path.length > 0;
-      // Barre latérale type Sims 4 : les cercles de la file AU-DESSUS,
-      // l'action en cours juste au-dessus du bouton cible. Pas de boîte,
-      // pas de texte permanent — le tap sur le cercle dit ce qui se fait.
       if (ref || walking) {
         const unit = el('div', 'current-unit');
         const circle = document.createElement('button');
@@ -454,21 +460,26 @@ export class Hud {
         }
         circle.title = text;
         circle.addEventListener('click', () => this.onCurrentTap?.());
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'current-cancel';
-        cancel.setAttribute('aria-label', 'Annuler l’action');
-        cancel.textContent = '✕';
-        cancel.addEventListener('click', () => this.onCancelCurrent?.());
-        unit.append(circle, cancel);
+        unit.append(circle);
+        // ✕ visible UNIQUEMENT en mode déplié (retour replié = sans croix).
+        if (expanded) {
+          const cancel = document.createElement('button');
+          cancel.type = 'button';
+          cancel.className = 'current-cancel';
+          cancel.setAttribute('aria-label', 'Annuler l’action');
+          cancel.textContent = '✕';
+          cancel.addEventListener('click', () => this.onCancelCurrent?.());
+          unit.append(cancel);
+        }
         this.actionLine.append(unit);
         this.currentActionText = text;
       } else {
+        this.actionLine.append(el('div', 'action-decide', 'Alex décide'));
         this.currentActionText = '';
       }
-      if (sim.queue.length > 0) {
-        // Chaque pastille porte SA croix (comme le cercle en cours) :
-        // tap glyphe = notification d'info, tap ✕ = retirer (retour7c).
+      if (expanded && sim.queue.length > 0) {
+        // File verticale : chaque pastille porte SA croix — tap glyphe =
+        // notification d'info, tap ✕ = retirer (retour7c).
         const list = el('div', 'queue-list');
         for (const q of sim.queue) {
           if ('move' in q) {
@@ -515,7 +526,6 @@ export class Hud {
         }
         this.actionLine.append(list);
       }
-      this.actionLine.hidden = false;
     }
     if (progress !== null) {
       const ringFill = this.actionLine.querySelector<HTMLElement>('.ring-fill');
