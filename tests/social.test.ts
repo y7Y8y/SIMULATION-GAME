@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, createInitialState, findSim, step } from '../src/sim/state';
 import {
   SOCIAL_ACTIONS,
+  actionDebloquee,
   getRelation,
   palier,
   pairKey,
@@ -68,6 +69,17 @@ describe('R1 · relations', () => {
     // auto-interaction interdite
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-1', actionId: 'discuter' });
     expect(getRelation(state.relationships, 'sim-1', 'sim-2')).toEqual(avant);
+  });
+
+  it('paliers débloquent les interactions (§1 : ils ouvrent des interactions)', () => {
+    expect(actionDebloquee('discuter', undefined)).toBeNull();
+    expect(actionDebloquee('plaisanter', undefined)).toBeNull();
+    expect(actionDebloquee('seDisputer', undefined)).toBeNull();
+    expect(actionDebloquee('complimenter', undefined)).toBe('connaissance');
+    expect(actionDebloquee('complimenter', { amitie: 5, romance: 0 })).toBeNull();
+    expect(actionDebloquee('caliner', { amitie: 10, romance: 0 })).toBe('ami');
+    expect(actionDebloquee('caliner', { amitie: 35, romance: 0 })).toBeNull();
+    expect(actionDebloquee('caliner', { amitie: 0, romance: 35 })).toBeNull();
   });
 
   it('24 h simulées : ils s’abordent seuls et la relation évolue cohéremment', () => {

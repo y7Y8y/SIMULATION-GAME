@@ -76,6 +76,17 @@ const POSITIVES: ReadonlySet<Emotion> = new Set<Emotion>([
   'seducteur',
 ]);
 
+/** Déblocage par palier (§1 : « les relations débloquent de nouvelles
+ *  interactions »). Retourne null = ouvert, sinon le palier requis. */
+export function actionDebloquee(actionId: string, rel: Relationship | undefined): string | null {
+  if (actionId === 'complimenter') return palier(rel) === 'inconnu' ? 'connaissance' : null;
+  if (actionId === 'caliner') {
+    const r = rel ?? { amitie: 0, romance: 0 };
+    return r.amitie >= 30 || r.romance >= 30 ? null : 'ami';
+  }
+  return null; // discuter, plaisanter, se disputer : toujours ouverts
+}
+
 /** Issue pondérée (déterministe) : traits + humeur de l'acteur. */
 export function socialDelta(
   action: SocialAction,

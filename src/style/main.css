@@ -766,6 +766,64 @@ body {
   align-self: flex-start;
 }
 
+/* Jauges de relation en tête de la feuille sociale (R1) : deux barres
+   −100..100, teintes distinctes, valeurs signées. */
+.rel-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px 8px;
+}
+
+.rel-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rel-label {
+  width: 62px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.rel-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.rel-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.rel-fill[data-axe='amitie'] {
+  background: #4fd6c0;
+}
+
+.rel-fill[data-axe='romance'] {
+  background: #f25fa8;
+}
+
+.rel-val {
+  width: 34px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Interaction verrouillée par le palier : visible mais inactive. */
+.object-action.locked {
+  opacity: 0.45;
+}
+
+.object-action.locked:disabled {
+  cursor: default;
+}
+
 /* Pastille cercle d'une action en attente — glyphe seul (type Sims 4). */
 .q-dot {
   display: grid;

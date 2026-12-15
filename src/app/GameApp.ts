@@ -10,7 +10,7 @@ import {
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
-import { SOCIAL_ACTIONS, getRelation, palier } from '../sim/relations';
+import { SOCIAL_ACTIONS, actionDebloquee, getRelation, palier } from '../sim/relations';
 import { saveAutosave } from '../save/db';
 import { detectQuality } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
@@ -209,7 +209,16 @@ export class GameApp {
           const rel = getRelation(this.state.relationships, acteur.id, cible.id);
           this.hud.showObjectSheet(
             `${cible.nom} · ${palier(rel)}`,
-            SOCIAL_ACTIONS.map((a) => ({ id: a.id, label: a.label, durationMin: a.duree, icon: a.icon })),
+            SOCIAL_ACTIONS.map((a) => {
+              const requis = actionDebloquee(a.id, rel);
+              return {
+                id: a.id,
+                label: requis ? `${a.label} · ${requis}` : a.label,
+                durationMin: a.duree,
+                icon: requis ? 'cadenas' : a.icon,
+                verrou: requis !== null,
+              };
+            }),
             (actionId) => {
               const action = SOCIAL_ACTIONS.find((a) => a.id === actionId);
               if (!action) return;
@@ -231,6 +240,10 @@ export class GameApp {
               this.requestRender();
               this.showToast(`${action.label} · ${cible.nom} : amitié ${d >= 0 ? '+' : ''}${d}`, 2600);
             },
+            [
+              { label: 'Amitié', valeur: Math.round(rel?.amitie ?? 0), axe: 'amitie' as const },
+              { label: 'Romance', valeur: Math.round(rel?.romance ?? 0), axe: 'romance' as const },
+            ],
           );
           return;
         }

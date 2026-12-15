@@ -442,3 +442,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 ## D44 — La conversation vit dans la barre d'actions (v45)
 - Réponse au retour « Discuter n'est pas dans la bulle d'action ? » : **`.social-chip`** dans la pastille — glyph seul en replié si l'action occupe la place, libellé « Discuter · Léa » sinon (et déplié toujours). Tap = info (`En conversation : …`).
 - La conversation est entrée dans la signature `lastActionKey` : la pastille s'ouvre/ferme en temps réel. v45.
+
+## D45 — R1 complet : jauges visibles + paliers qui débloquent (v46)
+- Audit contre la spec du joueur : il manquait (a) l'AFFICHAGE des deux jauges −100..100, (b) le déblocage d'interactions par palier.
+- **Feuille sociale** : deux barres (amitié sarcelle / romance rose) + valeurs signées au-dessus des actions.
+- **`actionDebloquee`** : Complimenter → palier « connaissance » ; Câliner → « ami » (ou romance ≥30) ; bouton désactivé avec glyphe cadenas et libellé « · palier requis ». Discuter/Plaisanter/Se disputer toujours ouverts.
+- Tests +1 (déblocage) = **107**. v46.

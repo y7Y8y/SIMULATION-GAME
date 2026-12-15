@@ -67,6 +67,15 @@ export interface ActionChoice {
   durationMin: number;
   /** Clé de glyphe (GLYPHS) — jamais un emoji. */
   icon?: string | undefined;
+  /** Palier requis non atteint : bouton désactivé (R1). */
+  verrou?: boolean;
+}
+
+/** Jauge de relation affichée en tête de la feuille sociale (R1). */
+export interface Jauge {
+  label: string;
+  valeur: number; // −100 à 100
+  axe: 'amitie' | 'romance';
 }
 
 export class Hud {
@@ -571,13 +580,39 @@ export class Hud {
 
   // ------------------------------------------------------- feuille objet
 
-  showObjectSheet(name: string, actions: ActionChoice[], onPick: (actionId: string) => void): void {
+  showObjectSheet(
+    name: string,
+    actions: ActionChoice[],
+    onPick: (actionId: string) => void,
+    jauges?: readonly Jauge[],
+  ): void {
     this.objectSheetName.textContent = name;
     this.objectSheetList.innerHTML = '';
+    // Jauges de relation (R1) : deux barres −100..100 au-dessus des actions.
+    if (jauges && jauges.length > 0) {
+      const bars = el('div', 'rel-bars');
+      for (const j of jauges) {
+        const row = el('div', 'rel-bar');
+        row.append(el('span', 'rel-label', j.label));
+        const track = el('div', 'rel-track');
+        const fill = el('div', 'rel-fill');
+        fill.style.width = `${Math.round(((j.valeur + 100) / 200) * 100)}%`;
+        fill.dataset.axe = j.axe;
+        track.append(fill);
+        row.append(track);
+        row.append(el('span', 'rel-val', j.valeur > 0 ? `+${j.valeur}` : String(j.valeur)));
+        bars.append(row);
+      }
+      this.objectSheetList.append(bars);
+    }
     for (const action of actions) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'object-action';
+      btn.className = action.verrou ? 'object-action locked' : 'object-action';
+      if (action.verrou) {
+        btn.disabled = true;
+        btn.title = 'Verrouillé — la relation doit grandir';
+      }
       const dur = action.durationMin > 0 ? `${action.durationMin} min` : 'immédiat';
       const left = el('span', 'oa-left', '');
       const glyph = action.icon ? GLYPHS[action.icon] : undefined;
