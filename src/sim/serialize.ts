@@ -37,7 +37,9 @@ export function deserializeState(json: string): GameState | null {
   }
   if (typeof raw !== 'object' || raw === null) return null;
   const s = raw as Partial<GameState>;
-  if (s.version !== SAVE_VERSION) return null;
+  // Migration : v1 (avant foyer/âge) est accepté et relevé en v2 ; toute
+  // autre version inconnue = fichier refusé (jamais de crash, docs/03 §5).
+  if (s.version !== 1 && s.version !== SAVE_VERSION) return null;
   if (!Array.isArray(s.sims) || s.sims.length === 0) return null;
   if (!Array.isArray(s.objects) || !s.objects.every(isPlacedObject)) return null;
   if (typeof s.seed !== 'number' || typeof s.timeMinutes !== 'number') return null;
@@ -53,7 +55,7 @@ export function deserializeState(json: string): GameState | null {
   const seed = s.seed; // variable locale : le restant du rétrécissement survive aux closures
   const state = createInitialState(seed);
   state.timeMinutes = s.timeMinutes;
-  state.version = s.version;
+  state.version = SAVE_VERSION; // la partie repart en version courante
   if (s.clock && typeof s.clock.day === 'number' && typeof s.clock.minuteOfDay === 'number') {
     state.clock = { day: s.clock.day, minuteOfDay: s.clock.minuteOfDay };
   }
@@ -77,6 +79,27 @@ export function deserializeState(json: string): GameState | null {
     typeof s.focus === 'string' && state.sims.some((x) => x.id === s.focus)
       ? s.focus
       : state.sims[0]!.id;
+  // Foyer (F1) : v2 l'hydrate ; v1 le reconstitue à partir des Sims (perte nulle).
+  const hhs = Array.isArray(s.households)
+    ? s.households.filter((h) => h && typeof h.id === 'string' && Array.isArray(h.membres))
+    : [];
+  if (hhs.length > 0) {
+    state.households = hhs;
+    state.playerHouseholdId =
+      typeof s.playerHouseholdId === 'string' ? s.playerHouseholdId : hhs[0]!.id;
+  } else {
+    state.households = [
+      {
+        id: 'foyer-1',
+        nomFamille: state.sims[0]!.nom,
+        fonds: 20_000,
+        lotId: 'lot-joueur',
+        membres: state.sims.map((x) => x.id),
+        statut: 'joue',
+      },
+    ];
+    state.playerHouseholdId = 'foyer-1';
+  }
   state.nav = buildNav(state.objects);
   return state;
 }

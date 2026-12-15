@@ -16,7 +16,8 @@ import { chooseAutoAction } from './autonomy';
 import { pickTraits, TRAITS } from './traits';
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
-export const SAVE_VERSION = 1;
+/** v2 = foyer (F1) + âge (F2) — migration v1 dans serialize.ts. */
+export const SAVE_VERSION = 2;
 
 /** Vitesse de marche en unités par minute de jeu. */
 export const WALK_UNITS_PER_MINUTE = 1.6;
@@ -43,11 +44,38 @@ export interface CurrentAction extends PendingAction {
   total: number;
 }
 
+/** Les8 étapes de vie (roadmap §1) — donnée prête, branchement en R7. */
+export type LifeStage =
+  | 'bebe'
+  | 'nourrisson'
+  | 'bambin'
+  | 'enfant'
+  | 'ado'
+  | 'jeuneAdulte'
+  | 'adulte'
+  | 'senior';
+
+/** Foyer (F1) : unité de base — argent, lot, membres, statut. */
+export interface Household {
+  id: string;
+  nomFamille: string;
+  /** Fonds du foyer (devise nommée en R4). */
+  fonds: number;
+  lotId: string;
+  membres: string[];
+  /** 'joué' = piloté par le joueur ; 'simulé' = géré en léger (R6). */
+  statut: 'joue' | 'simule';
+}
+
 export interface SimState {
   id: string;
   nom: string;
   /** Jours de jeu (âge). */
   ageDays: number;
+  /** Étape de vie (F2) — défaut adulte, comportements branchés en R7. */
+  lifeStage: LifeStage;
+  /** Minute de jeu de naissance (âge absolu = timeMinutes − naissanceMinutes). */
+  naissanceMinutes: number;
   traits: string[];
   /** Dernières actions lancées (variété/satiété de l'IA — M2). */
   recentActions: string[];
@@ -87,6 +115,9 @@ export interface GameState {
   sims: SimState[];
   /** Sim focalisé (HUD, taps, caméra) — id parmi `sims`. */
   focus: string;
+  /** Foyers de la partie (F1) — le joueur est `playerHouseholdId`. */
+  households: Household[];
+  playerHouseholdId: string;
   /** Objets posés sur le lot (serialisés). */
   objects: PlacedObject[];
   /** Seed du RNG de la partie. */
@@ -148,6 +179,8 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       id,
       nom,
       ageDays: 0,
+      lifeStage: 'adulte',
+      naissanceMinutes: 0,
       traits: [...traits],
       recentActions: [],
       besoins: initialNeeds(),
@@ -184,6 +217,18 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
     autonomyLevel: 1,
     sims,
     focus: 'sim-1',
+    households: [
+      {
+        id: 'foyer-1',
+        // Nom de famille : le prénom en tient lieu jusqu'au CAS (R3).
+        nomFamille: playerName,
+        fonds: 20_000,
+        lotId: 'lot-joueur',
+        membres: sims.map((s) => s.id),
+        statut: 'joue',
+      },
+    ],
+    playerHouseholdId: 'foyer-1',
     objects,
     seed,
     nav: buildNav(objects),

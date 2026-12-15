@@ -426,3 +426,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - `docs/04-FEUILLE-DE-ROUTE.md` réécrit à partir de la roadmap détaillée du joueur (v42) : sections1→15 conservées telles quelles, **ajouts marqués [Ajout]** (multi-slot, réconciliation8 étapes/donnée, thermique, carrière active, appartements, fonder une famille, réputation, devise à nommer, règles vivantes + checklist iPhone préservée).
 - L'ancienne échelle M0→M9 est remplacée ; l'historique vit dans D1–D41.
 - Prochaine étape annoncée : **F1 (Household + migration) + F2 (lifeStage)** puis R1 social.
+
+## D42 — F1 Household + F2 âge, avec migration (v43)
+- `Household` { id, nomFamille, fonds (20 000), lotId, membres, statut } + `playerHouseholdId` ; `lifeStage` (8 valeurs, défaut adulte) + `naissanceMinutes` dans `SimState`.
+- **SAVE_VERSION 1 → 2** : `deserializeState` accepte désormais v1 et **migre** (foyer reconstitué, âges au défaut, focus = premier Sim) ; version inconnue = refus propre. Test de migration = la vraie sauvegarde iPhone du joueur s'ouvre sans perte.
+- Ordre de la roadmap du joueur appliqué : F1+F2 faits → prochain **R1 social**. Tests **100**.

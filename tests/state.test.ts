@@ -243,3 +243,51 @@ describe('foyer à deux Sims', () => {
     expect(back?.sims[1]!.nom).toBe(state.sims[1]!.nom);
   });
 });
+
+describe('fondations F1 foyer / F2 âge', () => {
+  it('nouveau jeu : foyer joueur avec membres, fonds et vie adulte', () => {
+    const state = createInitialState(5, 'Alex', 2);
+    expect(state.households).toHaveLength(1);
+    const h = state.households[0]!;
+    expect(h.id).toBe(state.playerHouseholdId);
+    expect(h.membres).toEqual(['sim-1', 'sim-2']);
+    expect(h.fonds).toBe(20_000);
+    expect(h.statut).toBe('joue');
+    for (const s of state.sims) {
+      expect(s.lifeStage).toBe('adulte');
+      expect(s.naissanceMinutes).toBe(0);
+    }
+  });
+
+  it('migration v1 → v2 : la vieille sauvegarde s’ouvre sans perte', () => {
+    const state = createInitialState(9, 'Alex', 2);
+    apply(state, { type: 'setFocus', simId: 'sim-2' });
+    // Fabrique une sauvegarde v1 : champs F1/F2 et focus absents.
+    const v1 = JSON.parse(serializeState(state)) as Record<string, unknown>;
+    v1.version = 1;
+    delete v1.households;
+    delete v1.playerHouseholdId;
+    delete v1.focus;
+    for (const sim of v1.sims as Record<string, unknown>[]) {
+      delete sim.lifeStage;
+      delete sim.naissanceMinutes;
+    }
+    const back = deserializeState(JSON.stringify(v1));
+    expect(back).not.toBeNull();
+    expect(back!.version).toBe(2);
+    expect(back!.focus).toBe('sim-1'); // défaut : premier Sim
+    expect(back!.households[0]!.membres).toEqual(['sim-1', 'sim-2']);
+    expect(back!.households[0]!.fonds).toBe(20_000);
+    expect(back!.sims[0]!.lifeStage).toBe('adulte');
+    expect(back!.sims[0]!.nom).toBe(state.sims[0]!.nom); // rien de perdu
+    expect(back!.timeMinutes).toBe(state.timeMinutes);
+  });
+
+  it('roundtrip v2 : foyer et âges sont conservés', () => {
+    const state = createInitialState(4, 'Alex', 2);
+    state.sims[1]!.lifeStage = 'enfant';
+    const back = deserializeState(serializeState(state));
+    expect(back!.households).toEqual(state.households);
+    expect(back!.sims[1]!.lifeStage).toBe('enfant');
+  });
+});
