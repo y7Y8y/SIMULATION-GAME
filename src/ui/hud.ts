@@ -48,7 +48,7 @@ const RING_C = 2 * Math.PI * 13; // circonférence (r = 13)
 const RING_SVG =
   '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">' +
   '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="3"/>' +
-  `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#5b8cff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
+  `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#3ecf8e" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
   '</svg>';
 
 /** Anneau de besoin (4c) : r = 22 → circonférence 138,2 — remplissage

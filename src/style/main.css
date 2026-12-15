@@ -12,7 +12,7 @@
   --good: #3ecf8e;
   --warn: #f2b64c;
   --bad: #f26d6d;
-  --radius: 12px;
+  --radius: 20px;
   --radius-sm: 8px;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -170,7 +170,7 @@ body {
 }
 
 .clock-day {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -178,8 +178,8 @@ body {
 }
 
 .clock-time {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
@@ -281,8 +281,8 @@ body {
 }
 
 .sim-name {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -294,9 +294,9 @@ body {
 }
 
 .mood-word {
-  font-size: 10.5px;
-  font-weight: 500;
-  color: #9db8ff;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-dim);
   line-height: 1;
   transition: color 0.25s ease;
 }
@@ -334,8 +334,8 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: transparent;
   color: var(--text-dim);
-  font-size: 10px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
@@ -440,7 +440,7 @@ body {
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 6px;
@@ -511,8 +511,8 @@ body {
 }
 
 .boot-logo {
-  font-size: 32px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: -0.03em;
   color: #e8ecf6;
 }
@@ -597,19 +597,6 @@ body {
   display: none;
 }
 
-/* Anneau de durée (type Sims 4) — le cercle se remplit dans le sens horaire. */
-.action-ring {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-}
-
-.action-ring svg {
-  display: block;
-}
-
 .ring-fill {
   transition: stroke-dashoffset 0.2s linear;
 }
@@ -658,7 +645,7 @@ body {
   border-radius: 50%;
   background: transparent;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
@@ -743,7 +730,7 @@ body {
 
 .object-name {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sheet-close {
@@ -786,8 +773,8 @@ body {
 }
 
 .object-action:active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .oa-left {
@@ -810,7 +797,7 @@ body {
 }
 
 .oa-dur {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-dim);
   font-weight: 600;
   flex: 0 0 auto;

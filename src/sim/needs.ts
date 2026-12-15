@@ -77,10 +77,11 @@ export function addNeed(needs: Needs, key: NeedKey, delta: number): Needs {
 
 export type NeedState = 'vert' | 'jaune' | 'rouge';
 
-/** Seuils d'affichage : vert ≥ 50, jaune ≥ 25, rouge < 25. */
+/** Seuils d'affichage alignés35 % /15 % (refonte étape6) :
+ *  vert ≥35, jaune ≥15, rouge <15 — tests inchangés (50/30/10). */
 export function needState(v: number): NeedState {
-  if (v >= 50) return 'vert';
-  if (v >= 25) return 'jaune';
+  if (v >= 35) return 'vert';
+  if (v >= 15) return 'jaune';
   return 'rouge';
 }
 
