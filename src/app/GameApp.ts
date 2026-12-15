@@ -101,10 +101,6 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
-    // Tap avatar = résumé « Fait · En cours · À faire » (une ligne).
-    this.hud.onStatusSummary = () => {
-      this.showToast(this.hud.buildStatusSummary(this.state), 3600);
-    };
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');

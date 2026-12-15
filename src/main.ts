@@ -111,7 +111,7 @@ async function boot(): Promise<void> {
   try {
     if (localStorage.getItem('sim.build') !== 'v19') {
       localStorage.setItem('sim.build', 'v19');
-      setTimeout(() => app.showToast('Version sim-v29 chargée', 2400), 600);
+      setTimeout(() => app.showToast('Version sim-v30 chargée', 2400), 600);
     }
   } catch {
     // stockage indisponible : rien

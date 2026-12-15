@@ -60,6 +60,21 @@ const GLYPHS: Record<string, string> = {
   tv: `<svg ${GLYPH_ATTRS}><rect x="2.4" y="3.8" width="11.2" height="7.2" rx="1.2"/><path d="M6 13.4h4"/></svg>`,
   chaise: `<svg ${GLYPH_ATTRS}><path d="M4.6 3.6v9.2M4.6 8.6h6.8M11.4 8.6v4.2"/></svg>`,
   deplacement: `<svg ${GLYPH_ATTRS}><path d="M4.5 11.5 11.5 4.5M6.2 4.5h5.3v5.3"/></svg>`,
+  eclair: `<svg ${GLYPH_ATTRS}><path d="M9.2 1.8 3.4 9h3.6L6.8 14.2 12.6 7H9z"/></svg>`,
+  chat: `<svg ${GLYPH_ATTRS}><path d="M3 4.2h10v6.4H7.4L4.4 13v-2.4H3z"/></svg>`,
+  plante: `<svg ${GLYPH_ATTRS}><path d="M8 14V8M8 8c0-3 2.2-5.2 5.4-5.2C13.4 5.8 11.2 8 8 8zM8 10.4c0-2.2-1.7-3.8-4.2-3.8C3.8 8.8 5.6 10.4 8 10.4z"/></svg>`,
+};
+
+/** Icône de chaque besoin (fiche : libellé + icône + barre). */
+const NEED_ICON: Record<NeedKey, string> = {
+  faim: 'repas',
+  vessie: 'wc',
+  energie: 'eclair',
+  social: 'chat',
+  divertissement: 'tv',
+  hygiene: 'douche',
+  confort: 'lit',
+  environnement: 'plante',
 };
 
 /** Couleurs d'humeur — carré + texte (pas de pastille). */
@@ -134,8 +149,6 @@ export class Hud {
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ligne « Aller ici » : retire ce déplacement de la file. */
   onRemoveQueuedMove: (() => void) | null = null;
-  /** Tap sur l'avatar : résumé fait / en cours / à faire. */
-  onStatusSummary: (() => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -185,12 +198,6 @@ export class Hud {
     this.grabEl = el('div', 'sim-grab');
     const header = el('div', 'sim-header');
     this.avatarEl = el('span', 'avatar-dot', '');
-    // Tap sur l'avatar = résumé « Fait · En cours · À faire » (une ligne).
-    // Le reste de l'en-tête garde le déroulé des besoins.
-    this.avatarEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.onStatusSummary?.();
-    });
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
@@ -206,7 +213,9 @@ export class Hud {
     for (const key of NEED_KEYS) {
       const row = el('div', 'need-row');
       row.dataset.state = 'vert';
-      const label = el('span', 'need-label', NEED_LABELS[key]);
+      const label = el('span', 'need-label');
+      label.innerHTML = GLYPHS[NEED_ICON[key]] ?? '';
+      label.append(NEED_LABELS[key]);
       const track = el('div', 'need-track');
       const fill = el('div', 'need-fill');
       track.append(fill);
@@ -218,10 +227,11 @@ export class Hud {
 
     this.actionLine = el('div', 'action-line');
     this.actionLine.hidden = true;
-    // Actions DANS la fiche — la colonne de droite flottante « encombrait »
-    // l'écran (retour6x). Une seule fiche = un seul bloc.
-    simCard.append(this.grabEl, header, this.actionLine, needs);
-    bottom.append(simCard);
+    // Fiche = besoins (avec icônes) ; les actions (fine ligne + cercles)
+    // vivent dans la colonne de droite, au-dessus du bouton cible (retour6y).
+    const rail = el('div', 'action-rail');
+    simCard.append(this.grabEl, header, needs);
+    bottom.append(simCard, rail);
 
     this.debugEl = el('div', 'debug-stats', '');
     this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
@@ -250,7 +260,7 @@ export class Hud {
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
     // En bout de rangée basse : coin bas-droit, avec la fiche — jamais
     // dans le coin du temps (retour6v).
-    bottom.append(focusBtn);
+    rail.append(this.actionLine, focusBtn);
 
     root.append(top, bottom, this.debugEl, this.objectSheet);
   }
@@ -392,19 +402,19 @@ export class Hud {
       cancel.addEventListener('click', () => this.onCancelCurrent?.());
       this.actionLine.append(ring, label, cancel);
       if (sim.queue.length > 0) {
+        // File en CERCLES (glyphe seul, comme la file Sims 4) : tap = retirer
+        // (le toast affiche le libellé).
         const list = el('div', 'queue-list');
         for (const q of sim.queue) {
           if ('move' in q) {
-            const row = document.createElement('button');
-            row.type = 'button';
-            row.className = 'q-row';
-            const g = el('span', 'q-glyph');
-            g.innerHTML = GLYPHS.deplacement ?? '';
-            row.append(g, el('span', 'q-label', 'Aller ici'));
-            row.title = 'Retirer ce déplacement';
-            row.setAttribute('aria-label', 'Retirer le déplacement');
-            row.addEventListener('click', () => this.onRemoveQueuedMove?.());
-            list.append(row);
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'q-dot';
+            dot.innerHTML = GLYPHS.deplacement ?? '';
+            dot.title = 'Retirer ce déplacement';
+            dot.setAttribute('aria-label', 'Retirer le déplacement');
+            dot.addEventListener('click', () => this.onRemoveQueuedMove?.());
+            list.append(dot);
             continue;
           }
           const placed = findPlaced(state.objects, q.objectId);
@@ -412,16 +422,14 @@ export class Hud {
           const action = type?.actions.find((a) => a.id === q.actionId);
           const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
           if (!action || !glyph) continue;
-          const row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'q-row';
-          const g = el('span', 'q-glyph');
-          g.innerHTML = glyph;
-          row.append(g, el('span', 'q-label', `${type?.label ?? ''} — ${action.label}`));
-          row.title = 'Retirer de la file';
-          row.setAttribute('aria-label', `Retirer : ${action.label}`);
-          row.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
-          list.append(row);
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'q-dot';
+          dot.innerHTML = glyph;
+          dot.title = `Retirer : ${type?.label ?? ''} — ${action.label}`;
+          dot.setAttribute('aria-label', `Retirer : ${action.label}`);
+          dot.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
+          list.append(dot);
         }
         this.actionLine.append(list);
       }
@@ -464,29 +472,10 @@ export class Hud {
     this.objectSheet.hidden = true;
   }
 
-  /** Résumé en une ligne : fait · en cours · à faire (tap sur l'avatar). */
-  buildStatusSummary(state: GameState): string {
-    const sim = state.sims[0];
-    if (!sim) return 'Aucun Sim';
-    let enCours = '—';
-    const ref = sim.current ?? sim.pending;
-    if (ref) {
-      const placed = findPlaced(state.objects, ref.objectId);
-      const type = placed ? findObjectType(placed.typeId) : null;
-      const action = type?.actions.find((a) => a.id === ref.actionId);
-      enCours = `${type?.label ?? ''} — ${action?.label ?? ref.actionId}`;
-    } else if (sim.path.length > 0) {
-      enCours = 'Déplacement';
-    }
-    const done: string[] = Array.isArray(sim.done) ? sim.done : [];
-    const fait = done.length > 0 ? done.slice(0, 2).join(', ') : '—';
-    return `En cours : ${enCours} · À faire : ${sim.queue.length} · Fait : ${fait}`;
-  }
-
   setStats(calls: number, triangles: number): void {
-    // « v28 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v30 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v29`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v30`;
   }
 }
 

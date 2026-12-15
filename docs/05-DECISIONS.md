@@ -342,3 +342,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 ## D28 — Retour6x : actions dans la fiche (colonne de droite retirée)
 - **« Non non j'aime pas, visuel trop encombré »** (capture6x) : la colonne d'actions flottante au-dessus de la fiche = un bloc de plus sur la scène → **retour à l'état6v** : action en cours + file DANS la fiche, une seule fiche = un seul bloc. Le bouton cible reste en bout de rangée bas-droit.
 - **Conservé du6w** : tap sur l'avatar = résumé « En cours · À faire · Fait » (discret, apparaît seulement à la demande) + historique `sim.done`. v29.
+
+## D29 — Round-6y : résumé supprimé, actions en cercles à droite, icônes des besoins
+- **« En cours/À faire/Fait, ça n'existe pas dans les Sims »** → résumé tap avatar + historique `sim.done` **supprimés** (code mort retiré).
+- **« Les cercles circulaires d'actions en cartes verticales dans l'espace du bouton cible, pour libérer la carte besoins »** → colonne de droite (`.action-rail`) : fine ligne de l'action en cours (anneau + libellé + ✕) + **file en cercles** (pastilles glyphes uniquement, tap = retirer, toast du libellé) + bouton cible. La fiche = en-tête + besoins seuls.
+- **« Pq eux n'ont pas d'icônes ? »** → chaque besoin porte son glyphe SVG (repas, eclair, tv, lit, wc, chat, douche, plante) — glyphes dessinés, jamais d'emoji. v30.
