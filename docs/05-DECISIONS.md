@@ -323,3 +323,7 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Popups** : le texte d'aide en « X = Y » était illisible comme ça — phrase naturelle sans équation (« Glisse pour la vue · deux doigts pour pivoter… »), toast fin (11,5 px, padding5/10, rayon6) : une info utile, pas une affiche.
 - **Cadre d'heure + vitesses compacts** : horloge padding réduit, icône30→24 (soleil15→13), heure21→17 (15 en paysage), boutons vitesses42×34→36×28 (glyphes13→11).
 - **Rayons** : `--radius`16→12, `--radius-sm`10→8. Philosophie assumée : minimalisme maîtrisé, ou beaucoup d'infos mais toutes utiles. v25.
+
+## D25 — Fiche Sim densifiée (besoins moins gros) (round-6u)
+- Capture v25 : grille des besoins trop prenante. Densification SANS perte d'info : barres6→4 px, labels10,5→10, colonne libellé58→46, écarts5/14→3/10, en-tête (avatar28→26, nom13→11,5, humeur11,5→10), padding fiche réduit — la carte perd ~25 % de hauteur, les8 besoins restent tous visibles.
+- Captage : poignée orange = barre Social orange → synchronisation6s (D23) validée en jeu. v26.

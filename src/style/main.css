@@ -191,7 +191,7 @@ body {
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
 .sim-card {
   width: min(430px, calc(100vw - 24px));
-  padding: 7px 12px 9px;
+  padding: 6px 10px 7px;
   /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
      sol et le Sim se met à marcher au lieu de dérouler les besoins). */
   pointer-events: auto;
@@ -202,7 +202,7 @@ body {
   height: 3px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.22);
-  margin: 0 auto 6px;
+  margin: 0 auto 5px;
   transition: background 0.3s ease;
 }
 
@@ -218,7 +218,7 @@ body {
 .sim-header {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   margin-bottom: 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -231,12 +231,12 @@ body {
 .avatar-dot {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   flex: 0 0 auto;
 }
@@ -249,7 +249,7 @@ body {
 }
 
 .sim-name {
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 700;
   line-height: 1;
 }
@@ -262,8 +262,8 @@ body {
 }
 
 .mood-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   background: #9db8ff;
   flex: 0 0 auto;
@@ -271,7 +271,7 @@ body {
 }
 
 .mood-word {
-  font-size: 11.5px;
+  font-size: 10px;
   font-weight: 600;
   color: #9db8ff;
   line-height: 1;
@@ -282,8 +282,8 @@ body {
 .needs {
   display: none;
   grid-template-columns: 1fr 1fr;
-  gap: 5px 14px;
-  margin-top: 8px;
+  gap: 3px 10px;
+  margin-top: 6px;
 }
 
 .sim-card.expanded .needs {
@@ -292,20 +292,20 @@ body {
 
 .need-row {
   display: grid;
-  grid-template-columns: 58px 1fr;
+  grid-template-columns: 46px 1fr;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .need-label {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--text-dim);
   white-space: nowrap;
   font-weight: 600;
 }
 
 .need-track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
@@ -475,18 +475,18 @@ body {
     font-size: 15px;
   }
   .sim-card {
-    padding: 8px 12px 10px;
+    padding: 6px 10px 7px;
   }
   .sim-header {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .needs {
-    gap: 5px 14px;
+    gap: 3px 10px;
   }
   .avatar-dot {
-    width: 30px;
-    height: 30px;
-    font-size: 13px;
+    width: 26px;
+    height: 26px;
+    font-size: 11px;
   }
 }
 
