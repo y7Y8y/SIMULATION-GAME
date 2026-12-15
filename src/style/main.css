@@ -83,9 +83,16 @@ body {
 .hud-top {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 4px 6px 4px 10px;
+}
+
+/* Colonne droite : horloge (48 px) puis cible (40 px) dessous. */
+.hud-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 
 .hud-bottom {
@@ -109,7 +116,31 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0;
+  height: 48px;
+  padding: 0 10px;
+  font-family: var(--font);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clock-card:active {
+  transform: scale(0.98);
+}
+
+/* Pastille de vitesse à droite de l'heure. */
+.speed-pill {
+  margin-left: 2px;
+  padding: 2px 8px;
+  min-width: 44px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 .clock-icon {
@@ -151,45 +182,6 @@ body {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-}
-
-/* Vitesses : contrôle segmenté */
-.speed-controls {
-  display: flex;
-  gap: 2px;
-  padding: 0;
-}
-
-.speed-btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  min-width: 36px;
-  min-height: 28px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
-}
-
-.speed-btn:active {
-  transform: scale(0.93);
-}
-
-.speed-btn.active {
-  background: var(--accent-soft);
-  color: #9db8ff;
-}
-
-.speed-btn svg {
-  width: 11px;
-  height: 11px;
 }
 
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
@@ -418,7 +410,7 @@ body {
   left: 50%;
   /* En haut, sous la barre horloge : jamais par-dessus la carte du Sim
      ni la feuille d'actions en bas. */
-  top: calc(var(--safe-top) + 74px);
+  top: calc(var(--safe-top) + 116px);
   bottom: auto;
   transform: translate(-50%, -12px);
   background: var(--surface);
@@ -446,13 +438,10 @@ body {
   transform: translate(-50%, 0);
 }
 
-/* Recentrage caméra : en bout de rangée basse (coin bas-droit, pouce),
-   avec la fiche — jamais dans le coin du temps (retour6v). */
+/* Recentrage caméra : rond40 px sous l'horloge (coin haut droit). */
 .cam-focus {
-  flex: 0 0 auto;
-  margin-left: auto;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--border);

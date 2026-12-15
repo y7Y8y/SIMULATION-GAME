@@ -79,16 +79,8 @@ const EMOTION_LABELS: Record<Emotion, string> = {
   ennuyeux: 'Ennuyé',
 };
 
-/** Vitesses : glyphes type Sims 4 (pause + 1/2/3 triangles), pas d'emoji. */
-const SPEED_SVG: readonly string[] = [
-  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><rect x="3.6" y="2.8" width="3" height="10.4" rx="1"/><rect x="9.4" y="2.8" width="3" height="10.4" rx="1"/></svg>',
-  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M4.6 3v10l8-5z"/></svg>',
-  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M2.2 3.4v9.2l5.6-4.6zM8.4 3.4v9.2l5.6-4.6z"/></svg>',
-  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M0.9 3.8v8.4l4.4-4.2zM5.8 3.8v8.4l4.4-4.2zM10.7 3.8v8.4l4.4-4.2z"/></svg>',
-];
-const SPEED_NAMES: readonly string[] = ['Pause', 'Vitesse 1×', 'Vitesse 3×', 'Vitesse 8×'];
-
-
+/** Pastille de vitesse : le cycle Pause → ×1 → ×2 → ×3 → Pause. */
+const SPEED_LABELS: readonly string[] = ['Pause', '×1', '×2', '×3'];
 
 /** Couleurs d'humeur — carré + texte (pas de pastille). */
 const EMOTION_COLORS: Record<Emotion, string> = {
@@ -141,6 +133,7 @@ export class Hud {
   private readonly dayEl: HTMLElement;
   private readonly timeEl: HTMLElement;
   private readonly clockIcon: HTMLElement;
+  private readonly speedPillEl: HTMLElement;
   private readonly emotionEl: HTMLElement;
   private readonly faceEl: HTMLElement;
   private readonly traitsEl: HTMLElement;
@@ -150,7 +143,6 @@ export class Hud {
   private readonly nameEl: HTMLElement;
   private readonly avatarEl: HTMLElement;
   private readonly grabEl: HTMLElement;
-  private readonly speedButtons: HTMLButtonElement[];
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
   private readonly actionLine: HTMLElement;
@@ -193,28 +185,35 @@ export class Hud {
     root.innerHTML = '';
     this.root = root;
 
-    const top = el('div', 'hud-top card');
-    const clock = el('div', 'clock-card');
+    const top = el('div', 'hud-top');
+    const clock = document.createElement('button');
+    clock.type = 'button';
+    clock.className = 'clock-card card';
+    clock.setAttribute('aria-label', 'Vitesse du jeu — toucher pour changer');
     this.clockIcon = el('span', 'clock-icon');
     this.clockIcon.innerHTML = SUN_SVG;
     const clockText = el('div', 'clock-text');
     this.dayEl = el('span', 'clock-day', 'Jour 1');
     this.timeEl = el('span', 'clock-time', '08:00');
     clockText.append(this.dayEl, this.timeEl);
-    clock.append(this.clockIcon, clockText);
-
-    const speeds = el('div', 'speed-controls');
-    this.speedButtons = SPEED_SVG.map((svg, i) => {
-      const b = document.createElement('button');
-      b.className = 'speed-btn';
-      b.type = 'button';
-      b.innerHTML = svg;
-      b.setAttribute('aria-label', SPEED_NAMES[i] ?? 'Vitesse');
-      b.addEventListener('click', () => this.onSpeedChange?.(i as 0 | 1 | 2 | 3));
-      speeds.append(b);
-      return b;
+    this.speedPillEl = el('span', 'speed-pill', SPEED_LABELS[1]);
+    clock.append(this.clockIcon, clockText, this.speedPillEl);
+    // Horloge = un SEUL bouton : tap = cycle des vitesses (setSpeed).
+    clock.addEventListener('click', () => {
+      const cur = this.lastSpeed < 0 ? 1 : this.lastSpeed;
+      this.onSpeedChange?.(((cur + 1) % 4) as 0 | 1 | 2 | 3);
     });
-    top.append(clock, speeds);
+
+    // Cible de recentrage : sous l'horloge, coin haut droit (40 px).
+    const focusBtn = document.createElement('button');
+    focusBtn.type = 'button';
+    focusBtn.className = 'cam-focus';
+    focusBtn.setAttribute('aria-label', 'Centrer la caméra sur le Sim');
+    focusBtn.innerHTML = FOCUS_SVG;
+    focusBtn.addEventListener('click', () => this.onCenterSim?.());
+    const right = el('div', 'hud-right');
+    right.append(clock, focusBtn);
+    top.append(right);
 
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
@@ -280,16 +279,7 @@ export class Hud {
     this.objectSheetList = el('div', 'object-actions');
     this.objectSheet.append(sheetHead, this.objectSheetList);
 
-    // Recentrage caméra sur le Sim : pivot/zoom autour de lui en un tap.
-    const focusBtn = document.createElement('button');
-    focusBtn.type = 'button';
-    focusBtn.className = 'cam-focus';
-    focusBtn.setAttribute('aria-label', 'Centrer la caméra sur le Sim');
-    focusBtn.innerHTML = FOCUS_SVG;
-    focusBtn.addEventListener('click', () => this.onCenterSim?.());
-    // En bout de rangée basse : coin bas-droit, avec la fiche — jamais
-    // dans le coin du temps (retour6v).
-    bar.append(this.actionLine, focusBtn);
+    bar.append(this.actionLine);
 
     root.append(top, bottom, this.objectSheet);
   }
@@ -312,11 +302,7 @@ export class Hud {
     }
     if (state.speed !== this.lastSpeed) {
       this.lastSpeed = state.speed;
-      this.speedButtons.forEach((b, i) => {
-        const active = i === state.speed;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-pressed', String(active));
-      });
+      this.speedPillEl.textContent = SPEED_LABELS[state.speed] ?? 'Pause';
     }
     if (!sim) return;
 
