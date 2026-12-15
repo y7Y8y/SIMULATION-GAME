@@ -106,6 +106,8 @@ export class GameApp {
       const t = this.hud.currentActionText;
       if (t) this.showToast(`En cours : ${t}`, 2600);
     };
+    // Tap court sur une pastille : voir le programme (l'appui long retire).
+    this.hud.onQueuedTap = (libelle) => this.showToast(libelle, 2600);
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');

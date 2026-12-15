@@ -352,3 +352,13 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Compris enfin** : la rangée du bas = [carte besoins] + [espace libre] ; l'espace libre **au-dessus du bouton cible** = la barre latérale d'actions de Sims 4 (référence : le panneau d'actions en bas-gauche de TS4 — reconstitution mobile à droite).
 - **Plus de boîte ni de texte permanent** : la strip (`.action-strip`) = cercles seulement — file en pastilles AU-DESSUS, action en cours (anneau + glyphe + badge ✕) juste au-dessus du cible.
 - **Tap sur le cercle en cours → toast « En cours : … »** (l'idée « si on appuie sur l'icône, il dit ce qui est en train d'être fait » du6w) ; tap pastille = retirer (toast du libellé) ; badge ✕ = annuler. v31.
+
+## D31 — Round-7a : à côté (pas au-dessus), cercles opaques, tap = voir
+- **« Pourquoi au-dessus de la carte besoins ? »** → le mode portrait empilait la colonne au-dessus de la fiche → **la barre reste À CÔTÉ de la fiche** (colonne étroite à droite : pastilles + cercle + cible), dans les deux orientations.
+- **« Pq transparents ? »** → pastilles et cercle en `var(--surface)` (surface des cartes, opaque) ; piste de l'anneau 0,14 → 0,30.
+- **« Quand on touche, au lieu de voir il s'annule »** → **tap court sur une pastille = toast du programme** ; **appui long (480 ms) = retirer**. Le cercle en cours : tap = « En cours : … », badge ✕ = annuler. Aucun texte permanent dans la barre — glyphe + anneau suffisent (sa demande). v32.
+
+## D31 — Round-7a : à côté (pas au-dessus), cercles opaques, tap = voir
+- **« Pourquoi au-dessus de la carte besoins ? »** → le mode portrait empilait la colonne au-dessus de la fiche → **la barre reste À CÔTÉ de la fiche** (colonne étroite à droite : pastilles + cercle + cible), dans les deux orientations.
+- **« Pq transparents ? »** → pastilles et cercle en `var(--surface)` (surface des cartes) ; piste de l'anneau 0,14 → 0,30.
+- **« Quand on touche, au lieu de voir, il s'annule »** → **tap court sur une pastille = toast du programme** ; **appui long (480 ms) = retirer**. Cercle en cours : tap = « En cours : … », badge ✕ = annuler. Aucun texte permanent dans la barre — glyphe + anneau suffisent. v32.

@@ -111,7 +111,7 @@ const FOCUS_SVG =
 const RING_C = 2 * Math.PI * 13; // circonférence (r = 13)
 const RING_SVG =
   '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">' +
-  '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3"/>' +
+  '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="3"/>' +
   `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#5b8cff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
   '</svg>';
 
@@ -147,6 +147,9 @@ export class Hud {
   onCancelCurrent: (() => void) | null = null;
   /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
   onCurrentTap: (() => void) | null = null;
+  /** Tap court sur une pastille de la file : afficher ce qui est programmé
+   *  (l'appui long retire — retour7a). */
+  onQueuedTap: ((libelle: string) => void) | null = null;
   /** Libellé courant (toast au tap sur le cercle). */
   currentActionText = '';
   /** Tap sur une pastille de file : retire cette seule action. */
@@ -389,8 +392,27 @@ export class Hud {
       // l'action en cours juste au-dessus du bouton cible. Pas de boîte,
       // pas de texte permanent — le tap sur le cercle dit ce qui se fait.
       if (sim.queue.length > 0) {
-        // File en CERCLES (glyphe seul, comme la file Sims 4) : tap = retirer
-        // (le toast affiche le libellé).
+        // Tap court = VOIR ce qui est programmé ; appui long (480 ms) = retirer.
+        const gestes = (dot: HTMLElement, voir: () => void, retirer: () => void): void => {
+          let timer: number | undefined;
+          let long = false;
+          const stop = () => {
+            if (timer !== undefined) window.clearTimeout(timer);
+          };
+          dot.addEventListener('pointerdown', () => {
+            long = false;
+            timer = window.setTimeout(() => {
+              long = true;
+              retirer();
+            }, 480);
+          });
+          dot.addEventListener('pointerup', () => {
+            stop();
+            if (!long) voir();
+          });
+          dot.addEventListener('pointercancel', stop);
+          dot.addEventListener('pointerleave', stop);
+        };
         const list = el('div', 'queue-list');
         for (const q of sim.queue) {
           if ('move' in q) {
@@ -398,9 +420,13 @@ export class Hud {
             dot.type = 'button';
             dot.className = 'q-dot';
             dot.innerHTML = GLYPHS.deplacement ?? '';
-            dot.title = 'Retirer ce déplacement';
-            dot.setAttribute('aria-label', 'Retirer le déplacement');
-            dot.addEventListener('click', () => this.onRemoveQueuedMove?.());
+            dot.title = 'Aller ici';
+            dot.setAttribute('aria-label', 'Voir le déplacement');
+            gestes(
+              dot,
+              () => this.onQueuedTap?.('Aller ici'),
+              () => this.onRemoveQueuedMove?.(),
+            );
             list.append(dot);
             continue;
           }
@@ -409,13 +435,18 @@ export class Hud {
           const action = type?.actions.find((a) => a.id === q.actionId);
           const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
           if (!action || !glyph) continue;
+          const libelle = `${type?.label ?? ''} — ${action.label}`;
           const dot = document.createElement('button');
           dot.type = 'button';
           dot.className = 'q-dot';
           dot.innerHTML = glyph;
-          dot.title = `Retirer : ${type?.label ?? ''} — ${action.label}`;
-          dot.setAttribute('aria-label', `Retirer : ${action.label}`);
-          dot.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
+          dot.title = libelle;
+          dot.setAttribute('aria-label', `Voir : ${action.label}`);
+          gestes(
+            dot,
+            () => this.onQueuedTap?.(libelle),
+            () => this.onRemoveQueued?.(q.objectId, q.actionId),
+          );
           list.append(dot);
         }
         this.actionLine.append(list);
@@ -495,9 +526,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v31 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v32 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v31`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v32`;
   }
 }
 

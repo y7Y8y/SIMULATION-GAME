@@ -477,19 +477,15 @@ body {
 
 /* Portrait : carte du Sim pleine largeur */
 @media (orientation: portrait) {
-  /* La colonne d'actions passe AU-DESSUS de la fiche, pleine largeur. */
-  .hud-bottom {
-    width: 100%;
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .action-rail {
-    align-items: flex-end;
-  }
+  /* La barre d'actions reste À CÔTÉ de la fiche (colonne étroite à
+     droite), jamais au-dessus (retour7a). */
   .sim-card {
     width: auto;
-    flex: 0 0 auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .hud-bottom {
+    width: 100%;
   }
 }
 
@@ -569,7 +565,7 @@ body {
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
   pointer-events: auto;
@@ -618,13 +614,12 @@ body {
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--text-dim);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .q-dot:active {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--text);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* ---------- Feuille d'actions d'un objet (M1) ---------- */
