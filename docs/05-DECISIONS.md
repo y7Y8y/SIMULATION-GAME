@@ -334,3 +334,7 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Toasts** : une info à la fois, une ligne à la fois (`nowrap` + ellipsize) — séquence d'aide en3 messages courts au lieu d'un pavé4 lignes.
 - **Porte** : plus de popup « Entrer/Sortir » — le marqueur suffit (« l'info est utile ? » → non).
 - **Checklist QC/UX avant chaque gate** (le « responsable » demandé) :1) positions/collisions (coins logiques)2) texte =1 ligne courte3) info = utile au jeu, sinon supprimer4) états/couleurs synchronisés5) densité maîtrisée6) typecheck+tests+build+analyse de capture. v27.
+
+## D27 — Actions en colonne de droite + résumé sur tap d'avatar (round-6w)
+- **Proposition acceptée puis livrée** : les actions SORTENT de la fiche → `.action-rail` (colonne verticale à droite, AU-DESSUS du bouton cible) : en haut la « fine ligne » = action en cours (anneau + libellé + ✕), dessous la file en rangées verticales. La fiche = infos pures (en-tête + besoins). Portrait : la colonne passe au-dessus de la fiche, pleine largeur.
+- **Tap sur l'avatar** = résumé en une ligne : « En cours : … · À faire : N · Fait : … » — historique `sim.done` (4 dernières actions terminées, ajoutées à la fin de chaque action ; tolérant à l'ancienne sauvegarde via le spread du deserialiseur). Test dédié. v28.

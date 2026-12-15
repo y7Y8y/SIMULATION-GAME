@@ -467,13 +467,25 @@ body {
 
 /* Portrait : carte du Sim pleine largeur */
 @media (orientation: portrait) {
-  .sim-card {
-    width: auto;
-    flex: 1;
-    min-width: 0;
-  }
+  /* La colonne d'actions passe AU-DESSUS de la fiche, pleine largeur. */
   .hud-bottom {
     width: 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .action-rail {
+    align-items: stretch;
+  }
+  .action-line {
+    width: auto;
+  }
+  .cam-focus {
+    align-self: flex-end;
+  }
+  .sim-card {
+    width: auto;
+    flex: 0 0 auto;
   }
 }
 
@@ -504,7 +516,8 @@ body {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px 9px;
-  margin-top: 7px;
+  width: min(300px, 44vw);
+  margin-top: 0;
   padding: 6px 8px;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--border);
@@ -565,6 +578,15 @@ body {
 
 .action-cancel:active {
   background: rgba(242, 109, 109, 0.4);
+}
+
+/* Colonne de droite : actions (rangées verticales) + bouton cible —
+   une seule ligne verticale, la fiche reste « infos ». */
+.action-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 /* File en attente : liste verticale sous l'action en cours (type Sims 4). */

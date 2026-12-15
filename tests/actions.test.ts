@@ -103,6 +103,15 @@ describe('actions sur les objets', () => {
     expect(Math.hypot(sim.x - 5, sim.z - 5)).toBeLessThan(1.6);
   });
 
+  it('l’action terminée rejoint l’historique « fait »', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
+    jusquFin(state, 400);
+    expect(sim.done.some((d) => d.includes('Manger'))).toBe(true);
+    expect(sim.done.length).toBeLessThanOrEqual(4);
+  });
+
   it('un deuxième tap au sol redirige le déplacement en cours', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;

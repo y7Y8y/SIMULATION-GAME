@@ -134,6 +134,8 @@ export class Hud {
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ligne « Aller ici » : retire ce déplacement de la file. */
   onRemoveQueuedMove: (() => void) | null = null;
+  /** Tap sur l'avatar : résumé fait / en cours / à faire. */
+  onStatusSummary: (() => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -183,6 +185,12 @@ export class Hud {
     this.grabEl = el('div', 'sim-grab');
     const header = el('div', 'sim-header');
     this.avatarEl = el('span', 'avatar-dot', '');
+    // Tap sur l'avatar = résumé « Fait · En cours · À faire » (une ligne).
+    // Le reste de l'en-tête garde le déroulé des besoins.
+    this.avatarEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.onStatusSummary?.();
+    });
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
@@ -210,8 +218,11 @@ export class Hud {
 
     this.actionLine = el('div', 'action-line');
     this.actionLine.hidden = true;
-    simCard.append(this.grabEl, header, this.actionLine, needs);
-    bottom.append(simCard);
+    // Fiche = infos pures ; les actions vivent dans la colonne de droite,
+    // AU-DESSUS du bouton cible — une seule ligne verticale (retour6w).
+    const rail = el('div', 'action-rail');
+    simCard.append(this.grabEl, header, needs);
+    bottom.append(simCard, rail);
 
     this.debugEl = el('div', 'debug-stats', '');
     this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
@@ -240,7 +251,7 @@ export class Hud {
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
     // En bout de rangée basse : coin bas-droit, avec la fiche — jamais
     // dans le coin du temps (retour6v).
-    bottom.append(focusBtn);
+    rail.append(this.actionLine, focusBtn);
 
     root.append(top, bottom, this.debugEl, this.objectSheet);
   }
@@ -454,10 +465,29 @@ export class Hud {
     this.objectSheet.hidden = true;
   }
 
+  /** Résumé en une ligne : fait · en cours · à faire (tap sur l'avatar). */
+  buildStatusSummary(state: GameState): string {
+    const sim = state.sims[0];
+    if (!sim) return 'Aucun Sim';
+    let enCours = '—';
+    const ref = sim.current ?? sim.pending;
+    if (ref) {
+      const placed = findPlaced(state.objects, ref.objectId);
+      const type = placed ? findObjectType(placed.typeId) : null;
+      const action = type?.actions.find((a) => a.id === ref.actionId);
+      enCours = `${type?.label ?? ''} — ${action?.label ?? ref.actionId}`;
+    } else if (sim.path.length > 0) {
+      enCours = 'Déplacement';
+    }
+    const done: string[] = Array.isArray(sim.done) ? sim.done : [];
+    const fait = done.length > 0 ? done.slice(0, 2).join(', ') : '—';
+    return `En cours : ${enCours} · À faire : ${sim.queue.length} · Fait : ${fait}`;
+  }
+
   setStats(calls: number, triangles: number): void {
-    // « v27 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v28 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v27`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v28`;
   }
 }
 

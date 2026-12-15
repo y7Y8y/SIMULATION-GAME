@@ -66,6 +66,8 @@ export interface SimState {
   current: CurrentAction | null;
   /** File d'attente d'actions. */
   queue: QueueEntry[];
+  /** Dernières actions terminées (résumé tap sur l'avatar). */
+  done: string[];
   /** Grâce joueur : l'autonomie reste suspendue jusqu'à `timeMinutes`
    *  après une annulation/déplacement joueur — sinon elle reprend la main
    *  immédiatement et le joueur « ne peut plus déplacer » son Sim. */
@@ -118,6 +120,7 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     pending: null,
     current: null,
     queue: [],
+    done: [],
   };
   return {
     version: SAVE_VERSION,
@@ -387,6 +390,11 @@ function tickAction(state: GameState, sim: SimState, minutes: number): void {
   }
   cur.remaining -= minutes;
   if (cur.remaining <= 0) {
+    // Historique « fait » pour le résumé (4 dernières actions terminées).
+    const type = findObjectType(found.placed.typeId);
+    const libelle = type ? `${type.label} — ${found.def.label}` : found.def.label;
+    sim.done.unshift(libelle);
+    if (sim.done.length > 4) sim.done.pop();
     sim.current = null;
     pump(state, sim);
   }
