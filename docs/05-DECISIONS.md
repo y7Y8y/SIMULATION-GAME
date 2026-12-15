@@ -318,3 +318,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 ## D23 — Couleur de besoin sync (poignée/barre) + disposition validée (round-6s)
 - **Capture** : la disposition demandée est conforme (anneau horaire + file verticale « Manger / S'asseoir / Aller ici », cible sous les stats).
 - **Défaut vu sur la capture** : poignée orange + barres vertes — le cache de mise à jour signait sur `Math.round(v)` seul : autour d'un seuil (50/25), largeur identique → couleur figée alors que la poignée lisait la vraie valeur. Correctif : signature `arrondi|état` (la couleur bascle même si la largeur n'a pas bougé). v24.
+
+## D24 — Minimalisme maîtrisé : popups nettoyées, cadre d'heure compact (round-6t)
+- **Popups** : le texte d'aide en « X = Y » était illisible comme ça — phrase naturelle sans équation (« Glisse pour la vue · deux doigts pour pivoter… »), toast fin (11,5 px, padding5/10, rayon6) : une info utile, pas une affiche.
+- **Cadre d'heure + vitesses compacts** : horloge padding réduit, icône30→24 (soleil15→13), heure21→17 (15 en paysage), boutons vitesses42×34→36×28 (glyphes13→11).
+- **Rayons** : `--radius`16→12, `--radius-sm`10→8. Philosophie assumée : minimalisme maîtrisé, ou beaucoup d'infos mais toutes utiles. v25.

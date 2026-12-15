@@ -12,8 +12,8 @@
   --good: #3ecf8e;
   --warn: #f2b64c;
   --bad: #f26d6d;
-  --radius: 16px;
-  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-sm: 8px;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -104,15 +104,15 @@ body {
 .clock-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 14px 7px 12px;
+  gap: 8px;
+  padding: 5px 10px 5px 8px;
 }
 
 .clock-icon {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: rgba(242, 182, 76, 0.16);
   color: #f2b64c;
@@ -121,6 +121,11 @@ body {
 .clock-icon.night {
   background: rgba(140, 160, 255, 0.14);
   color: #9fb0ff;
+}
+
+.clock-icon svg {
+  width: 13px;
+  height: 13px;
 }
 
 .clock-text {
@@ -138,7 +143,7 @@ body {
 }
 
 .clock-time {
-  font-size: 21px;
+  font-size: 17px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -147,8 +152,8 @@ body {
 /* Vitesses : contrôle segmenté */
 .speed-controls {
   display: flex;
-  gap: 3px;
-  padding: 4px;
+  gap: 2px;
+  padding: 3px;
 }
 
 .speed-btn {
@@ -159,8 +164,8 @@ body {
   font: inherit;
   font-size: 13px;
   font-weight: 700;
-  min-width: 42px;
-  min-height: 34px;
+  min-width: 36px;
+  min-height: 28px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -176,6 +181,11 @@ body {
 .speed-btn.active {
   background: var(--accent-soft);
   color: #9db8ff;
+}
+
+.speed-btn svg {
+  width: 11px;
+  height: 11px;
 }
 
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
@@ -353,10 +363,10 @@ body {
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 600;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 5px 10px;
+  border-radius: 6px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.3s ease, transform 0.3s ease;
@@ -462,7 +472,7 @@ body {
 /* Petit écran (iPhone en paysage : hauteur ~390 px) */
 @media (max-height: 430px) {
   .clock-time {
-    font-size: 18px;
+    font-size: 15px;
   }
   .sim-card {
     padding: 8px 12px 10px;
