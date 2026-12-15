@@ -285,13 +285,15 @@ export class Hud {
     for (const key of NEED_KEYS) {
       const v = sim.besoins[key];
       if (v < worst) worst = v;
-      const w = `${Math.round(v)}`;
-      if (this.lastNeeds.get(key) === w) continue;
-      this.lastNeeds.set(key, w);
+      const st = needState(v);
+      // Signature largeur+état : la couleur doit basculer même quand
+      // l'arrondi de la largeur reste identique (autour des seuils50/25).
+      const sig = `${Math.round(v)}|${st}`;
+      if (this.lastNeeds.get(key) === sig) continue;
+      this.lastNeeds.set(key, sig);
       const fill = this.needFills.get(key)!;
       const row = this.needRows.get(key)!;
-      fill.style.width = `${w}%`;
-      const st = needState(v);
+      fill.style.width = `${Math.round(v)}%`;
       if (row.dataset.state !== st) row.dataset.state = st;
     }
     // Poignée = alerte besoin (indicateur TS4-style fiche repliée).
@@ -450,9 +452,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v23 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v24 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v23`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v24`;
   }
 }
 

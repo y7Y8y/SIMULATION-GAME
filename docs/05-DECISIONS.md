@@ -314,3 +314,7 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Cause** : la maison était bloquée sur sa **voie au ras du mur** alors que les meubles reçoivent `+ AGENT_RADIUS (0,34)` — les waypoints longeaient les murs à0,15 : le corps du Sim (0,34) traversait visuellement les murs en tournant autour (plainte : « il va essayer de foncer sur la maison »).
 - **Correctif** : `blockRect` de la maison élargi de `±AGENT_RADIUS` (intérieur et passage de porte inchangés — l'ouverture de porte est re-débloquée après).
 - **Test** : « faire le tour de la maison garde le corps des murs » — tout waypoint extérieur ≥0,34 du rectangle (sauf ouverture de porte), jamais de traversée depuis le jardin, sortie par la porte depuis l'intérieur. v23.
+
+## D23 — Couleur de besoin sync (poignée/barre) + disposition validée (round-6s)
+- **Capture** : la disposition demandée est conforme (anneau horaire + file verticale « Manger / S'asseoir / Aller ici », cible sous les stats).
+- **Défaut vu sur la capture** : poignée orange + barres vertes — le cache de mise à jour signait sur `Math.round(v)` seul : autour d'un seuil (50/25), largeur identique → couleur figée alors que la poignée lisait la vraie valeur. Correctif : signature `arrondi|état` (la couleur bascle même si la largeur n'a pas bougé). v24.
