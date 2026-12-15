@@ -16,6 +16,8 @@ export interface TraitDef {
   biais?: Record<string, number>;
   /** Moodlet de personnalité (permanent, posé à la naissance). */
   humeur?: { emotion: Emotion; intensity: number };
+  /** Bonus d'intensité de moodlet sur ces actions (sa humeur monte +1). */
+  moodBonus?: Record<string, number>;
 }
 
 export const TRAITS: Record<string, TraitDef> = {
@@ -31,12 +33,14 @@ export const TRAITS: Record<string, TraitDef> = {
     label: 'Gourmand',
     seuil: { faim: 58 },
     biais: { encas: 1.4 },
+    moodBonus: { manger: 1, encas: 1 },
     humeur: { emotion: 'content', intensity: 1 },
   },
   propre: {
     id: 'propre',
     label: 'Propre',
     seuil: { hygiene: 67 },
+    moodBonus: { seDoucher: 1 },
     humeur: { emotion: 'content', intensity: 1 },
   },
   paresseux: {
@@ -45,6 +49,7 @@ export const TRAITS: Record<string, TraitDef> = {
     decay: { confort: 0.8 },
     seuil: { confort: 10 },
     biais: { asseoir: 1.4 },
+    moodBonus: { asseoir: 1 },
     humeur: { emotion: 'content', intensity: 1 },
   },
   sociable: {
@@ -63,6 +68,7 @@ export const TRAITS: Record<string, TraitDef> = {
     label: 'Dormeur',
     decay: { energie: 0.85 },
     biais: { sieste: 1.4 },
+    moodBonus: { dormir: 1, sieste: 1 },
     humeur: { emotion: 'content', intensity: 1 },
   },
   nerveux: {

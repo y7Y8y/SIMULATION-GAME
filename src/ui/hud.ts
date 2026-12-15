@@ -11,6 +11,7 @@ import type { Emotion } from '../sim/mood';
 import type { GameState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
 import { traitLabel } from '../sim/traits';
+import { AUTONOMY_LABELS } from '../sim/autonomy';
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -132,6 +133,9 @@ export class Hud {
   private readonly emotionEl: HTMLElement;
   private readonly moodDot: HTMLElement;
   private readonly traitsEl: HTMLElement;
+  private readonly moodletsEl: HTMLElement;
+  private readonly autoRow: HTMLButtonElement;
+  private lastMoodSig = '';
   private readonly nameEl: HTMLElement;
   private readonly avatarEl: HTMLElement;
   private readonly grabEl: HTMLElement;
@@ -152,6 +156,8 @@ export class Hud {
   /** Tap sur la pastille (le glyphe) : notification d'info — le retrait
    *  = la croix de la pastille (retour7c). */
   onQueuedTap: ((libelle: string) => void) | null = null;
+  /** Tap sur la ligne « Autonomie » : cycle basse → moyenne → haute. */
+  onAutonomyTap: (() => void) | null = null;
   /** Libellé courant (toast au tap sur le cercle). */
   currentActionText = '';
   /** Tap sur une pastille de file : retire cette seule action. */
@@ -215,6 +221,7 @@ export class Hud {
     moodLine.append(this.moodDot, this.emotionEl);
     this.traitsEl = el('div', 'sim-traits', '');
     titleBlock.append(this.nameEl, moodLine, this.traitsEl);
+    this.moodletsEl = el('div', 'moodlets');
     header.append(this.avatarEl, titleBlock);
     // Fiche repliée par défaut (écran dégagé) : tap = dérouler les besoins.
     header.addEventListener('click', () => simCard.classList.toggle('expanded'));
@@ -240,7 +247,12 @@ export class Hud {
     // Fiche = besoins (avec icônes) ; la « barre latérale » d'actions de
     // Sims 4 = cercles empilés au-dessus du bouton cible (retour6z).
     const rail = el('div', 'action-rail');
-    simCard.append(this.grabEl, header, needs);
+    // Ligne « Autonomie » : réglage du joueur, tap = cycle des niveaux.
+    this.autoRow = document.createElement('button');
+    this.autoRow.type = 'button';
+    this.autoRow.className = 'auto-row';
+    this.autoRow.addEventListener('click', () => this.onAutonomyTap?.());
+    simCard.append(this.grabEl, header, this.moodletsEl, needs, this.autoRow);
     bottom.append(simCard, rail);
 
     this.debugEl = el('div', 'debug-stats', '');
@@ -317,6 +329,34 @@ export class Hud {
     if (this.traitsEl.textContent === '') {
       this.traitsEl.textContent = sim.traits.map(traitLabel).join(' · ');
     }
+    // Moodlets actifs (top 3) — se reconstruit quand la signature change.
+    const moodSig = sim.moodlets
+      .map(
+        (m) =>
+          `${m.source}:${m.intensity}:${
+            m.expiresAt !== undefined ? Math.ceil((m.expiresAt - state.timeMinutes) / 15) : 'p'
+          }`,
+      )
+      .join('|');
+    if (moodSig !== this.lastMoodSig) {
+      this.lastMoodSig = moodSig;
+      this.moodletsEl.innerHTML = '';
+      const top = [...sim.moodlets].sort((a, b) => b.intensity - a.intensity).slice(0, 3);
+      for (const m of top) {
+        const chip = el('span', 'mood-chip');
+        const dot = el('span', 'mood-chip-dot');
+        dot.style.background = EMOTION_COLORS[m.emotion];
+        let reste = '';
+        if (m.expiresAt !== undefined) {
+          const mn = Math.max(0, m.expiresAt - state.timeMinutes);
+          reste = mn >= 60 ? ` · ${Math.ceil(mn / 60)} h` : ` · ${Math.ceil(mn)} min`;
+        }
+        chip.append(dot, `${EMOTION_LABELS[m.emotion]}${reste}`);
+        this.moodletsEl.append(chip);
+      }
+    }
+    const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
+    if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
     let worst = 100;
     for (const key of NEED_KEYS) {
       const v = sim.besoins[key];
@@ -521,9 +561,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v34 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v35 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v34`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v35`;
   }
 }
 

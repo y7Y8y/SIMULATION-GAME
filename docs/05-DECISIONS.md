@@ -373,3 +373,11 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Moodlets d'activité** : chaque action terminée laisse une humeur (douche → content2/3 h, télé → joueux2/2 h…) — l'émotion dominante de la fiche et le plumbob réagissent.
 - **Visibilité** : les 3 traits s'affichent sous l'humeur sur la fiche du Sim.
 - Tests : +6 (satiété, seuil Propre, décroissance, tirage, moodlets) = **86**. Seuils de traits calibrés pour ne jamais déclencher d'action sur des besoins neufs (invariabilité des tests M1.5).
+
+## D34 — M2b profondeur (v35) : autonomie réglable, émotions qui pilotent, décor vivant
+- **Autonomie basse/moyenne/haute** (exigence docs/04 §M2) : `GameState.autonomyLevel`, commande `setAutonomyLevel`, ligne « Autonomie · Niveau » en bas de la fiche déroulée (tap = cycle + toast). Basse = seuils ×0.5 (critique seul) ; Haute = seuils +15 **et ennui** (tout va bien → il va regarder la télé).
+- **Émotions qui orientent l'IA** : `EMOTION_BIAS` (Tendu → se détendre ×1.6, Ennuyeux → divertissement ×1.5, Triste → TV ×1.4, Dynamique → s'assoit moins ×0.75…).
+- **Environnement vivant** : le besoin décor n'est plus figé — base 30 + objets à <7 m (plante +18, douche +8, poubelle −10…) recalculé chaque minute ; ≥80 → moodlet **Inspiré**, ≤25 → **Ennuyeux** (source `needs:decor`).
+- **Bonus d'humeur par trait** : Gourmand +1 sur manger, Propre +1 sur douche, Dormeur +1 sur sommeil, Paresseux +1 sur s'asseoir.
+- **Moodlets visibles** : top 3 en pastilles sur la fiche déroulée (pastille de couleur + libellé + temps restant).
+- Tests : +5 → **91**. v35.

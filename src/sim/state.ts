@@ -2,7 +2,7 @@
  *  Toute mutation passe par apply(commande) ou step(minutes) (docs/03 §3). */
 
 import { advanceClock, initialClock, type ClockState } from './clock';
-import { decayNeeds, initialNeeds, type Needs, addNeed } from './needs';
+import { decayNeeds, initialNeeds, type Needs, addNeed, clampNeed } from './needs';
 import { addMoodlet, dominantEmotion, refreshMood, ACTION_MOODLETS, type Emotion, type Moodlet } from './mood';
 import {
   DEFAULT_OBJECTS,
@@ -82,6 +82,8 @@ export interface GameState {
   clock: ClockState;
   /** Vitesse : 0 pause, 1 normal, 2 rapide, 3 ultra. */
   speed: 0 | 1 | 2 | 3;
+  /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
+  autonomyLevel: 0 | 1 | 2;
   sims: SimState[];
   /** Objets posés sur le lot (serialisés). */
   objects: PlacedObject[];
@@ -101,7 +103,36 @@ export type Command =
   /** Retire UNE action de la file (tap sur sa pastille). */
   | { type: 'removeQueuedAction'; simId: string; objectId: string; actionId: string }
   /** Retire le déplacement « Go Here » de la file (il n'y en a qu'un). */
-  | { type: 'removeQueuedMove'; simId: string };
+  | { type: 'removeQueuedMove'; simId: string }
+  /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
+  | { type: 'setAutonomyLevel'; level: 0 | 1 | 2 };
+
+/** Apport d'environnement des objets à moins de 7 m (contextuel, M2b). */
+const DECOR_SCORE: Record<string, number> = {
+  plante: 18,
+  reverbere: 6,
+  tv: 6,
+  canape: 6,
+  lit: 6,
+  planDeTravail: 6,
+  douche: 8,
+  wc: 6,
+  frigo: 4,
+  boite: 3,
+  arbre: 4,
+  rocher: 2,
+  poubelle: -10,
+};
+
+/** Environnement du Sim : base 30 + objets décoratifs proches. */
+function decorScore(objects: readonly PlacedObject[], x: number, z: number): number {
+  let s = 30;
+  for (const o of objects) {
+    const v = DECOR_SCORE[o.typeId];
+    if (v !== undefined && Math.hypot(o.x - x, o.z - z) <= 7) s += v;
+  }
+  return clampNeed(s);
+}
 
 export function createInitialState(seed: number, playerName = 'Alex'): GameState {
   const objects = DEFAULT_OBJECTS.map((o) => ({ ...o, use: { ...o.use } }));
@@ -134,6 +165,7 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     timeMinutes: 0,
     clock: initialClock(),
     speed: 1,
+    autonomyLevel: 1,
     sims: [sim],
     objects,
     seed,
@@ -162,6 +194,9 @@ export function apply(state: GameState, cmd: Command): void {
   switch (cmd.type) {
     case 'setSpeed':
       state.speed = cmd.speed;
+      break;
+    case 'setAutonomyLevel':
+      state.autonomyLevel = cmd.level;
       break;
     case 'moveSimTo': {
       const sim = findSim(state, cmd.simId);
@@ -302,6 +337,8 @@ export function step(state: GameState, minutes: number): void {
   state.clock = advanceClock(state.clock, minutes);
   for (const sim of state.sims) {
     decayNeeds(sim.besoins, minutes, sim.traits);
+    // Environnement vivant : base + objets décoratifs à moins de 7 m (M2b).
+    sim.besoins.environnement = decorScore(state.objects, sim.x, sim.z);
     followPath(state, sim, minutes);
     if (sim.current) tickAction(state, sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
@@ -315,7 +352,14 @@ export function step(state: GameState, minutes: number): void {
       sim.path.length === 0 &&
       state.timeMinutes >= (sim.autoHoldUntil ?? 0)
     ) {
-      const auto = chooseAutoAction(sim.besoins, state.objects, sim);
+      const auto = chooseAutoAction(sim.besoins, state.objects, {
+        traits: sim.traits,
+        recentActions: sim.recentActions,
+        x: sim.x,
+        z: sim.z,
+        emotion: sim.emotion,
+        niveau: state.autonomyLevel,
+      });
       if (auto) {
         apply(state, { type: 'enqueueAction', simId: sim.id, objectId: auto.objectId, actionId: auto.actionId });
       }
@@ -403,11 +447,14 @@ function tickAction(state: GameState, sim: SimState, minutes: number): void {
     // Moodlet d'activité : chaque action terminée laisse une petite humeur.
     const mood = ACTION_MOODLETS[found.def.id];
     if (mood) {
+      // Un trait amplifie « son » action (Gourmand +1 sur manger…).
+      let intensity = mood.intensity;
+      for (const t of sim.traits) intensity += TRAITS[t]?.moodBonus?.[found.def.id] ?? 0;
       addMoodlet(
         sim.moodlets,
         {
           emotion: mood.emotion,
-          intensity: mood.intensity,
+          intensity,
           source: `act:${found.def.id}`,
           expiresAt: state.timeMinutes + mood.minutes,
         },

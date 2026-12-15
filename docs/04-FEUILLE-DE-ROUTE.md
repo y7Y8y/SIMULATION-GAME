@@ -51,7 +51,10 @@
 - **Livré (v34)** : IA utilitaire (seuils + score gain/variété/distance/satiété),
   3 traits par Sim avec effets mesurables (décroissance, seuils, préférences,
   moodlets de personnalité), moodlets d'activité, traits visibles sur la fiche.
-  *Reste : multitâche (conversation + action), variété/émotions avancées.*
+- **Profondeur livrée (v35)** : autonomie basse/moyenne/haute (ligne sur la
+  fiche), émotions qui orientent l'IA, environnement vivant (décor → humeur),
+  bonus d'humeur par trait, moodlets affichés.
+  *Reste : multitâche (conversation + action).*
 - IA utilitaire complète : autonomie basse/moyenne/haute, choix d'objets, variété.
 - Émotions + moodlets (sources : objets, activités, traits), émotion dominante visible.
 - Traits (3 par Sim) avec effets mesurables sur l'IA et les gains.

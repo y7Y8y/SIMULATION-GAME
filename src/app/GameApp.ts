@@ -6,6 +6,7 @@ import {
   step,
   type GameState,
 } from '../sim/state';
+import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
 import { saveAutosave } from '../save/db';
@@ -112,6 +113,14 @@ export class GameApp {
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');
+    };
+    // Ligne « Autonomie » : cycle des niveaux (basse → moyenne → haute).
+    this.hud.onAutonomyTap = () => {
+      const niveau = ((this.state.autonomyLevel + 1) % 3) as 0 | 1 | 2;
+      apply(this.state, { type: 'setAutonomyLevel', level: niveau });
+      this.hud.update(this.state);
+      this.requestRender();
+      this.showToast(`Autonomie : ${AUTONOMY_LABELS[niveau]}`, 2200);
     };
     this.hud.onCenterSim = () => {
       this.cameraCtl.centerOnSim();

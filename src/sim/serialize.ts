@@ -58,6 +58,9 @@ export function deserializeState(json: string): GameState | null {
     state.clock = { day: s.clock.day, minuteOfDay: s.clock.minuteOfDay };
   }
   if (s.speed === 0 || s.speed === 1 || s.speed === 2 || s.speed === 3) state.speed = s.speed;
+  if (s.autonomyLevel === 0 || s.autonomyLevel === 1 || s.autonomyLevel === 2) {
+    state.autonomyLevel = s.autonomyLevel;
+  }
   state.objects = s.objects.map((o) => ({ ...o, use: { ...o.use } }));
   state.sims = s.sims.map((sim) => ({
     ...createInitialState(seed).sims[0]!,

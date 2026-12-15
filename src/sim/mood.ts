@@ -90,6 +90,14 @@ export function needsMoodlet(needs: Needs, now: number): Moodlet | undefined {
   return undefined;
 }
 
+/** Environnement (positionnel) : un décor riche inspire, un coin morne
+ *  ou la poubelle à côté ennuie (M2b). */
+export function decorMoodlet(environnement: number): Moodlet | undefined {
+  if (environnement >= 80) return { emotion: 'inspire', intensity: 2, source: 'needs:decor' };
+  if (environnement <= 25) return { emotion: 'ennuyeux', intensity: 2, source: 'needs:decor' };
+  return undefined;
+}
+
 /** Recalcule les moodlets dépendants des besoins puis l'émotion dominante. */
 export function refreshMood(needs: Needs, moodlets: Moodlet[], now: number): Emotion {
   // Supprime l'ancien moodlet besoin, ré-applique le nouveau.
@@ -98,6 +106,17 @@ export function refreshMood(needs: Needs, moodlets: Moodlet[], now: number): Emo
   }
   const derived = needsMoodlet(needs, now);
   if (derived) moodlets.push(derived);
+  const decor = decorMoodlet(needs.environnement);
+  if (decor) moodlets.push(decor);
+  // Un besoin rouge écrase les petites joies : le malaise passe devant
+  // (un Sim à bout de social n'est pas « Inspiré » parce que sa pièce est jolie).
+  const rouge = moodlets.find((m) => m.source.startsWith('needs:') && !POSITIVE.has(m.emotion));
+  if (rouge) {
+    for (let i = moodlets.length - 1; i >= 0; i--) {
+      const m = moodlets[i]!;
+      if (m !== rouge && POSITIVE.has(m.emotion)) moodlets.splice(i, 1);
+    }
+  }
   expireMoodlets(moodlets, now);
   return dominantEmotion(moodlets);
 }

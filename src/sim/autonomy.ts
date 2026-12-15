@@ -7,6 +7,19 @@
 import type { NeedKey, Needs } from './needs';
 import { findObjectType, OBJECT_TYPES, type PlacedObject } from './objects';
 import { TRAITS } from './traits';
+import type { Emotion } from './mood';
+
+/** Niveaux d'autonomie du joueur (type Sims 4 : off/basse/moyenne/haute). */
+export const AUTONOMY_LABELS = ['Basse', 'Moyenne', 'Haute'] as const;
+
+/** Une émotion oriente les choix : on fait plus volontiers ce qui va avec. */
+const EMOTION_BIAS: Partial<Record<Emotion, Partial<Record<NeedKey, number>>>> = {
+  tendu: { confort: 1.6 },
+  triste: { divertissement: 1.4 },
+  joueux: { divertissement: 1.35 },
+  ennuyeux: { divertissement: 1.5 },
+  dynamique: { confort: 0.75 },
+};
 
 export interface AutoRule {
   need: NeedKey;
@@ -37,6 +50,10 @@ export interface AutoSimCtx {
   recentActions?: readonly string[];
   x?: number;
   z?: number;
+  /** Émotion dominante : oriente le score (EMOTION_BIAS). */
+  emotion?: Emotion;
+  /** Niveau du joueur :0 basse (critique),1 moyenne,2 haute (+ ennui). */
+  niveau?: 0 | 1 | 2;
 }
 
 /** Effets d'une action (cache : actionId → besoins relevés). */
@@ -72,21 +89,40 @@ export function chooseAutoAction(
 ): AutoChoice | null {
   const traits = sim?.traits ?? [];
   const recent = sim?.recentActions ?? [];
+  const niveau = sim?.niveau ?? 1;
+  const emotion = sim?.emotion;
 
   // 1) Candidats : besoin sous son seuil effectif (base + trait − satiété),
-  //    du plus bas au plus haut (l'urgence reste reine).
-  const candidats: { need: NeedKey; value: number }[] = [];
+  //    du plus bas au plus haut (l'urgence reste reine). Le niveau du
+  //    joueur resserre (basse) ou élargit (haute) ces seuils.
+  // L'émotion pèse sur la sélection : Tendu veut se détendre AVANT les
+  // autres besoins, Dynamique s'assoit moins volontiers, etc.
+  const candidats: { need: NeedKey; poids: number }[] = [];
+  const biaisDe = (need: NeedKey): number =>
+    emotion ? (EMOTION_BIAS[emotion]?.[need] ?? 1) : 1;
   for (const rule of AUTO_RULES) {
     let seuil = rule.threshold;
     for (const t of traits) {
       const s = TRAITS[t]?.seuil?.[rule.need];
       if (s !== undefined && s > seuil) seuil = s;
     }
+    if (niveau === 0) seuil = Math.round(seuil * 0.5);
+    else if (niveau === 2) seuil = Math.min(95, seuil + 15);
     seuil -= 15 * satiete(recent, rule.need);
     const v = needs[rule.need];
-    if (v < seuil) candidats.push({ need: rule.need, value: v });
+    if (v < seuil) candidats.push({ need: rule.need, poids: v / biaisDe(rule.need) });
   }
-  candidats.sort((a, b) => a.value - b.value);
+  // Ennui (haute autonomie) : tout va bien → il va se divertir tout seul.
+  if (niveau === 2 && AUTO_RULES.every((r) => needs[r.need] >= 55)) {
+    const ennuiSeuil = 75 - 15 * satiete(recent, 'divertissement');
+    if (needs.divertissement < ennuiSeuil) {
+      candidats.push({
+        need: 'divertissement',
+        poids: needs.divertissement / biaisDe('divertissement'),
+      });
+    }
+  }
+  candidats.sort((a, b) => a.poids - b.poids);
 
   // 2) Pour chaque besoin candidat, le meilleur objet (score) ; si aucun
   //    objet n'élève ce besoin, on passe au besoin suivant.

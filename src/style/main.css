@@ -302,6 +302,58 @@ body {
   display: grid;
 }
 
+/* Moodlets actifs (top 3) + ligne « Autonomie » — fiche déroulée. */
+.moodlets {
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.sim-card.expanded .moodlets {
+  display: flex;
+}
+
+.mood-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.mood-chip-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.auto-row {
+  display: none;
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 5px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sim-card.expanded .auto-row {
+  display: block;
+}
+
 .need-row {
   display: grid;
   grid-template-columns: 64px 1fr;
