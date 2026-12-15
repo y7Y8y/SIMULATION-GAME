@@ -562,9 +562,9 @@ body {
 }
 
 /* ---------- Ligne d'action (M1) : progression + annulation ---------- */
-/* Pastille d'actions haut gauche — même carte que l'horloge (48 px).
-   Repliée : action en cours / « Alex décide ». Dépliée (tap) : file +
-   autonomie, largeur max 224 px, transition 250 ms (étape 3). */
+/* Pastille d'actions haut gauche — même carte que l'horloge.
+   Repliée : action en cours (+ file max2 et « +N »), vide sinon.
+   Dépliée (tap) : file complète + autonomie, max224 px, transition250 ms. */
 .action-pill {
   /* SANS ceci, un tap sur le fond de la pastille traversait jusqu'au sol
      = « Aller ici » — le Sim partait « tout seul » au tap de l'UI. */

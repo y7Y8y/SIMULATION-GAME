@@ -376,9 +376,10 @@ export class Hud {
       key = 'walk';
       text = 'Déplacement…';
     } else {
-      // Repliée comme dépliée : « Alex décide » quand rien n'est en cours.
+      // Rien en cours : clé de signature seule — la pastille reste VIDE
+      // (retour : aucun libellé d'inactivité).
       key = 'idle';
-      text = 'Alex décide';
+      text = '';
     }
 
     const queueKey = sim.queue
