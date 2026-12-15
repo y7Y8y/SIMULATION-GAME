@@ -218,11 +218,10 @@ export class Hud {
 
     this.actionLine = el('div', 'action-line');
     this.actionLine.hidden = true;
-    // Fiche = infos pures ; les actions vivent dans la colonne de droite,
-    // AU-DESSUS du bouton cible — une seule ligne verticale (retour6w).
-    const rail = el('div', 'action-rail');
-    simCard.append(this.grabEl, header, needs);
-    bottom.append(simCard, rail);
+    // Actions DANS la fiche — la colonne de droite flottante « encombrait »
+    // l'écran (retour6x). Une seule fiche = un seul bloc.
+    simCard.append(this.grabEl, header, this.actionLine, needs);
+    bottom.append(simCard);
 
     this.debugEl = el('div', 'debug-stats', '');
     this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
@@ -251,7 +250,7 @@ export class Hud {
     focusBtn.addEventListener('click', () => this.onCenterSim?.());
     // En bout de rangée basse : coin bas-droit, avec la fiche — jamais
     // dans le coin du temps (retour6v).
-    rail.append(this.actionLine, focusBtn);
+    bottom.append(focusBtn);
 
     root.append(top, bottom, this.debugEl, this.objectSheet);
   }
@@ -487,7 +486,7 @@ export class Hud {
   setStats(calls: number, triangles: number): void {
     // « v28 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v28`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v29`;
   }
 }
 

@@ -338,3 +338,7 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 ## D27 — Actions en colonne de droite + résumé sur tap d'avatar (round-6w)
 - **Proposition acceptée puis livrée** : les actions SORTENT de la fiche → `.action-rail` (colonne verticale à droite, AU-DESSUS du bouton cible) : en haut la « fine ligne » = action en cours (anneau + libellé + ✕), dessous la file en rangées verticales. La fiche = infos pures (en-tête + besoins). Portrait : la colonne passe au-dessus de la fiche, pleine largeur.
 - **Tap sur l'avatar** = résumé en une ligne : « En cours : … · À faire : N · Fait : … » — historique `sim.done` (4 dernières actions terminées, ajoutées à la fin de chaque action ; tolérant à l'ancienne sauvegarde via le spread du deserialiseur). Test dédié. v28.
+
+## D28 — Retour6x : actions dans la fiche (colonne de droite retirée)
+- **« Non non j'aime pas, visuel trop encombré »** (capture6x) : la colonne d'actions flottante au-dessus de la fiche = un bloc de plus sur la scène → **retour à l'état6v** : action en cours + file DANS la fiche, une seule fiche = un seul bloc. Le bouton cible reste en bout de rangée bas-droit.
+- **Conservé du6w** : tap sur l'avatar = résumé « En cours · À faire · Fait » (discret, apparaît seulement à la demande) + historique `sim.done`. v29.
