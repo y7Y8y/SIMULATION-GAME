@@ -421,3 +421,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Vue3D** : un `SimView` par Sim (t-shirt distinct par couleur de teinte), coupe du toit si UN SEUL est à l'intérieur, porte/cadrage sur le focalisé.
 - **Verrou d'objet** : un objet `current` chez un Sim n'est jamais proposé à l'autre (IA `busy`), et `tryStartPending` attend — la file se libère seule. Test d'invariant :300 pas, jamais deux Sims sur le même objet, les deux mangent.
 - Sauvegarde : `focus` restauré (défaut = premier Sim) ; roundtrip2 Sims testé. Tests **97**. v42.
+
+## D41 — La roadmap du joueur devient LA feuille de route (remplace M0→M9)
+- `docs/04-FEUILLE-DE-ROUTE.md` réécrit à partir de la roadmap détaillée du joueur (v42) : sections1→15 conservées telles quelles, **ajouts marqués [Ajout]** (multi-slot, réconciliation8 étapes/donnée, thermique, carrière active, appartements, fonder une famille, réputation, devise à nommer, règles vivantes + checklist iPhone préservée).
+- L'ancienne échelle M0→M9 est remplacée ; l'historique vit dans D1–D41.
+- Prochaine étape annoncée : **F1 (Household + migration) + F2 (lifeStage)** puis R1 social.
