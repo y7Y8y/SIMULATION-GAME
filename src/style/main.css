@@ -412,17 +412,6 @@ body {
   }
 }
 
-.debug-stats {
-  position: absolute;
-  top: calc(var(--safe-top) + 64px);
-  right: calc(var(--safe-right) + 14px);
-  font-size: 10px;
-  color: var(--text-dim);
-  opacity: 0.55;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
 /* Toast d'aide */
 .toast {
   position: absolute;

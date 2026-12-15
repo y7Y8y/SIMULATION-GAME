@@ -153,7 +153,6 @@ export class Hud {
   private readonly speedButtons: HTMLButtonElement[];
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, HTMLElement>();
-  private readonly debugEl: HTMLElement;
   private readonly actionLine: HTMLElement;
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
@@ -266,9 +265,6 @@ export class Hud {
     simCard.append(this.grabEl, header, this.moodletsEl, needs, this.autoRow);
     bottom.append(simCard, bar);
 
-    this.debugEl = el('div', 'debug-stats', '');
-    this.debugEl.title = 'Draw calls / triangles (budget : ≤150 dc)';
-
     // Feuille d'actions d'objet (tap sur meuble)
     this.objectSheet = el('div', 'object-sheet');
     this.objectSheet.hidden = true;
@@ -295,7 +291,7 @@ export class Hud {
     // dans le coin du temps (retour6v).
     bar.append(this.actionLine, focusBtn);
 
-    root.append(top, bottom, this.debugEl, this.objectSheet);
+    root.append(top, bottom, this.objectSheet);
   }
 
   /** Met à jour le HUD — n'écrit dans le DOM que ce qui a réellement changé. */
@@ -572,11 +568,6 @@ export class Hud {
     this.objectSheet.hidden = true;
   }
 
-  setStats(calls: number, triangles: number): void {
-    // « v37 » = CACHE_VERSION de public/sw.js : affiché dans les captures
-    // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v37`;
-  }
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(

@@ -38,7 +38,6 @@ export class GameApp {
   private rafId = 0;
   private lastTs = 0;
   private running = false;
-  private lastStatsTs = 0;
   private lastSaveTs = 0;
   private cutActive = false;
   /** Dernière zone connue d'Alex (dedans/dehors) — le suivi de caméra
@@ -376,11 +375,6 @@ export class GameApp {
     if (this.dirty) {
       this.dirty = false;
       this.gameRenderer.render();
-      if (ts - this.lastStatsTs > 1000) {
-        this.lastStatsTs = ts;
-        const s = this.gameRenderer.stats();
-        this.hud.setStats(s.calls, s.triangles);
-      }
     }
 
     // 4. Autosave périodique (réelle, pas jeu)
