@@ -366,3 +366,10 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 ## D32 — Round-7c : la croix SUR chaque pastille (notification = voir, croix = retirer)
 - **« Pq le retrait doit vivre dans le popup notifié qui est instantané ? »** → raison : une notification instantanée sert à VOIR, pas à agir. Le bouton Retirer dans le toast est **annulé** (jamais poussé), toast redevenu texte seul.
 - **« L'action en cours a sa croix, pourquoi pas la programmée ? »** → chaque pastille de la file porte **sa propre croix ✕** (même style que le badge du cercle en cours, `.current-cancel`/`.q-item-x`) : tap glyphe = notification d'info, tap ✕ = retirer. L'appui long (7a) est supprimé — une seule façon par intention. v33.
+
+## D33 — M2 cœur livré (v34) : IA utilitaire + traits + moodlets
+- **IA utilitaire** (`autonomy.ts`) : les besoins sous leur seuil restent classés par urgence (les tests M1.5 restent vertes), mais le choix de l'objet devient un **score** = gain × préférence de trait × variété (ne pas répéter la même action) ÷ distance. **Satiété** : une action récente qui comble un besoin repousse son seuil de 15 pts (max 3) → plus de boucle repas/télé.
+- **8 traits, 3 par Sim** (`traits.ts`, tirage déterministe par graine — le CAS joueur viendra en M3) : Actif, Gourmand, Propre, Paresseux, Sociable, Créatif, Dormeur, Nerveux. Effets mesurables : décroissance (Dormeur ×0.85 énergie, Nerveux ×1.15 vessie…), seuils d'autonomie (Propre douche à 67 au lieu de 27…), préférences d'action (Gourmand encas ×1.4), moodlet de personnalité permanent.
+- **Moodlets d'activité** : chaque action terminée laisse une humeur (douche → content2/3 h, télé → joueux2/2 h…) — l'émotion dominante de la fiche et le plumbob réagissent.
+- **Visibilité** : les 3 traits s'affichent sous l'humeur sur la fiche du Sim.
+- Tests : +6 (satiété, seuil Propre, décroissance, tirage, moodlets) = **86**. Seuils de traits calibrés pour ne jamais déclencher d'action sur des besoins neufs (invariabilité des tests M1.5).

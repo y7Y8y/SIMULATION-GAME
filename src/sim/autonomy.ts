@@ -1,19 +1,22 @@
-/** Autonomie « fondation » (M1.5) : règles de seuil sur les besoins.
- *  Quand le Sim est inactif et qu'un besoin passe sous son seuil, il enclenche
- *  lui-même l'action correspondante — la règle du besoin le plus bas l'emporte.
- *  M2 remplacera ceci par l'IA utilitaire complète (docs/04 §M2). */
+/** IA utilitaire (M2, docs/04 §M2) : parmi les besoins sous leur seuil,
+ *  le plus bas l'emporte ; pour CE besoin, le meilleur objet est choisi
+ *  par score (gain, préférence de trait, variété récente, distance).
+ *  Les seuils sont modulés par les traits et repoussés par la satiété
+ *  (une action récente qui comble le besoin). */
 
 import type { NeedKey, Needs } from './needs';
-import { findObjectType, type PlacedObject } from './objects';
+import { findObjectType, OBJECT_TYPES, type PlacedObject } from './objects';
+import { TRAITS } from './traits';
 
 export interface AutoRule {
   need: NeedKey;
-  /** En dessous de cette valeur, la règle se déclenche. */
+  /** En dessous de cette valeur, le besoin devient candidat. */
   threshold: number;
   typeId: string;
   actionId: string;
 }
 
+/** Seuils de base (M1.5) — documentent aussi l'objet/action de référence. */
 export const AUTO_RULES: readonly AutoRule[] = [
   { need: 'energie', threshold: 20, typeId: 'lit', actionId: 'dormir' },
   { need: 'vessie', threshold: 25, typeId: 'wc', actionId: 'toilettes' },
@@ -28,28 +31,102 @@ export interface AutoChoice {
   actionId: string;
 }
 
-/** Action à enclencher pour un Sim inactif, ou null (rien d'urgent).
- *  Parmi les besoins sous leur seuil, on choisit la valeur la plus basse. */
+/** Contexte Sim pour l'IA (optionnel : sans lui, comportement base). */
+export interface AutoSimCtx {
+  traits: readonly string[];
+  recentActions?: readonly string[];
+  x?: number;
+  z?: number;
+}
+
+/** Effets d'une action (cache : actionId → besoins relevés). */
+let effectsCache: Map<string, Partial<Record<NeedKey, number>>> | null = null;
+function actionEffects(actionId: string): Partial<Record<NeedKey, number>> | null {
+  if (!effectsCache) {
+    effectsCache = new Map();
+    for (const type of Object.values(OBJECT_TYPES)) {
+      for (const a of type.actions) {
+        if (!effectsCache.has(a.id)) effectsCache.set(a.id, a.effects);
+      }
+    }
+  }
+  return effectsCache.get(actionId) ?? null;
+}
+
+/** Satiété : combien de fois ce besoin a été comblé dans les 5 dernières
+ *  actions (max 3) — chaque occurrence repousse le seuil de 15 points. */
+function satiete(recent: readonly string[], need: NeedKey): number {
+  let n = 0;
+  for (const id of recent) {
+    const fx = actionEffects(id);
+    if (fx && (fx[need] ?? 0) > 0) n += 1;
+  }
+  return Math.min(n, 3);
+}
+
+/** Action à enclencher pour un Sim inactif, ou null (rien d'urgent). */
 export function chooseAutoAction(
   needs: Needs,
   objects: readonly PlacedObject[],
+  sim?: AutoSimCtx,
 ): AutoChoice | null {
-  let bestRule: AutoRule | null = null;
-  let bestValue = Infinity;
+  const traits = sim?.traits ?? [];
+  const recent = sim?.recentActions ?? [];
+
+  // 1) Candidats : besoin sous son seuil effectif (base + trait − satiété),
+  //    du plus bas au plus haut (l'urgence reste reine).
+  const candidats: { need: NeedKey; value: number }[] = [];
   for (const rule of AUTO_RULES) {
+    let seuil = rule.threshold;
+    for (const t of traits) {
+      const s = TRAITS[t]?.seuil?.[rule.need];
+      if (s !== undefined && s > seuil) seuil = s;
+    }
+    seuil -= 15 * satiete(recent, rule.need);
     const v = needs[rule.need];
-    if (v < rule.threshold && v < bestValue) {
-      bestValue = v;
-      bestRule = rule;
+    if (v < seuil) candidats.push({ need: rule.need, value: v });
+  }
+  candidats.sort((a, b) => a.value - b.value);
+
+  // 2) Pour chaque besoin candidat, le meilleur objet (score) ; si aucun
+  //    objet n'élève ce besoin, on passe au besoin suivant.
+  for (const { need } of candidats) {
+    const best = bestActionFor(need, objects, sim, recent, traits);
+    if (best) return best;
+  }
+  return null;
+}
+
+/** Meilleur (objet, action) pour élever `need` — gain d'abord, puis
+ *  préférence de trait, variété (ne pas répéter) et proximité. */
+function bestActionFor(
+  need: NeedKey,
+  objects: readonly PlacedObject[],
+  sim: AutoSimCtx | undefined,
+  recent: readonly string[],
+  traits: readonly string[],
+): AutoChoice | null {
+  let best: AutoChoice | null = null;
+  let bestScore = -Infinity;
+  for (const placed of objects) {
+    const type = findObjectType(placed.typeId);
+    for (const action of type.actions) {
+      const gain = action.effects[need] ?? 0;
+      if (gain <= 0) continue;
+      let score = gain;
+      for (const t of traits) score *= TRAITS[t]?.biais?.[action.id] ?? 1;
+      let repeats = 0;
+      for (const id of recent) if (id === action.id) repeats += 1;
+      score /= 1 + repeats; // variété : alterne manger/encas, télé/…
+      if (sim?.x !== undefined && sim?.z !== undefined) {
+        const d = Math.hypot(placed.use.x - sim.x, placed.use.z - sim.z);
+        score /= 1 + d / 12;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = { objectId: placed.id, actionId: action.id };
+      }
     }
   }
-  if (!bestRule) return null;
-  const rule = bestRule;
-  const placed = objects.find(
-    (o) =>
-      o.typeId === rule.typeId &&
-      findObjectType(o.typeId).actions.some((a) => a.id === rule.actionId),
-  );
-  if (!placed) return null; // objet manquant sur le lot : on ne fait rien
-  return { objectId: placed.id, actionId: rule.actionId };
+  return best;
 }

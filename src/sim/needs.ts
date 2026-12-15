@@ -1,5 +1,7 @@
 /** Les 8 besoins (docs/01 §2.1) — 6 décroissants + confort + environnement contextuel. */
 
+import { TRAITS } from './traits';
+
 export type NeedKey =
   | 'faim'
   | 'vessie'
@@ -55,10 +57,13 @@ export function clampNeed(v: number): number {
 }
 
 /** Décroissance sur `minutes` (mute `needs`, retourne le même objet). */
-export function decayNeeds(needs: Needs, minutes: number): Needs {
+export function decayNeeds(needs: Needs, minutes: number, traits?: readonly string[]): Needs {
   if (minutes <= 0) return needs;
   for (const key of NEED_KEYS) {
-    const rate = NEED_DECAY_PER_MINUTE[key];
+    let rate = NEED_DECAY_PER_MINUTE[key];
+    if (rate > 0 && traits) {
+      for (const t of traits) rate *= TRAITS[t]?.decay?.[key] ?? 1;
+    }
     if (rate > 0) needs[key] = clampNeed(needs[key] - rate * minutes);
   }
   return needs;

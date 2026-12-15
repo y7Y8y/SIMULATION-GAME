@@ -273,6 +273,15 @@ body {
   transition: background 0.25s ease;
 }
 
+.sim-traits {
+  font-size: 9.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
 .mood-word {
   font-size: 10px;
   font-weight: 600;

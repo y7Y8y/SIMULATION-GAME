@@ -101,3 +101,18 @@ export function refreshMood(needs: Needs, moodlets: Moodlet[], now: number): Emo
   expireMoodlets(moodlets, now);
   return dominantEmotion(moodlets);
 }
+
+/** Humeurs laissées par les actions terminées (M2) — source `act:<id>`. */
+export const ACTION_MOODLETS: Record<
+  string,
+  { emotion: Emotion; intensity: number; minutes: number }
+> = {
+  manger: { emotion: 'content', intensity: 1, minutes: 90 },
+  encas: { emotion: 'content', intensity: 1, minutes: 60 },
+  dormir: { emotion: 'content', intensity: 2, minutes: 120 },
+  sieste: { emotion: 'content', intensity: 1, minutes: 60 },
+  seDoucher: { emotion: 'content', intensity: 2, minutes: 180 },
+  toilettes: { emotion: 'content', intensity: 1, minutes: 60 },
+  tv: { emotion: 'joueux', intensity: 2, minutes: 120 },
+  asseoir: { emotion: 'content', intensity: 1, minutes: 45 },
+};

@@ -3,7 +3,7 @@
 
 import { advanceClock, initialClock, type ClockState } from './clock';
 import { decayNeeds, initialNeeds, type Needs, addNeed } from './needs';
-import { dominantEmotion, refreshMood, type Emotion, type Moodlet } from './mood';
+import { addMoodlet, dominantEmotion, refreshMood, ACTION_MOODLETS, type Emotion, type Moodlet } from './mood';
 import {
   DEFAULT_OBJECTS,
   findObjectType,
@@ -13,6 +13,7 @@ import {
 } from './objects';
 import { buildNav, findPath, nearestWalkable, type NavGrid, type Vec2 } from './nav';
 import { chooseAutoAction } from './autonomy';
+import { pickTraits, TRAITS } from './traits';
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
 export const SAVE_VERSION = 1;
@@ -48,6 +49,8 @@ export interface SimState {
   /** Jours de jeu (âge). */
   ageDays: number;
   traits: string[];
+  /** Dernières actions lancées (variété/satiété de l'IA — M2). */
+  recentActions: string[];
   besoins: Needs;
   moodlets: Moodlet[];
   /** Dérivée — recalculée à chaque step. */
@@ -102,11 +105,13 @@ export type Command =
 
 export function createInitialState(seed: number, playerName = 'Alex'): GameState {
   const objects = DEFAULT_OBJECTS.map((o) => ({ ...o, use: { ...o.use } }));
+  const traits = pickTraits(seed);
   const sim: SimState = {
     id: 'sim-1',
     nom: playerName,
     ageDays: 0,
-    traits: [],
+    traits,
+    recentActions: [],
     besoins: initialNeeds(),
     moodlets: [],
     emotion: 'bien',
@@ -119,6 +124,11 @@ export function createInitialState(seed: number, playerName = 'Alex'): GameState
     current: null,
     queue: [],
   };
+  // Moodlets de personnalité (permanents) — M2.
+  for (const id of traits) {
+    const h = TRAITS[id]?.humeur;
+    if (h) sim.moodlets.push({ emotion: h.emotion, intensity: h.intensity, source: `trait:${id}` });
+  }
   return {
     version: SAVE_VERSION,
     timeMinutes: 0,
@@ -270,6 +280,9 @@ function pump(state: GameState, sim: SimState): void {
     pump(state, sim); // inaccessible : on abandonne cette action
     return;
   }
+  // Historique récent : sert à la variété/satiété de l'IA (M2).
+  sim.recentActions.unshift(next.actionId);
+  if (sim.recentActions.length > 5) sim.recentActions.pop();
   sim.pending = next;
   sim.path = path;
   sim.targetX = goal ? goal.x : found.placed.use.x;
@@ -288,7 +301,7 @@ export function step(state: GameState, minutes: number): void {
   state.timeMinutes += minutes;
   state.clock = advanceClock(state.clock, minutes);
   for (const sim of state.sims) {
-    decayNeeds(sim.besoins, minutes);
+    decayNeeds(sim.besoins, minutes, sim.traits);
     followPath(state, sim, minutes);
     if (sim.current) tickAction(state, sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
@@ -302,7 +315,7 @@ export function step(state: GameState, minutes: number): void {
       sim.path.length === 0 &&
       state.timeMinutes >= (sim.autoHoldUntil ?? 0)
     ) {
-      const auto = chooseAutoAction(sim.besoins, state.objects);
+      const auto = chooseAutoAction(sim.besoins, state.objects, sim);
       if (auto) {
         apply(state, { type: 'enqueueAction', simId: sim.id, objectId: auto.objectId, actionId: auto.actionId });
       }
@@ -387,6 +400,20 @@ function tickAction(state: GameState, sim: SimState, minutes: number): void {
   }
   cur.remaining -= minutes;
   if (cur.remaining <= 0) {
+    // Moodlet d'activité : chaque action terminée laisse une petite humeur.
+    const mood = ACTION_MOODLETS[found.def.id];
+    if (mood) {
+      addMoodlet(
+        sim.moodlets,
+        {
+          emotion: mood.emotion,
+          intensity: mood.intensity,
+          source: `act:${found.def.id}`,
+          expiresAt: state.timeMinutes + mood.minutes,
+        },
+        state.timeMinutes,
+      );
+    }
     sim.current = null;
     pump(state, sim);
   }

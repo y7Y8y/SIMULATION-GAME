@@ -90,6 +90,10 @@ describe('actions sur les objets', () => {
   it('le déplacement attend l’action puis s’exécute en dernier', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
+    // Isolement : ce test porte sur l'ORDRE de file, pas sur l'IA — sans
+    // cela, un trait (M2) enclenche une action autonome après le
+    // déplacement et le Sim s'éloigne du point visé.
+    sim.traits = [];
     apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-lit', actionId: 'dormir' });
     apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 5, z: 5 });

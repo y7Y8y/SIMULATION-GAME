@@ -48,6 +48,10 @@
   et thermique sur iPhone par l'utilisateur (checklist ci-dessous).
 
 ## M2 — Autonomie et vie
+- **Livré (v34)** : IA utilitaire (seuils + score gain/variété/distance/satiété),
+  3 traits par Sim avec effets mesurables (décroissance, seuils, préférences,
+  moodlets de personnalité), moodlets d'activité, traits visibles sur la fiche.
+  *Reste : multitâche (conversation + action), variété/émotions avancées.*
 - IA utilitaire complète : autonomie basse/moyenne/haute, choix d'objets, variété.
 - Émotions + moodlets (sources : objets, activités, traits), émotion dominante visible.
 - Traits (3 par Sim) avec effets mesurables sur l'IA et les gains.

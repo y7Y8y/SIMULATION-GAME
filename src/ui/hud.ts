@@ -10,6 +10,7 @@ import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
 import type { Emotion } from '../sim/mood';
 import type { GameState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
+import { traitLabel } from '../sim/traits';
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -130,6 +131,7 @@ export class Hud {
   private readonly clockIcon: HTMLElement;
   private readonly emotionEl: HTMLElement;
   private readonly moodDot: HTMLElement;
+  private readonly traitsEl: HTMLElement;
   private readonly nameEl: HTMLElement;
   private readonly avatarEl: HTMLElement;
   private readonly grabEl: HTMLElement;
@@ -211,7 +213,8 @@ export class Hud {
     this.moodDot = el('span', 'mood-dot');
     this.emotionEl = el('span', 'mood-word', 'Bien');
     moodLine.append(this.moodDot, this.emotionEl);
-    titleBlock.append(this.nameEl, moodLine);
+    this.traitsEl = el('div', 'sim-traits', '');
+    titleBlock.append(this.nameEl, moodLine, this.traitsEl);
     header.append(this.avatarEl, titleBlock);
     // Fiche repliée par défaut (écran dégagé) : tap = dérouler les besoins.
     header.addEventListener('click', () => simCard.classList.toggle('expanded'));
@@ -310,6 +313,9 @@ export class Hud {
       this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
       this.emotionEl.style.color = color;
       this.moodDot.style.background = color;
+    }
+    if (this.traitsEl.textContent === '') {
+      this.traitsEl.textContent = sim.traits.map(traitLabel).join(' · ');
     }
     let worst = 100;
     for (const key of NEED_KEYS) {
@@ -515,9 +521,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v33 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v34 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v33`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v34`;
   }
 }
 
