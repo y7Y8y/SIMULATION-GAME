@@ -393,3 +393,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Repos** : respiration légère (1,6 cm, ~1 Hz) + regards qui dérivent puis reviennent au centre — uniquement debout immobile, calcul à **10 Hz** pour ne pas faire tourner le rendu à 60 img/s (batterie, docs/02 §3).
 - **Bulle de pensée** : sprite au-dessus de la tête avec **l'icône du besoin critique** (seuil 25) — jamais de texte (D18). Texture canvas : fond blanc + glyphe partagé (`src/ui/glyphs.ts`), cache par besoin.
 - v37 — aucune évolution de simulation : gate inchangée (91).
+
+## D37 — Retour utilisateur après la refonte (v38)
+- **File et annulation rétablies en replié** : la pastille montre toujours l'action en cours (cercle + ✕) et la file en ligne ; le dépliage passe tout en colonne + autonomie. Rien n'est perdu d'une position à l'autre.
+- **Compacité** : pastille et horloge à 40 px (was 48), cercle 32, pastilles de file 26, anneaux de besoin 40 px (was 52) — répond à « trop gros » à 390 px.
+- **Toasts explicites** : « En file : … » au tap d'une pastille, « Vitesse : ×N » au cycle de l'horloge — lever l'ambiguïté « le Sim bouge tout seul » (la vitesse se voyait mal).
+- Aucun fichier de simulation touché : autonomie par défaut reste **Moyenne (1)**, `needState` (affichage seul) reste en seuils 35/15.

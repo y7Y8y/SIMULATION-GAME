@@ -83,6 +83,8 @@ export class GameApp {
       apply(this.state, { type: 'setSpeed', speed });
       this.hud.update(this.state);
       this.requestRender();
+      // Le cycle se voit : dire la vitesse évite le « il bouge tout seul ».
+      this.showToast(`Vitesse : ${['Pause', '×1', '×2', '×3'][speed]}`, 1600);
     };
     // ✕ de la ligne d'action : annule SEULEMENT l'action en cours, la file
     // continue (comportement Sims). Les pastilles s'annulent une à une.
@@ -111,7 +113,7 @@ export class GameApp {
     };
     // Tap sur le glyphe d'une pastille : notification d'info (instantanée
     // = pour VOIR) ; le retrait = la croix de la pastille (retour7c).
-    this.hud.onQueuedTap = (libelle) => this.showToast(libelle, 2600);
+    this.hud.onQueuedTap = (libelle) => this.showToast(`En file : ${libelle}`, 2600);
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');

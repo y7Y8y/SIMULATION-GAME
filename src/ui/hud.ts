@@ -55,7 +55,7 @@ const RING_SVG =
  *  par stroke-dasharray, piste blanc 12 %, départ en haut (-90°). */
 const NEED_RING_C = 138.2;
 const NEED_RING_SVG =
-  '<svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">' +
+  '<svg viewBox="0 0 52 52" width="40" height="40" aria-hidden="true">' +
   '<circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>' +
   `<circle class="need-fill" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 ${NEED_RING_C}" transform="rotate(-90 26 26)"/>` +
   '</svg>';
@@ -442,25 +442,25 @@ export class Hud {
         circle.title = text;
         circle.addEventListener('click', () => this.onCurrentTap?.());
         unit.append(circle);
-        // ✕ visible UNIQUEMENT en mode déplié (retour replié = sans croix).
-        if (expanded) {
-          const cancel = document.createElement('button');
-          cancel.type = 'button';
-          cancel.className = 'current-cancel';
-          cancel.setAttribute('aria-label', 'Annuler l’action');
-          cancel.textContent = '✕';
-          cancel.addEventListener('click', () => this.onCancelCurrent?.());
-          unit.append(cancel);
-        }
+        // ✕ TOUJOURS visible (retour utilisateur : annuler l'en cours
+        // même replié).
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'current-cancel';
+        cancel.setAttribute('aria-label', 'Annuler l’action');
+        cancel.textContent = '✕';
+        cancel.addEventListener('click', () => this.onCancelCurrent?.());
+        unit.append(cancel);
         this.actionLine.append(unit);
         this.currentActionText = text;
       } else {
         this.actionLine.append(el('div', 'action-decide', 'Alex décide'));
         this.currentActionText = '';
       }
-      if (expanded && sim.queue.length > 0) {
-        // File verticale : chaque pastille porte SA croix — tap glyphe =
-        // notification d'info, tap ✕ = retirer (retour7c).
+      if (sim.queue.length > 0) {
+        // File TOUJOURS visible (retour utilisateur) : en ligne repliée,
+        // en colonne dépliée. Chaque pastille porte SA croix — tap glyphe
+        // = info, tap ✕ = retirer (retour7c).
         const list = el('div', 'queue-list');
         for (const q of sim.queue) {
           if ('move' in q) {
