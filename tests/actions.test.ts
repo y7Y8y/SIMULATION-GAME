@@ -72,32 +72,46 @@ describe('actions sur les objets', () => {
     expect(sim.targetX).toBeNull();
   });
 
-  it('un tap au sol interrompt l’action en cours mais garde la file', () => {
+  it('un tap au sol ne coupe pas l’action en cours (Go Here Sims 4)', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
     apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-lit', actionId: 'dormir' });
-    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
-    step(state, 1); // premier trajet commencé (dormir en route)
-    expect(sim.queue).toHaveLength(1);
+    for (let i = 0; i < 300 && !sim.current; i++) step(state, 1);
+    expect(sim.current).not.toBeNull(); // sieste en cours
+    const restant = sim.current!.remaining;
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 5, z: 5 });
-    expect(sim.current).toBeNull();
-    expect(sim.pending).toBeNull();
-    // L’action en route est remise en tête + celle déjà en file reste.
-    expect(sim.queue).toHaveLength(2);
-    expect(sim.path.length).toBeGreaterThan(0);
+    // Le déplacement rejoint la file : rien n’est coupé.
+    expect(sim.current).not.toBeNull();
+    expect(sim.current!.remaining).toBe(restant);
+    expect(sim.queue).toHaveLength(1);
+    expect(sim.path).toHaveLength(0);
   });
 
-  it('après un déplacement joueur, la file reprend à l’arrivée', () => {
+  it('le déplacement attend l’action puis s’exécute en dernier', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
     apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-lit', actionId: 'dormir' });
     apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
     apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 5, z: 5 });
-    expect(sim.queue).toHaveLength(2);
-    for (let i = 0; i < 600 && sim.path.length > 0; i++) step(state, 1);
+    expect(sim.pending).not.toBeNull(); // toujours en route vers le lit
+    expect(sim.queue).toHaveLength(2); // manger + déplacement
+    jusquFin(state, 2000);
+    expect(sim.queue).toHaveLength(0);
+    expect(sim.current).toBeNull();
     expect(sim.path).toHaveLength(0);
-    // À l’arrivée du déplacement, la suite programmée a repris.
-    expect(sim.pending !== null || sim.current !== null).toBe(true);
+    // Passé EN DERNIER (donc après manger) : le Sim est sur le point visé.
+    expect(Math.hypot(sim.x - 5, sim.z - 5)).toBeLessThan(1.6);
+  });
+
+  it('un deuxième tap au sol redirige le déplacement en cours', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 8, z: 4 });
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: -8, z: -6 });
+    expect(sim.queue).toHaveLength(0); // remplacé, pas empilé
+    expect(sim.path.length).toBeGreaterThan(0);
+    jusquFin(state, 600);
+    expect(Math.hypot(sim.x - -8, sim.z - -6)).toBeLessThan(1.6);
   });
 
   it('dormir restaure réellement l’énergie (420 min)', () => {
@@ -204,8 +218,8 @@ describe('annulation individuelle', () => {
 
     apply(state, { type: 'removeQueuedAction', simId: 'sim-1', objectId: 'o-douche', actionId: 'seDoucher' });
 
-    expect(sim.queue.some((q) => q.actionId === 'seDoucher')).toBe(false);
-    expect(sim.queue.some((q) => q.actionId === 'dormir')).toBe(true);
+    expect(sim.queue.some((q) => !('move' in q) && q.actionId === 'seDoucher')).toBe(false);
+    expect(sim.queue.some((q) => !('move' in q) && q.actionId === 'dormir')).toBe(true);
     // L'action en cours (manger) n'a pas bougé.
     expect(sim.current !== null || sim.pending !== null).toBe(true);
     expect(sim.current?.actionId ?? sim.pending?.actionId).toBe('manger');

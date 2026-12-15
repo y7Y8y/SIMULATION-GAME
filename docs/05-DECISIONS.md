@@ -304,3 +304,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Fond des cartes** : retour au translucide `rgba(16,19,28,0.78)` + `backdrop-filter` (« l'autre fond était mieux ») — **sans** ombre ni dégradé (ceux restent bannis). Toast à angles doux (8 px, plus de pilule) et texte d'aide raccourci.
 - **Typo** : échelle à 4 tailles (10 / 10,5-11,5 / 13 / 21-32) et 2 graisses (600/700) — fini les 500/550/650/800 éparpillés.
 - **Bouton cible** : viseur photo (4 coins + point) au lieu du réticule militaire, calé dans la colonne de droite sous les stats (plus flottant au milieu de la scène). v21.
+
+## D21 — « Go Here » : le déplacement ne coupe jamais l'action en cours (round-6q)
+- **Recherche** : Sims Wiki *Action queue* (Go Here = action de file player-chosen), patch officiel 1.68 « Action progress bars no longer are interrupted when a new action is added » (EA Answers), attente des joueurs « lined-up tasks wait sequentially until the action finishes » (EA Forums), mod *Stackable Go Here* (vanilla : un nouveau Go Here remplace les précédents).
+- **Comportement livré** : `moveSimTo` pousse une entrée `{ move }` en file — l'action en cours continue, le déplacement part à son tour ; un nouveau tap **remplace** les déplacements en file ; si le Sim est déjà en route sur un déplacement, **redirection sur place** ; `pump` ne rabat plus un trajet en cours (`path > 0`).
+- File union `QueueEntry` (action | move), commande `removeQueuedMove`, ligne « Aller ici » retirable dans la fiche, glyphe `deplacement` (flèche). 3 tests réécrits/ajoutés. v22.

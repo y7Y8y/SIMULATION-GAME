@@ -95,6 +95,12 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
+    this.hud.onRemoveQueuedMove = () => {
+      const sim = this.state.sims[0];
+      if (sim) apply(this.state, { type: 'removeQueuedMove', simId: sim.id });
+      this.hud.update(this.state);
+      this.requestRender();
+    };
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');

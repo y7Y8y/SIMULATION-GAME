@@ -59,6 +59,7 @@ const GLYPHS: Record<string, string> = {
   wc: `<svg ${GLYPH_ATTRS}><path d="M8 2.8c2.7 3.4 4.1 5.6 4.1 7.4a4.1 4.1 0 0 1-8.2 0c0-1.8 1.4-4 4.1-7.4z"/></svg>`,
   tv: `<svg ${GLYPH_ATTRS}><rect x="2.4" y="3.8" width="11.2" height="7.2" rx="1.2"/><path d="M6 13.4h4"/></svg>`,
   chaise: `<svg ${GLYPH_ATTRS}><path d="M4.6 3.6v9.2M4.6 8.6h6.8M11.4 8.6v4.2"/></svg>`,
+  deplacement: `<svg ${GLYPH_ATTRS}><path d="M4.5 11.5 11.5 4.5M6.2 4.5h5.3v5.3"/></svg>`,
 };
 
 /** Couleurs d'humeur — carré + texte (pas de pastille). */
@@ -131,6 +132,8 @@ export class Hud {
   onCancelCurrent: (() => void) | null = null;
   /** Tap sur une pastille de file : retire cette seule action. */
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
+  /** Tap sur la ligne « Aller ici » : retire ce déplacement de la file. */
+  onRemoveQueuedMove: (() => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -344,7 +347,9 @@ export class Hud {
     // Disposition Sims 4 (recherche IGN / forums) : l'action en cours porte un
     // anneau qui se remplit dans le sens horaire ; les actions en attente
     // forment une liste verticale sous elle.
-    const queueKey = sim.queue.map((q) => `${q.objectId}:${q.actionId}`).join('|');
+    const queueKey = sim.queue
+      .map((q) => ('move' in q ? `mv:${q.move.x}:${q.move.z}` : `${q.objectId}:${q.actionId}`))
+      .join('|');
     const fullKey = `${key}|${queueKey}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
@@ -374,6 +379,19 @@ export class Hud {
       if (sim.queue.length > 0) {
         const list = el('div', 'queue-list');
         for (const q of sim.queue) {
+          if ('move' in q) {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'q-row';
+            const g = el('span', 'q-glyph');
+            g.innerHTML = GLYPHS.deplacement ?? '';
+            row.append(g, el('span', 'q-label', 'Aller ici'));
+            row.title = 'Retirer ce déplacement';
+            row.setAttribute('aria-label', 'Retirer le déplacement');
+            row.addEventListener('click', () => this.onRemoveQueuedMove?.());
+            list.append(row);
+            continue;
+          }
           const placed = findPlaced(state.objects, q.objectId);
           const type = placed ? findObjectType(placed.typeId) : null;
           const action = type?.actions.find((a) => a.id === q.actionId);
@@ -432,9 +450,9 @@ export class Hud {
   }
 
   setStats(calls: number, triangles: number): void {
-    // « v21 » = CACHE_VERSION de public/sw.js : affiché dans les captures
+    // « v22 » = CACHE_VERSION de public/sw.js : affiché dans les captures
     // pour vérifier quelle version tourne VRAIMENT sur le téléphone.
-    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v21`;
+    this.debugEl.textContent = `${calls} dc · ${Math.round(triangles / 1000)}k tris · v22`;
   }
 }
 

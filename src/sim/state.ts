@@ -33,6 +33,9 @@ export interface PendingAction {
   actionId: string;
 }
 
+/** Entrée de file : action d'objet, ou déplacement « Go Here » (Sims 4). */
+export type QueueEntry = PendingAction | { move: { x: number; z: number } };
+
 export interface CurrentAction extends PendingAction {
   /** Minutes restantes. */
   remaining: number;
@@ -62,7 +65,7 @@ export interface SimState {
   /** Action en cours de réalisation. */
   current: CurrentAction | null;
   /** File d'attente d'actions. */
-  queue: PendingAction[];
+  queue: QueueEntry[];
   /** Grâce joueur : l'autonomie reste suspendue jusqu'à `timeMinutes`
    *  après une annulation/déplacement joueur — sinon elle reprend la main
    *  immédiatement et le joueur « ne peut plus déplacer » son Sim. */
@@ -93,7 +96,9 @@ export type Command =
   /** Annule UNIQUEMENT l'action en cours — la file continue. */
   | { type: 'cancelCurrentAction'; simId: string }
   /** Retire UNE action de la file (tap sur sa pastille). */
-  | { type: 'removeQueuedAction'; simId: string; objectId: string; actionId: string };
+  | { type: 'removeQueuedAction'; simId: string; objectId: string; actionId: string }
+  /** Retire le déplacement « Go Here » de la file (il n'y en a qu'un). */
+  | { type: 'removeQueuedMove'; simId: string };
 
 export function createInitialState(seed: number, playerName = 'Alex'): GameState {
   const objects = DEFAULT_OBJECTS.map((o) => ({ ...o, use: { ...o.use } }));
@@ -151,30 +156,32 @@ export function apply(state: GameState, cmd: Command): void {
     case 'moveSimTo': {
       const sim = findSim(state, cmd.simId);
       if (!sim) break;
-      // Un déplacement joueur interrompt l'action en cours, mais GARDE la
-      // file : la suite programmée reprend à l'arrivée (l'action en route
-      // est remise en tête de file, pas perdue).
-      if (sim.pending) sim.queue.unshift(sim.pending);
-      sim.current = null;
-      sim.pending = null;
-      sim.path = [];
-      // …et suspend l'autonomie : il ne doit pas reprendre la main
-      // dès le tick suivant (le joueur vient de dire non).
-      sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
+      // « Go Here » type Sims 4 (recherche docs/05 D21) : le déplacement ne
+      // coupe JAMAIS l'action en cours — il rejoint la file et attend son
+      // tour. Un nouveau tap remplace les déplacements déjà en file ; si le
+      // Sim est déjà en route sur un déplacement, on redirige sur place.
+      for (let i = sim.queue.length - 1; i >= 0; i--) {
+        const e = sim.queue[i];
+        if (e && 'move' in e) sim.queue.splice(i, 1);
+      }
       const x = Math.max(-LOT_HALF, Math.min(LOT_HALF, cmd.x));
       const z = Math.max(-LOT_HALF, Math.min(LOT_HALF, cmd.z));
       // Le point exact du tap peut être dans un obstacle : on vise le
       // marchable le plus proche (bord de lot, meuble, arbre…).
       const goal = nearestWalkable(state.nav, x, z);
-      const path = goal ? findPath(state.nav, { x: sim.x, z: sim.z }, goal) : [];
-      if (goal && path.length > 0) {
-        sim.path = path;
-        sim.targetX = goal.x;
-        sim.targetZ = goal.z;
-      } else {
-        sim.targetX = null;
-        sim.targetZ = null;
+      if (!goal) break;
+      if (sim.path.length > 0 && !sim.pending && !sim.current) {
+        // Déjà en route sur un déplacement joueur : on redirige.
+        const path = findPath(state.nav, { x: sim.x, z: sim.z }, goal);
+        if (path.length > 0) {
+          sim.path = path;
+          sim.targetX = goal.x;
+          sim.targetZ = goal.z;
+        }
+        break;
       }
+      sim.queue.push({ move: { x: goal.x, z: goal.z } });
+      pump(state, sim);
       break;
     }
     case 'enqueueAction': {
@@ -212,7 +219,14 @@ export function apply(state: GameState, cmd: Command): void {
     case 'removeQueuedAction': {
       const sim = findSim(state, cmd.simId);
       if (!sim) break;
-      const i = sim.queue.findIndex((q) => q.objectId === cmd.objectId && q.actionId === cmd.actionId);
+      const i = sim.queue.findIndex((q) => !('move' in q) && q.objectId === cmd.objectId && q.actionId === cmd.actionId);
+      if (i >= 0) sim.queue.splice(i, 1);
+      break;
+    }
+    case 'removeQueuedMove': {
+      const sim = findSim(state, cmd.simId);
+      if (!sim) break;
+      const i = sim.queue.findIndex((q) => 'move' in q);
       if (i >= 0) sim.queue.splice(i, 1);
       break;
     }
@@ -230,8 +244,21 @@ function cancelActionsOf(sim: SimState): void {
 
 /** Prend la prochaine action de la file et lance le chemin vers l'objet. */
 function pump(state: GameState, sim: SimState): void {
-  if (sim.current || sim.pending || sim.queue.length === 0) return;
+  // path>0 : un déplacement joueur en cours passe AVANT la suite de la file
+  // (il reprend à l'arrivée via followPath) — jamais rabattu.
+  if (sim.current || sim.pending || sim.path.length > 0 || sim.queue.length === 0) return;
   const next = sim.queue.shift()!;
+  if ('move' in next) {
+    const path = findPath(state.nav, { x: sim.x, z: sim.z }, next.move);
+    if (path.length === 0) {
+      pump(state, sim); // déjà sur place / introuvable : on enchaîne
+      return;
+    }
+    sim.path = path;
+    sim.targetX = next.move.x;
+    sim.targetZ = next.move.z;
+    return;
+  }
   const found = actionFor(state.objects, next.objectId, next.actionId);
   if (!found) {
     pump(state, sim); // action invalide : on enchaîne avec la suivante
