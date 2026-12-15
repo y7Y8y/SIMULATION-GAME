@@ -678,6 +678,13 @@ body {
   align-items: flex-start;
 }
 
+/* Compteur « N en file » en tête de la liste dépliée. */
+.queue-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* Compteur « +N » quand la file dépasse2 en replié (tap = déplier). */
 .q-more {
   font-size: 13px;

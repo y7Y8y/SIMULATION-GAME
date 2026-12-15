@@ -296,7 +296,15 @@ export class Hud {
       this.faceEl.style.setProperty('--face-color', color);
     }
     if (this.traitsEl.textContent === '') {
-      this.traitsEl.textContent = sim.traits.map(traitLabel).join(', ');
+      // Garantie de place :3 traits maximum + « +N » (jamais de mesure,
+      // jamais de débordement —12 traits = « a, b, c +9 » ; le titre
+      // (info-bulle desktop) porte la liste complète).
+      const t = sim.traits;
+      this.traitsEl.textContent =
+        t.length > 3
+          ? `${t.slice(0, 3).map(traitLabel).join(', ')} +${t.length - 3}`
+          : t.map(traitLabel).join(', ');
+      this.traitsEl.title = t.map(traitLabel).join(', ');
     }
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
     if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
@@ -437,6 +445,11 @@ export class Hud {
         // la barre déborde), en colonne dépliée avec tout. Chaque pastille
         // porte SA croix — tap glyphe = info, tap ✕ = retirer (retour7c).
         const list = el('div', 'queue-list');
+        // Dépliée : « N en file » en tête — on voit l'étendue totale,
+        // on fait défiler, on supprime chaque pastille par sa ✕.
+        if (expanded) {
+          list.append(el('div', 'queue-count', `${sim.queue.length} en file`));
+        }
         const limite = expanded ? sim.queue.length : 2;
         for (const q of sim.queue.slice(0, limite)) {
           if ('move' in q) {
