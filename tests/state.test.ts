@@ -168,4 +168,28 @@ describe('GameState : commandes et step', () => {
     step(b, 1);
     expect(findSim(a, 'sim-1')!.x).toBeCloseTo(findSim(b, 'sim-1')!.x, 10);
   });
+
+  it('moveSimTo : sans rien en file, un tap pendant la marche redirige', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 8, z: 4 });
+    expect(sim.path.length).toBeGreaterThan(0);
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: -8, z: -5 });
+    expect(sim.targetX).toBe(-8); // redirection du trajet seul
+    expect(sim.queue).toHaveLength(0);
+  });
+
+  it('moveSimTo : avec une action en file, le tap sol AJOUTE le déplacement', () => {
+    const state = createInitialState(1);
+    const sim = findSim(state, 'sim-1')!;
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: 8, z: 4 });
+    expect(sim.path.length).toBeGreaterThan(0);
+    apply(state, { type: 'enqueueAction', simId: 'sim-1', objectId: 'o-frigo', actionId: 'manger' });
+    expect(sim.queue).toHaveLength(1); // « manger » en file pendant la marche
+    apply(state, { type: 'moveSimTo', simId: 'sim-1', x: -8, z: -5 });
+    // Le trajet en cours continue ; le NOUVEL ordre rejoint la file.
+    expect(sim.queue).toHaveLength(2);
+    expect('move' in sim.queue[1]!).toBe(true);
+    expect(sim.targetX).toBe(8); // pas de redirection
+  });
 });

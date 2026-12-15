@@ -399,3 +399,9 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Compacité** : pastille et horloge à 40 px (was 48), cercle 32, pastilles de file 26, anneaux de besoin 40 px (was 52) — répond à « trop gros » à 390 px.
 - **Toasts explicites** : « En file : … » au tap d'une pastille, « Vitesse : ×N » au cycle de l'horloge — lever l'ambiguïté « le Sim bouge tout seul » (la vitesse se voyait mal).
 - Aucun fichier de simulation touché : autonomie par défaut reste **Moyenne (1)**, `needState` (affichage seul) reste en seuils 35/15.
+
+## D38 — Retour : file de déplacement, taps de la pastille, autonomie (v39)
+- **`moveSimTo` (src/sim/state.ts, 1 condition)** : la redirection du trajet en cours ne s'applique plus que si la file est VIDE — sinon le nouvel « Aller ici » rejoint la file (marche → manger → marche). 2 tests de non-régression ajoutés.
+- **Fuite de taps corrigée** : `.action-pill` n'avait pas `pointer-events: auto` — un tap sur son fond traversait jusqu'au sol (« Aller ici »), d'où le « Sim qui bouge tout seul » au tap de l'UI.
+- **Libellé** : « Alex décide » → **« Alex choisit seul »**, tap = toast d'explication avec le niveau d'autonomie. Cycle d'autonomie : toast décrit l'effet (Basse = seulement si critique / Moyenne = il choisit seul / Haute = il s'amuse tout seul).
+- v39.

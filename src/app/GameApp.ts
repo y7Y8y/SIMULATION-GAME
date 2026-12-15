@@ -23,6 +23,13 @@ import { Hud } from '../ui/hud';
 
 const AUTOSAVE_INTERVAL_MS = 30_000;
 
+/** Ce que change chaque niveau d'autonomie (toast du cycle). */
+const AUTO_TOASTS = [
+  'Autonomie Basse — seulement si critique',
+  'Autonomie Moyenne — il choisit seul',
+  'Autonomie Haute — il s’amuse tout seul',
+] as const;
+
 export class GameApp {
   readonly state: GameState;
   private readonly gameRenderer: GameRenderer;
@@ -124,8 +131,14 @@ export class GameApp {
       apply(this.state, { type: 'setAutonomyLevel', level: niveau });
       this.hud.update(this.state);
       this.requestRender();
-      this.showToast(`Autonomie : ${AUTONOMY_LABELS[niveau]}`, 2200);
+      this.showToast(AUTO_TOASTS[niveau], 2600);
     };
+    // Tap sur « Alex choisit seul » : dire POURQUOI il bouge tout seul.
+    this.hud.onIdleTap = () =>
+      this.showToast(
+        `Sans ordre : Alex choisit selon son autonomie (${AUTONOMY_LABELS[this.state.autonomyLevel]})`,
+        3000,
+      );
     this.hud.onCenterSim = () => {
       this.cameraCtl.centerOnSim();
       this.requestRender();

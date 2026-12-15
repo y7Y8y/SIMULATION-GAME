@@ -558,6 +558,9 @@ body {
    Repliée : action en cours / « Alex décide ». Dépliée (tap) : file +
    autonomie, largeur max 224 px, transition 250 ms (étape 3). */
 .action-pill {
+  /* SANS ceci, un tap sur le fond de la pastille traversait jusqu'au sol
+     = « Aller ici » — le Sim partait « tout seul » au tap de l'UI. */
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -591,11 +594,18 @@ body {
   align-items: flex-start;
 }
 
-/* Rien en cours : le jeu décide (libellé discret,13 px). */
+/* Rien en cours : « Alex choisit seul » — tap = explication (13 px). */
 .action-decide {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
   font-size: 13px;
   color: var(--text-dim);
   white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .action-strip[hidden] {

@@ -204,7 +204,9 @@ export function apply(state: GameState, cmd: Command): void {
       // « Go Here » type Sims 4 (recherche docs/05 D21) : le déplacement ne
       // coupe JAMAIS l'action en cours — il rejoint la file et attend son
       // tour. Un nouveau tap remplace les déplacements déjà en file ; si le
-      // Sim est déjà en route sur un déplacement, on redirige sur place.
+      // Sim est en route sur un déplacement SEUL (file vide), on redirige.
+      // Sinon (ex. « manger » en file) le nouvel ordre REJOINT la file :
+      // marche → manger → marche, chacun à son tour (retour utilisateur).
       for (let i = sim.queue.length - 1; i >= 0; i--) {
         const e = sim.queue[i];
         if (e && 'move' in e) sim.queue.splice(i, 1);
@@ -215,8 +217,8 @@ export function apply(state: GameState, cmd: Command): void {
       // marchable le plus proche (bord de lot, meuble, arbre…).
       const goal = nearestWalkable(state.nav, x, z);
       if (!goal) break;
-      if (sim.path.length > 0 && !sim.pending && !sim.current) {
-        // Déjà en route sur un déplacement joueur : on redirige.
+      if (sim.path.length > 0 && !sim.pending && !sim.current && sim.queue.length === 0) {
+        // En route sur un déplacement seul : on redirige sur place.
         const path = findPath(state.nav, { x: sim.x, z: sim.z }, goal);
         if (path.length > 0) {
           sim.path = path;

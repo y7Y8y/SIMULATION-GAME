@@ -99,6 +99,8 @@ export class Hud {
   onCancelCurrent: (() => void) | null = null;
   /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
   onCurrentTap: (() => void) | null = null;
+  /** Tap sur « Alex choisit seul » : le jeu explique l'autonomie. */
+  onIdleTap: (() => void) | null = null;
   /** Tap sur la pastille (le glyphe) : notification d'info — le retrait
    *  = la croix de la pastille (retour7c). */
   onQueuedTap: ((libelle: string) => void) | null = null;
@@ -454,7 +456,12 @@ export class Hud {
         this.actionLine.append(unit);
         this.currentActionText = text;
       } else {
-        this.actionLine.append(el('div', 'action-decide', 'Alex décide'));
+        const decide = document.createElement('button');
+        decide.type = 'button';
+        decide.className = 'action-decide';
+        decide.textContent = 'Alex choisit seul';
+        decide.addEventListener('click', () => this.onIdleTap?.());
+        this.actionLine.append(decide);
         this.currentActionText = '';
       }
       if (sim.queue.length > 0) {
