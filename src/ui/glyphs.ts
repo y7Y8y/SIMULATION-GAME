@@ -16,6 +16,10 @@ export const GLYPHS: Record<string, string> = {
   deplacement: `<svg ${GLYPH_ATTRS}><path d="M4.5 11.5 11.5 4.5M6.2 4.5h5.3v5.3"/></svg>`,
   eclair: `<svg ${GLYPH_ATTRS}><path d="M9.2 1.8 3.4 9h3.6L6.8 14.2 12.6 7H9z"/></svg>`,
   chat: `<svg ${GLYPH_ATTRS}><path d="M3 4.2h10v6.4H7.4L4.4 13v-2.4H3z"/></svg>`,
+  rire: `<svg ${GLYPH_ATTRS}><circle cx="8" cy="8" r="6"/><path d="M5.4 9.2Q8 11.4 10.6 9.2"/><circle cx="5.9" cy="6.4" r=".55"/><circle cx="10.1" cy="6.4" r=".55"/></svg>`,
+  etoile: `<svg ${GLYPH_ATTRS}><path d="M8 2.2l1.7 3.5 3.9.5-2.8 2.7.7 3.8L8 11.2l-3.5 1.5.7-3.8-2.8-2.7 3.9-.5z"/></svg>`,
+  coeur: `<svg ${GLYPH_ATTRS}><path d="M8 13.2S2.6 10.1 2.6 6.4A2.9 2.9 0 0 1 8 4.8a2.9 2.9 0 0 1 5.4 1.6c0 3.7-5.4 6.8-5.4 6.8z"/></svg>`,
+  fleches: `<svg ${GLYPH_ATTRS}><path d="M5.6 4.4 2.6 7.9l3 3.5M10.4 4.4l3 3.5-3 3.5"/></svg>`,
   plante: `<svg ${GLYPH_ATTRS}><path d="M8 14V8M8 8c0-3 2.2-5.2 5.4-5.2C13.4 5.8 11.2 8 8 8zM8 10.4c0-2.2-1.7-3.8-4.2-3.8C3.8 8.8 5.6 10.4 8 10.4z"/></svg>`,
 };
 

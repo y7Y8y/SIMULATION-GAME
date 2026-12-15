@@ -431,3 +431,10 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - `Household` { id, nomFamille, fonds (20 000), lotId, membres, statut } + `playerHouseholdId` ; `lifeStage` (8 valeurs, défaut adulte) + `naissanceMinutes` dans `SimState`.
 - **SAVE_VERSION 1 → 2** : `deserializeState` accepte désormais v1 et **migre** (foyer reconstitué, âges au défaut, focus = premier Sim) ; version inconnue = refus propre. Test de migration = la vraie sauvegarde iPhone du joueur s'ouvre sans perte.
 - Ordre de la roadmap du joueur appliqué : F1+F2 faits → prochain **R1 social**. Tests **100**.
+
+## D43 — R1 Social vivant : relations, menu social, multitâche (v44)
+- `src/sim/relations.ts` : `Relationship` {amitie, romance} par paire (`pairKey` symétrique), **paliers** (inconnu/connaissance/ami/ami proche/ennemi/partenaire), `SOCIAL_ACTIONS` (discuter, plaisanter, complimenter, câliner, se disputer), `socialDelta` **déterministe** (Sociable ×1.4, humeur joyeuse ×1.2, colère/tendu sur les disputes ×1.3).
+- Commande `socialInteract` : effets bornés −100..100, **invariant une conversation par Sim**, moodlets partagés (source `social:*`,3 h), cooldown120 min. **Multitâche** : `sim.social` chevauche `current` — parler en mangeant, bulle d'icône au-dessus des deux.
+- Autonomie sociale dans `step()` : à portée (3,5 m), pas en route → il va discuter tout seul (test24 h : relation ≥60 = « ami proche »).
+- UI : **tap sur un AUTRE Sim = menu social** (même feuille F5, titre « Léa · ami proche », glyphe par action, toast du delta d'amitié) ; tap sur soi = recentrage ; switch de focus = portrait. Nouveaux glyphes rire/étoile/cœur/flèches.
+- Tests **106**. v44.

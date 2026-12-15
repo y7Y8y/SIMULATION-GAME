@@ -44,7 +44,7 @@ export class SimView {
   private lookTarget = 0;
   /** Bulle de pensée : icône du besoin critique, jamais de texte. */
   private bubble: THREE.Sprite | null = null;
-  private bubbleKey: NeedKey | '' = '';
+  private bubbleKey = '';
   private readonly bubbleTextures = new Map<string, THREE.CanvasTexture>();
 
   constructor(scene: THREE.Scene, sim: SimState, objects: readonly PlacedObject[] = []) {
@@ -348,10 +348,14 @@ export class SimView {
       }
     }
 
-    // — Bulle de pensée : l'icône du besoin critique parle (jamais de
-    // texte, standard permanent). Seuil de besoin rouge =25.
+    // — Bulle : la conversation (R1) prime, sinon l'icône du besoin
+    // critique parle — jamais de texte, standard permanent (rouge =25).
     const critique = worstNeed(sim.besoins);
-    const cle: NeedKey | '' = critique.value < 25 ? critique.key : '';
+    const cle: string = sim.social
+      ? `soc:${sim.social.actionId}`
+      : critique.value < 25
+        ? critique.key
+        : '';
     if (cle !== this.bubbleKey) {
       this.bubbleKey = cle;
       if (cle) {
@@ -376,7 +380,7 @@ export class SimView {
   }
 
   /** Texture de bulle : rond blanc + icône du besoin (glyphes partagés). */
-  private bubbleTexture(key: NeedKey): THREE.CanvasTexture {
+  private bubbleTexture(key: string): THREE.CanvasTexture {
     const cached = this.bubbleTextures.get(key);
     if (cached) return cached;
     const size = 96;
@@ -406,7 +410,7 @@ export class SimView {
     ctx.closePath();
     ctx.fill();
     const tex = new THREE.CanvasTexture(canvas);
-    const interne = GLYPHS[NEED_ICON[key]];
+    const interne = key.startsWith('soc:') ? GLYPHS[key.slice(4)] : GLYPHS[NEED_ICON[key as NeedKey]];
     if (interne) {
       const svg = interne
         .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')

@@ -10,6 +10,7 @@ import {
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
+import { SOCIAL_ACTIONS, getRelation, palier } from '../sim/relations';
 import { saveAutosave } from '../save/db';
 import { detectQuality } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
@@ -189,13 +190,47 @@ export class GameApp {
     let ignored = false;
     while (obj) {
       if (obj.userData.isSim === true) {
-        // Tap sur UN Sim : basculer le focus dessus + recentrer la caméra.
         const id = obj.userData.simId;
-        if (typeof id === 'string' && id !== this.state.focus) {
-          apply(this.state, { type: 'setFocus', simId: id });
-          const nom = this.state.sims.find((s) => s.id === id)?.nom ?? '';
-          this.hud.update(this.state);
-          this.showToast(`Vous suivez ${nom}`, 1600);
+        if (typeof id === 'string') {
+          if (id === this.state.focus) {
+            // Soi-même → recentrer la caméra (comportement d'origine).
+            this.cameraCtl.centerOnSim();
+            this.requestRender();
+            return;
+          }
+          // Un AUTRE Sim → menu social (F5 : même feuille que les objets).
+          const acteur = this.focusSim;
+          const cible = this.state.sims.find((s) => s.id === id);
+          if (!cible) return;
+          this.sheetObjId = null;
+          document.getElementById('app')?.classList.add('sheet-open');
+          const rel = getRelation(this.state.relationships, acteur.id, cible.id);
+          this.hud.showObjectSheet(
+            `${cible.nom} · ${palier(rel)}`,
+            SOCIAL_ACTIONS.map((a) => ({ id: a.id, label: a.label, durationMin: a.duree, icon: a.icon })),
+            (actionId) => {
+              const action = SOCIAL_ACTIONS.find((a) => a.id === actionId);
+              if (!action) return;
+              this.hud.hideObjectSheet();
+              if (acteur.social || cible.social) {
+                this.showToast('Une conversation est déjà en cours', 2200);
+                return;
+              }
+              const avant = getRelation(this.state.relationships, acteur.id, cible.id)?.amitie ?? 0;
+              apply(this.state, {
+                type: 'socialInteract',
+                actorId: acteur.id,
+                targetId: cible.id,
+                actionId,
+              });
+              const apres = getRelation(this.state.relationships, acteur.id, cible.id)?.amitie ?? 0;
+              const d = Math.round(apres - avant);
+              this.hud.update(this.state);
+              this.requestRender();
+              this.showToast(`${action.label} · ${cible.nom} : amitié ${d >= 0 ? '+' : ''}${d}`, 2600);
+            },
+          );
+          return;
         }
         this.cameraCtl.centerOnSim();
         this.requestRender();

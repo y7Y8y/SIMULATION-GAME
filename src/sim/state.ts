@@ -5,6 +5,13 @@ import { advanceClock, initialClock, type ClockState } from './clock';
 import { decayNeeds, initialNeeds, type Needs, addNeed, clampNeed } from './needs';
 import { addMoodlet, dominantEmotion, refreshMood, ACTION_MOODLETS, type Emotion, type Moodlet } from './mood';
 import {
+  EMOTIONS_POSITIVES,
+  SOCIAL_ACTIONS,
+  pairKey,
+  socialDelta,
+  type Relationship,
+} from './relations';
+import {
   DEFAULT_OBJECTS,
   findObjectType,
   findPlaced,
@@ -67,6 +74,14 @@ export interface Household {
   statut: 'joue' | 'simule';
 }
 
+/** Conversation en cours (R1) — chevauche l'action : multitâche. */
+export interface SocialState {
+  actionId: string;
+  autreId: string;
+  remaining: number;
+  total: number;
+}
+
 export interface SimState {
   id: string;
   nom: string;
@@ -83,6 +98,10 @@ export interface SimState {
   moodlets: Moodlet[];
   /** Dérivée — recalculée à chaque step. */
   emotion: Emotion;
+  /** Conversation en cours (R1) — null = seul. */
+  social: SocialState | null;
+  /** Pas de nouvelle autonomie sociale avant cette minute (cooldown). */
+  socialHoldUntil?: number;
   /** Position logique sur le terrain. */
   x: number;
   z: number;
@@ -118,6 +137,8 @@ export interface GameState {
   /** Foyers de la partie (F1) — le joueur est `playerHouseholdId`. */
   households: Household[];
   playerHouseholdId: string;
+  /** Relations par paire, clé `pairKey(a,b)` (R1) — jamais de doublon. */
+  relationships: Record<string, Relationship>;
   /** Objets posés sur le lot (serialisés). */
   objects: PlacedObject[];
   /** Seed du RNG de la partie. */
@@ -140,7 +161,9 @@ export type Command =
   /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
   | { type: 'setAutonomyLevel'; level: 0 | 1 | 2 }
   /** Bascule le Sim focalisé (portrait tapé ou tap sur l'avatar). */
-  | { type: 'setFocus'; simId: string };
+  | { type: 'setFocus'; simId: string }
+  /** Interaction sociale (R1) : acteur → cible, effet sur la paire. */
+  | { type: 'socialInteract'; actorId: string; targetId: string; actionId: string };
 
 /** Apport d'environnement des objets à moins de 7 m (contextuel, M2b). */
 const DECOR_SCORE: Record<string, number> = {
@@ -186,6 +209,7 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       besoins: initialNeeds(),
       moodlets: [],
       emotion: 'bien',
+      social: null,
       x,
       z,
       targetX: null,
@@ -229,6 +253,7 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       },
     ],
     playerHouseholdId: 'foyer-1',
+    relationships: {},
     objects,
     seed,
     nav: buildNav(objects),
@@ -263,6 +288,48 @@ export function apply(state: GameState, cmd: Command): void {
     case 'setFocus':
       if (state.sims.some((s) => s.id === cmd.simId)) state.focus = cmd.simId;
       break;
+    case 'socialInteract': {
+      const acteur = findSim(state, cmd.actorId);
+      const cible = findSim(state, cmd.targetId);
+      const action = SOCIAL_ACTIONS.find((a) => a.id === cmd.actionId);
+      if (!acteur || !cible || !action || acteur.id === cible.id) break;
+      // Invariant R1 : une seule conversation à la fois par Sim.
+      if (acteur.social || cible.social) break;
+      const key = pairKey(acteur.id, cible.id);
+      const rel = state.relationships[key] ?? { amitie: 0, romance: 0 };
+      const d = socialDelta(action, acteur.traits, acteur.emotion);
+      rel.amitie = Math.max(-100, Math.min(100, rel.amitie + d.amitie));
+      rel.romance = Math.max(-100, Math.min(100, rel.romance + d.romance));
+      state.relationships[key] = rel;
+      acteur.social = { actionId: action.id, autreId: cible.id, remaining: action.duree, total: action.duree };
+      cible.social = { actionId: action.id, autreId: acteur.id, remaining: action.duree, total: action.duree };
+      acteur.socialHoldUntil = state.timeMinutes + 120;
+      cible.socialHoldUntil = state.timeMinutes + 120;
+      // Émotions qui se communiquent : moodlet chez les deux (l'acteur d'un
+      // cran moins ; source unique = la nouvelle prise remplace l'ancienne).
+      const joyeux = EMOTIONS_POSITIVES.includes(acteur.emotion);
+      addMoodlet(
+        acteur.moodlets,
+        {
+          emotion: action.mood.emotion,
+          intensity: Math.max(1, action.mood.intensity - 1),
+          source: `social:${action.id}`,
+          expiresAt: state.timeMinutes + 180,
+        },
+        state.timeMinutes,
+      );
+      addMoodlet(
+        cible.moodlets,
+        {
+          emotion: action.mood.emotion,
+          intensity: action.mood.intensity + (joyeux && d.amitie > 0 ? 1 : 0),
+          source: `social:${action.id}`,
+          expiresAt: state.timeMinutes + 180,
+        },
+        state.timeMinutes,
+      );
+      break;
+    }
     case 'moveSimTo': {
       const sim = findSim(state, cmd.simId);
       if (!sim) break;
@@ -389,6 +456,15 @@ export function step(state: GameState, minutes: number): void {
   if (minutes <= 0) return;
   state.timeMinutes += minutes;
   state.clock = advanceClock(state.clock, minutes);
+  // Conversations (R1) : décompte commun AVANT la passe des Sims — sinon un
+  // lancement au milieu de la passe serait décrémenté tout de suite chez la
+  // cible seul (asymétrie, test24 h). Les effets ont été appliqués au lancement.
+  for (const sim of state.sims) {
+    if (sim.social) {
+      sim.social.remaining -= minutes;
+      if (sim.social.remaining <= 0) sim.social = null;
+    }
+  }
   for (const sim of state.sims) {
     decayNeeds(sim.besoins, minutes, sim.traits);
     // Environnement vivant : base + objets décoratifs à moins de 7 m (M2b).
@@ -423,6 +499,18 @@ export function step(state: GameState, minutes: number): void {
       });
       if (auto) {
         apply(state, { type: 'enqueueAction', simId: sim.id, objectId: auto.objectId, actionId: auto.actionId });
+      }
+    }
+
+    // R1 · autonomie sociale : à portée d'un autre Sim, jamais en route →
+    // il va lui parler. Chevauche l'action en cours (multitâche « parler en
+    // mangeant ») ; cooldown120 min évite le bavardage permanent.
+    if (!sim.social && sim.path.length === 0 && state.timeMinutes >= (sim.socialHoldUntil ?? 0)) {
+      const autre = state.sims.find(
+        (s) => s.id !== sim.id && !s.social && Math.hypot(s.x - sim.x, s.z - sim.z) <= 3.5,
+      );
+      if (autre) {
+        apply(state, { type: 'socialInteract', actorId: sim.id, targetId: autre.id, actionId: 'discuter' });
       }
     }
   }

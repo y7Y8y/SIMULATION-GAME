@@ -73,12 +73,19 @@ export function deserializeState(json: string): GameState | null {
     queue: Array.isArray(sim.queue) ? sim.queue : [],
     pending: sim.pending ?? null,
     current: sim.current ?? null,
+    social:
+      sim.social && typeof sim.social.actionId === 'string' && typeof sim.social.remaining === 'number'
+        ? sim.social
+        : null,
   }));
   // Focus (absent des vieilles sauvegarde → premier Sim).
   state.focus =
     typeof s.focus === 'string' && state.sims.some((x) => x.id === s.focus)
       ? s.focus
       : state.sims[0]!.id;
+  // Relations (R1) : objet sain ou vide (l'absence = aucune relation).
+  state.relationships =
+    s.relationships && typeof s.relationships === 'object' ? s.relationships : {};
   // Foyer (F1) : v2 l'hydrate ; v1 le reconstitue à partir des Sims (perte nulle).
   const hhs = Array.isArray(s.households)
     ? s.households.filter((h) => h && typeof h.id === 'string' && Array.isArray(h.membres))
