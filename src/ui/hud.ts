@@ -282,6 +282,7 @@ export class Hud {
       if (t.closest('button')) return;
       actionPill.classList.toggle('expanded');
       if (this.lastState) this.renderActionLine(this.lastState);
+      this.clampSocialCard();
     });
     // Indice replié (4b) : besoin le plus bas + « bientôt » / « urgent ».
     this.hintEl = el('div', 'sim-hint', 'Tout va bien');
@@ -754,8 +755,35 @@ export class Hud {
   private clampSocialCard(): void {
     const card = this.socialCard;
     if (!card) return;
-    const r = card.getBoundingClientRect();
+    let r = card.getBoundingClientRect();
     if (r.width === 0) return;
+    // `top` est un ANCRE : le transform fait translate(-50%, -100%-14px)
+    // (variante .below = +14). rect.top = top + ty — tout décalage doit
+    // passer par là, sinon la carte part d'une hauteur au-dessus.
+    const ty = () => (card!.classList.contains('below') ? 14 : -(r.height + 14));
+    // Jamais par-dessus la pastille d'action dépliée (les noms de la file
+    // passaient dessous — retour « coupés par les cartes ») : on descend
+    // sous elle, ou à droite si le bas est saturé.
+    const pill = this.actionPillEl;
+    if (pill) {
+      const p = pill.getBoundingClientRect();
+      const chevauche =
+        r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
+      if (chevauche) {
+        const bas = p.bottom + 8;
+        if (bas + r.height < window.innerHeight - 8) {
+          card.classList.add('below');
+          card.style.top = `${Math.round(bas - 14)}px`;
+        } else {
+          const droite = Math.round(p.right + 8 + r.width / 2);
+          if (droite + r.width / 2 <= window.innerWidth - 8) {
+            card.style.left = `${droite}px`;
+          }
+        }
+      }
+    }
+    r = card.getBoundingClientRect();
+    if (r.top < 8) card.style.top = `${Math.round(8 - ty())}px`; // jamais coupée en haut
     if (r.left < 8) card.style.left = `${Math.round(8 + r.width / 2)}px`;
     else if (r.right > window.innerWidth - 8) {
       card.style.left = `${Math.round(window.innerWidth - 8 - r.width / 2)}px`;

@@ -13,6 +13,7 @@ import {
 } from './relations';
 import {
   DEFAULT_OBJECTS,
+  HOUSE,
   findObjectType,
   findPlaced,
   type ActionDef,
@@ -41,6 +42,10 @@ const USE_DISTANCE = 0.75;
 // discussion en cours s'arrête des deux côtés. Le spawn (1,6) reste sous
 // TALK : les conversations déjà proches démarrent instantanément.
 const SOCIAL_TALK_DISTANCE = 1.8;
+/** Intérieur de la maison (murs inclus) : on ne converse pas à travers. */
+function dansMaison(x: number, z: number): boolean {
+  return x >= HOUSE.x1 && x <= HOUSE.x2 && z >= HOUSE.z1 && z <= HOUSE.z2;
+}
 const SOCIAL_BREAK_DISTANCE = 2.4;
 
 export interface PendingAction {
@@ -326,7 +331,10 @@ export function apply(state: GameState, cmd: Command): void {
       // À distance : on marche d'abord — relation, moodlets et durée ne
       // sont joués qu'à l'arrivée (retour « il discute de loin ? »).
       const ecart = Math.hypot(acteur.x - cible.x, acteur.z - cible.z);
-      if (ecart > SOCIAL_TALK_DISTANCE) {
+      if (
+        ecart > SOCIAL_TALK_DISTANCE ||
+        dansMaison(acteur.x, acteur.z) !== dansMaison(cible.x, cible.z)
+      ) {
         const path = findPath(state.nav, { x: acteur.x, z: acteur.z }, cible);
         if (path && path.length > 0) {
           acteur.socialPending = { actionId: action.id, targetId: cible.id };
@@ -548,7 +556,10 @@ export function step(state: GameState, minutes: number): void {
       sim.social = null;
       continue;
     }
-    if (Math.hypot(partenaire.x - sim.x, partenaire.z - sim.z) > SOCIAL_BREAK_DISTANCE) {
+    const tropLoin =
+      Math.hypot(partenaire.x - sim.x, partenaire.z - sim.z) > SOCIAL_BREAK_DISTANCE ||
+      dansMaison(partenaire.x, partenaire.z) !== dansMaison(sim.x, sim.z);
+    if (tropLoin) {
       sim.social = null;
       partenaire.social = null;
     }
@@ -676,7 +687,10 @@ function tryStartSocial(state: GameState, sim: SimState): void {
     return;
   }
   const ecart = Math.hypot(sim.x - target.x, sim.z - target.z);
-  if (ecart <= SOCIAL_TALK_DISTANCE) {
+  if (
+    ecart <= SOCIAL_TALK_DISTANCE &&
+    dansMaison(sim.x, sim.z) === dansMaison(target.x, target.z)
+  ) {
     const action = SOCIAL_ACTIONS.find((a) => a.id === pending.actionId);
     sim.socialPending = null;
     if (!action) return;

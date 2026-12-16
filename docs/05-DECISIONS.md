@@ -676,3 +676,37 @@ multiples requis ; l'étape B de `_loin` reste parfois non concluante) — la
 repro tient à la mesure d'écart `_locate` et à la preuve unitaire ; le
 démonstrateur de coupure est illustratif, la preuve déterministe est dans
 `approche.test.ts`.
+
+## D55 — Conversation à travers la maison + carte qui coupait les noms de la file
+**Date :** 2026-12-13 · **Statut :** appliqué (v56)
+
+**Retours joueur (2)** :
+1. « Un dans la maison, l'autre dehors, et ils conversent » — incohérent.
+2. « Les noms des actions sont coupés par les cartes » (file dépliée × carte sociale).
+
+**1 · Maison** (`src/sim/state.ts`) : règle `dansMaison()` (rect `HOUSE`)
+ajoutée aux3 conditions d'approche/de coupure — dedans/dehors = mur entre
+eux, même à1 m : le Sims **marche par la porte** (branche distance) ou la
+discussion **se coupe des deux côtés** (boucle `step`). Écart seul ne
+suffisait pas (mur fin <2,4). Tests `approche.test.ts` +2 (approche par la
+porte à1,2 m ; déduction dedans/dehors <2,4 → coupure) = **120/120**.
+
+**2 · Chevauchement** (`src/ui/hud.ts`) : reproduit et mesuré en360 px —
+pastille dépliée [12,10,179,167] × carte [135,151,188,206] = **1 456 px²**
+de recouvrement, les noms du bas passaient dessous (430 =20 px de marge,
+paysage : carte à y=−43 coupée en haut). `clampSocialCard` étendu :
+**descendre sous la pastille** (variante `.below`, ancre = transform
+−100%−14 px — le clamp doit parler `rect.top`, pas `top` brut ; unité `px`
+obligatoire sinon CSSOM ignore), sinon à droite ; **garde verticale ≥8 px** ;
+re-clamp au dépliage de la pastille. Après correctif en360 : carte
+[135,**185**] (pasteque : pastille.bottom+8), chevauchement **0**, libellés
+non rognés (`scrollWidth == clientWidth`), fiche intacte.
+
+**Vérifications** : TS ✓ ; **120/120** ; build ✓ ; sonde ciblée360
+(`_pastilles.mjs`, ~50 s) : `pastilleXcarte:0` (avant1456) ; captures
+`robe-360.png`, `deplie-carte.png`.
+
+**Méthode (exigence vitesse)** : les scénarios navigateur longs
+(`_loin` ~160 s) sont remplacés pour ce type de retour par des sondes
+ciblées <60 s (1 geometry, 1 mesure, 1 capture) — protocole appliqué dès
+ce tour.

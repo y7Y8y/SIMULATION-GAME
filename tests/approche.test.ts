@@ -70,3 +70,31 @@ describe('conversation à distance', () => {
     expect(a.path).toHaveLength(0);
   });
 });
+
+describe('conversation à travers la maison', () => {
+  it('dedans/dehors à1,2 m : approche par la porte, aucun effet', () => {
+    const state = createInitialState(11, 'Alex', 2);
+    const a = findSim(state, 'sim-1')!;
+    const b = findSim(state, 'sim-2')!;
+    a.x = -6; a.z = -1.8; // devant la porte (dehors)
+    b.x = -6; b.z = -3.0; // dans la maison — écart1,2 <1,8
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
+    expect(a.social).toBeNull();
+    expect(a.socialPending).toEqual({ actionId: 'discuter', targetId: 'sim-2' });
+    expect(a.path.length).toBeGreaterThan(0); // traverse par la porte
+  });
+
+  it('discussion en cours qui passe dedans/dehors (écart <2,4) : coupée', () => {
+    const state = createInitialState(11, 'Alex', 2);
+    const a = findSim(state, 'sim-1')!;
+    const b = findSim(state, 'sim-2')!;
+    a.x = -6; a.z = -1.0; // dehors, devant la porte
+    b.x = -6; b.z = -1.8; // dehors aussi → discussion ok (écart0,8)
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
+    expect(a.social).not.toBeNull();
+    b.z = -3.0; // rentre chez lui (écart2,0 <2,4 mais mur entre)
+    step(state, 1);
+    expect(a.social).toBeNull();
+    expect(b.social).toBeNull();
+  });
+});
