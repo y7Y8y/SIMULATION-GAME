@@ -453,3 +453,11 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - Retour « je comprend rien, y a des + et − » : le toast donne **axe + valeur signée** (`amitié +6 · romance +2`) et le **palier atteint** (`— ami !`) ; tap sur la pastille de conversation = `En conversation : Discuter · Léa — amitié 40 (ami)`.
 - Feuille sociale : ligne d'explication sous les jauges (`Gestes amicaux → amitié · gestes doux → romance · dispute → baisse`).
 - v47.
+
+## D47 — Carte sociale ancrée : les4 défauts visuels corrigés (v48)
+Retour « un formulaire, pas une conversation » + correction proposée par le joueur :
+1. **Feuille plein écran → petite carte ancrée à la tête du Sim** (projection3D → px) : la scène reste visible, tap à l'extérieur ou ✕ = fermer, pas de `sheet-open`. La carte reste ouverte après un geste → on voit la réaction.
+2. **4 onglets d'icônes par famille** (amical / drôle / romantique / méchant, `CATEGORIES`), **3 interactions max** (testé), plus de durées ni de phrase de règles dans la carte.
+3. **Barres à zéro central** : remplissage depuis le milieu (à0 = vide), repère au centre — fini « à moitié pleine ».
+4. **Réaction visible** : +/− qui clignote sur la barre (`rel-delta`), visage de l'autre Sim recalculé **immédiatement** au lancement (`refreshMood` dans `socialInteract`), bulle d'icône dans la scène. **La cible réceptionne** : mauvaise humeur ×0.7, bonne ×1.15, Sociable ×1.2, Nerveux encaisse les disputes ×1.3 (tests).
+- Cadran social : plus de « · palier » visible — **cadenas sans texte** (info-bulle desktop). Feuille objet = revenue à son usage simple. Tests **109**. v48.

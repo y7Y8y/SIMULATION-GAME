@@ -13,7 +13,8 @@ import { traitLabel } from '../sim/traits';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { GLYPHS, NEED_ICON } from './glyphs';
 import { EMOTION_COLORS, EMOTION_LABELS, faceSvg } from './emotionStyle';
-import { SOCIAL_ACTIONS } from '../sim/relations';
+import { CATEGORIES, SOCIAL_ACTIONS, actionDebloquee } from '../sim/relations';
+import type { Emotion } from '../sim/mood';
 
 /** Clé de signature dédiée à la ligne d'indice (4b) dans lastNeeds. */
 const HINT_SIG = '__indice';
@@ -67,15 +68,18 @@ export interface ActionChoice {
   durationMin: number;
   /** Clé de glyphe (GLYPHS) — jamais un emoji. */
   icon?: string | undefined;
-  /** Palier requis non atteint : bouton désactivé (R1). */
-  verrou?: boolean;
 }
 
-/** Jauge de relation affichée en tête de la feuille sociale (R1). */
-export interface Jauge {
-  label: string;
-  valeur: number; // −100 à 100
-  axe: 'amitie' | 'romance';
+/** Petite carte sociale ancrée au Sim (retour : la scène reste visible). */
+export interface SocialCardOpts {
+  /** Position écran (px) de la tête du Sim — ancre de la carte. */
+  anchor: { x: number; y: number };
+  target: { id: string; nom: string; emotion: Emotion };
+  palier: string;
+  rel: { amitie: number; romance: number };
+  /** Delta du dernier geste — s'affiche en +/− sur les barres. */
+  delta: { amitie: number; romance: number } | null;
+  onPick: (actionId: string) => void;
 }
 
 export class Hud {
@@ -102,6 +106,10 @@ export class Hud {
   private readonly faceCount: HTMLElement;
   /** Dernier Sim focalisé : toute bascule rejoue le bloc Sim complet. */
   private lastFocus = '';
+  private socialCard: HTMLElement | null = null;
+  private socialBackdrop: HTMLElement | null = null;
+  private socialOpts: SocialCardOpts | null = null;
+  private socialTab = 'amical';
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
@@ -578,49 +586,139 @@ export class Hud {
     }
   }
 
+  // ------------------------------------------------------- carte sociale (R1)
+
+  /** Petite carte ancrée au Sim : visage, barres lisibles, onglets par
+   *  famille,3 actions max — la scène reste visible autour. */
+  showSocialCard(opts: SocialCardOpts): void {
+    if (this.socialOpts?.target.id !== opts.target.id) this.socialTab = 'amical';
+    this.socialOpts = opts;
+    const host = this.objectSheet.parentElement ?? document.body;
+    if (!this.socialBackdrop) {
+      this.socialBackdrop = el('div', 'social-backdrop');
+      this.socialBackdrop.addEventListener('click', () => this.hideSocialCard());
+      host.append(this.socialBackdrop);
+    }
+    if (!this.socialCard) {
+      this.socialCard = el('div', 'social-card');
+      host.append(this.socialCard);
+    }
+    this.renderSocialCard();
+  }
+
+  hideSocialCard(): void {
+    this.socialOpts = null;
+    this.socialCard?.remove();
+    this.socialBackdrop?.remove();
+    this.socialCard = null;
+    this.socialBackdrop = null;
+  }
+
+  private renderSocialCard(): void {
+    const o = this.socialOpts;
+    const card = this.socialCard;
+    if (!o || !card) return;
+    card.innerHTML = '';
+    // Tête : visage de l'autre Sim (il réagit — émotion du moment) + palier.
+    const head = el('div', 'sc-head');
+    const face = el('span', 'sc-face');
+    face.innerHTML = faceSvg(o.target.emotion);
+    face.style.setProperty('--face-color', EMOTION_COLORS[o.target.emotion]);
+    const idb = el('div', 'sc-id');
+    idb.append(el('span', 'sc-nom', o.target.nom), el('span', 'sc-palier', o.palier));
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'sc-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.hideSocialCard());
+    head.append(face, idb, close);
+    card.append(head);
+    // Barres : zéro AU CENTRE — à0 la barre est vide (retour : plus de
+    // « à moitié pleine »). Le +/− du dernier geste clignote à droite.
+    const bars = el('div', 'rel-bars');
+    const axes = [
+      { label: 'Amitié', valeur: o.rel.amitie, axe: 'amitie' as const },
+      { label: 'Romance', valeur: o.rel.romance, axe: 'romance' as const },
+    ];
+    for (const j of axes) {
+      const row = el('div', 'rel-bar');
+      row.append(el('span', 'rel-label', j.label));
+      const track = el('div', 'rel-track');
+      const fill = el('div', 'rel-fill');
+      const pct = Math.abs(j.valeur) / 2;
+      fill.style.left = j.valeur >= 0 ? '50%' : `${50 - pct}%`;
+      fill.style.width = `${pct}%`;
+      fill.dataset.axe = j.axe;
+      track.append(fill);
+      row.append(track);
+      row.append(el('span', 'rel-val', j.valeur > 0 ? `+${j.valeur}` : String(j.valeur)));
+      const d = o.delta ? o.delta[j.axe] : 0;
+      if (d) {
+        const chip = el('span', 'rel-delta', d > 0 ? `+${d}` : String(d));
+        row.append(chip);
+        window.setTimeout(() => chip.remove(), 1600);
+      }
+      bars.append(row);
+    }
+    card.append(bars);
+    // Onglets : une icône par famille (TS4 : amical / drôle / romantique /
+    // méchant) — pas de phrase de règles, on découvre en jouant.
+    const tabs = el('div', 'sc-tabs');
+    for (const c of CATEGORIES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = c.id === this.socialTab ? 'sc-tab on' : 'sc-tab';
+      b.innerHTML = GLYPHS[c.icon] ?? '';
+      b.title = c.label;
+      b.setAttribute('aria-label', c.label);
+      b.addEventListener('click', () => {
+        this.socialTab = c.id;
+        this.renderSocialCard();
+      });
+      tabs.append(b);
+    }
+    card.append(tabs);
+    // Actions de l'onglet : cadenas SANS texte si verrouillé (le palier
+    // reste dans l'info-bulle desktop uniquement).
+    const list = el('div', 'sc-actions');
+    const actions = SOCIAL_ACTIONS.filter((a) => a.categorie === this.socialTab);
+    for (const a of actions) {
+      const requis = actionDebloquee(a.id, o.rel);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = requis ? 'sc-action locked' : 'sc-action';
+      const g = el('span', 'sc-ic');
+      g.innerHTML = GLYPHS[requis ? 'cadenas' : a.icon] ?? '';
+      b.append(g, el('span', '', a.label));
+      if (requis) {
+        b.disabled = true;
+        b.title = `Se débloque au palier « ${requis} »`;
+      } else {
+        b.addEventListener('click', () => o.onPick(a.id));
+      }
+      list.append(b);
+    }
+    card.append(list);
+    // Ancrage : au-dessus de la tête ; sous le haut si ça déborde ; bords.
+    card.style.left = `${o.anchor.x}px`;
+    card.style.top = `${o.anchor.y}px`;
+    card.classList.remove('below');
+    const r = card.getBoundingClientRect();
+    if (r.top < 8) card.classList.add('below');
+    if (r.left < 8) card.style.left = '16px';
+    if (r.right > window.innerWidth - 8) card.style.left = `${window.innerWidth - 16}px`;
+  }
+
   // ------------------------------------------------------- feuille objet
 
-  showObjectSheet(
-    name: string,
-    actions: ActionChoice[],
-    onPick: (actionId: string) => void,
-    jauges?: readonly Jauge[],
-  ): void {
+  showObjectSheet(name: string, actions: ActionChoice[], onPick: (actionId: string) => void): void {
     this.objectSheetName.textContent = name;
     this.objectSheetList.innerHTML = '';
-    // Jauges de relation (R1) : deux barres −100..100 au-dessus des actions.
-    if (jauges && jauges.length > 0) {
-      const bars = el('div', 'rel-bars');
-      for (const j of jauges) {
-        const row = el('div', 'rel-bar');
-        row.append(el('span', 'rel-label', j.label));
-        const track = el('div', 'rel-track');
-        const fill = el('div', 'rel-fill');
-        fill.style.width = `${Math.round(((j.valeur + 100) / 200) * 100)}%`;
-        fill.dataset.axe = j.axe;
-        track.append(fill);
-        row.append(track);
-        row.append(el('span', 'rel-val', j.valeur > 0 ? `+${j.valeur}` : String(j.valeur)));
-        bars.append(row);
-      }
-      this.objectSheetList.append(bars);
-      // Ligne de compréhension : quel geste fait bouger quelle barre.
-      this.objectSheetList.append(
-        el(
-          'div',
-          'rel-hint',
-          'Gestes amicaux → amitié · gestes doux → romance · dispute → baisse',
-        ),
-      );
-    }
     for (const action of actions) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = action.verrou ? 'object-action locked' : 'object-action';
-      if (action.verrou) {
-        btn.disabled = true;
-        btn.title = 'Verrouillé — la relation doit grandir';
-      }
+      btn.className = 'object-action';
       const dur = action.durationMin > 0 ? `${action.durationMin} min` : 'immédiat';
       const left = el('span', 'oa-left', '');
       const glyph = action.icon ? GLYPHS[action.icon] : undefined;

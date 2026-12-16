@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apply, createInitialState, findSim, step } from '../src/sim/state';
 import {
+  CATEGORIES,
   SOCIAL_ACTIONS,
   actionDebloquee,
   getRelation,
@@ -80,6 +81,25 @@ describe('R1 · relations', () => {
     expect(actionDebloquee('caliner', { amitie: 10, romance: 0 })).toBe('ami');
     expect(actionDebloquee('caliner', { amitie: 35, romance: 0 })).toBeNull();
     expect(actionDebloquee('caliner', { amitie: 0, romance: 35 })).toBeNull();
+  });
+
+  it('la cible réceptionne : humeur et traits de l’autre changent l’issue', () => {
+    expect(socialDelta(discuter, [], 'ennuyeux').amitie).toBe(6); // sans info cible
+    expect(socialDelta(discuter, [], 'ennuyeux', [], 'triste').amitie).toBe(4); // ×0.7
+    expect(socialDelta(discuter, [], 'ennuyeux', [], 'bien').amitie).toBe(7); // ×1.15
+    expect(socialDelta(discuter, [], 'ennuyeux', ['sociable'], 'ennuyeux').amitie).toBe(7); // ×1.2
+    const dispute = SOCIAL_ACTIONS.find((a) => a.id === 'seDisputer')!;
+    expect(socialDelta(dispute, [], 'ennuyeux', ['nerveux'], 'ennuyeux').amitie).toBe(-18); // ×1.3
+  });
+
+  it('catégories : les5 actions rangées en4 familles,3 max par onglet', () => {
+    expect(CATEGORIES.map((c) => c.id)).toEqual(['amical', 'drole', 'romantique', 'mechant']);
+    for (const c of CATEGORIES) {
+      const n = SOCIAL_ACTIONS.filter((a) => a.categorie === c.id).length;
+      expect(n).toBeGreaterThanOrEqual(1);
+      expect(n).toBeLessThanOrEqual(3);
+    }
+    expect(SOCIAL_ACTIONS.every((a) => CATEGORIES.some((c) => c.id === a.categorie))).toBe(true);
   });
 
   it('24 h simulées : ils s’abordent seuls et la relation évolue cohéremment', () => {

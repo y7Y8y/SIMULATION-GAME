@@ -297,7 +297,7 @@ export function apply(state: GameState, cmd: Command): void {
       if (acteur.social || cible.social) break;
       const key = pairKey(acteur.id, cible.id);
       const rel = state.relationships[key] ?? { amitie: 0, romance: 0 };
-      const d = socialDelta(action, acteur.traits, acteur.emotion);
+      const d = socialDelta(action, acteur.traits, acteur.emotion, cible.traits, cible.emotion);
       rel.amitie = Math.max(-100, Math.min(100, rel.amitie + d.amitie));
       rel.romance = Math.max(-100, Math.min(100, rel.romance + d.romance));
       state.relationships[key] = rel;
@@ -328,6 +328,10 @@ export function apply(state: GameState, cmd: Command): void {
         },
         state.timeMinutes,
       );
+      // Réaction visible immédiate : l'émotion des DEUX se recalcule tout de
+      // suite (visage HUD, plumbob et carte sociale changent d'un coup).
+      acteur.emotion = refreshMood(acteur.besoins, acteur.moodlets, state.timeMinutes);
+      cible.emotion = refreshMood(cible.besoins, cible.moodlets, state.timeMinutes);
       break;
     }
     case 'moveSimTo': {

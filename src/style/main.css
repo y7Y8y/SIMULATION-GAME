@@ -788,6 +788,7 @@ body {
 }
 
 .rel-track {
+  position: relative;
   flex: 1;
   height: 4px;
   border-radius: 2px;
@@ -795,7 +796,20 @@ body {
   overflow: hidden;
 }
 
+/* Zéro au centre : à0 la barre est VIDE (retour : plus « à moitié pleine »). */
+.rel-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .rel-fill {
+  position: absolute;
+  top: 0;
   height: 100%;
   border-radius: 2px;
 }
@@ -815,21 +829,155 @@ body {
   color: var(--text);
 }
 
-/* Ligne de compréhension sous les jauges (feuille sociale). */
-.rel-hint {
+/* ── Carte sociale ancrée au Sim (retour : petite carte, scène visible) ── */
+.social-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: transparent;
+}
+
+.social-card {
+  position: fixed;
+  z-index: 5;
+  width: 216px;
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transform: translate(-50%, calc(-100% - 14px));
+  pointer-events: auto;
+}
+
+.social-card.below {
+  transform: translate(-50%, 14px);
+}
+
+.sc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sc-face {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.sc-id {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-nom {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sc-palier {
   font-size: 13px;
   color: var(--text-dim);
-  line-height: 1.35;
-  padding: 0 2px 8px;
 }
 
-/* Interaction verrouillée par le palier : visible mais inactive. */
-.object-action.locked {
+.sc-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px;
+  pointer-events: auto;
+}
+
+.sc-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.sc-tab {
+  width: 40px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sc-tab.on {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.sc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: left;
+}
+
+.sc-action.locked {
   opacity: 0.45;
+  cursor: default;
 }
 
-.object-action.locked:disabled {
-  cursor: default;
+.sc-ic {
+  display: grid;
+  place-items: center;
+}
+
+/* +/− du dernier geste : clignote sur la barre puis disparaît. */
+.rel-delta {
+  font-size: 13px;
+  color: var(--text);
+  animation: sc-pop 1.6s ease forwards;
+}
+
+@keyframes sc-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 /* Pastille cercle d'une action en attente — glyphe seul (type Sims 4). */

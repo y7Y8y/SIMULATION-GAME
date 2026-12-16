@@ -10,7 +10,7 @@ import {
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
-import { SOCIAL_ACTIONS, actionDebloquee, getRelation, palier } from '../sim/relations';
+import { SOCIAL_ACTIONS, getRelation, palier } from '../sim/relations';
 import { saveAutosave } from '../save/db';
 import { detectQuality } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
@@ -173,6 +173,7 @@ export class GameApp {
   private handleTap(nx: number, ny: number): void {
     this.hideToast();
     this.hud.hideObjectSheet();
+    this.hud.hideSocialCard();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
     const targets = [...this.lot.tapTargets(this.cutActive), ...this.simViews.map((v) => v.group)];
@@ -205,63 +206,65 @@ export class GameApp {
             this.requestRender();
             return;
           }
-          // Un AUTRE Sim → menu social (F5 : même feuille que les objets).
+          // Un AUTRE Sim → PETITE CARTE ANCRÉE (retour : la scène reste
+          // visible, on voit l'interaction se jouer).
           const acteur = this.focusSim;
           const cible = this.state.sims.find((s) => s.id === id);
           if (!cible) return;
           this.sheetObjId = null;
-          document.getElementById('app')?.classList.add('sheet-open');
-          const rel = getRelation(this.state.relationships, acteur.id, cible.id);
-          this.hud.showObjectSheet(
-            `${cible.nom} · ${palier(rel)}`,
-            SOCIAL_ACTIONS.map((a) => {
-              const requis = actionDebloquee(a.id, rel);
-              return {
-                id: a.id,
-                label: requis ? `${a.label} · ${requis}` : a.label,
-                durationMin: a.duree,
-                icon: requis ? 'cadenas' : a.icon,
-                verrou: requis !== null,
-              };
-            }),
-            (actionId) => {
-              const action = SOCIAL_ACTIONS.find((a) => a.id === actionId);
-              if (!action) return;
-              this.hud.hideObjectSheet();
-              if (acteur.social || cible.social) {
-                this.showToast('Une conversation est déjà en cours', 2200);
-                return;
-              }
-              const relAvant = getRelation(this.state.relationships, acteur.id, cible.id);
-              apply(this.state, {
-                type: 'socialInteract',
-                actorId: acteur.id,
-                targetId: cible.id,
-                actionId,
-              });
-              const relApres = getRelation(this.state.relationships, acteur.id, cible.id);
-              // Retour auto-explicite : axe + valeur signée + palier atteint
-              // (« +6 » tout seul ne veut rien dire — retour utilisateur).
-              const dA = Math.round((relApres?.amitie ?? 0) - (relAvant?.amitie ?? 0));
-              const dR = Math.round((relApres?.romance ?? 0) - (relAvant?.romance ?? 0));
-              const parties: string[] = [];
-              if (dA !== 0) parties.push(`amitié ${dA > 0 ? '+' : ''}${dA}`);
-              if (dR !== 0) parties.push(`romance ${dR > 0 ? '+' : ''}${dR}`);
-              const pAv = palier(relAvant);
-              const pAp = palier(relApres);
-              const fin = pAp !== pAv ? ` — ${pAp} !` : '';
-              this.hud.update(this.state);
-              this.requestRender();
-              this.showToast(
-                `${action.label} · ${cible.nom} : ${parties.join(' · ') || 'sans effet'}${fin}`,
-                2800,
-              );
-            },
-            [
-              { label: 'Amitié', valeur: Math.round(rel?.amitie ?? 0), axe: 'amitie' as const },
-              { label: 'Romance', valeur: Math.round(rel?.romance ?? 0), axe: 'romance' as const },
-            ],
-          );
+          const ouvrir = (delta: { amitie: number; romance: number } | null) => {
+            const rel = getRelation(this.state.relationships, acteur.id, cible.id);
+            // Tête du Sim projetée à l'écran = ancre de la carte.
+            const head = new THREE.Vector3(cible.x, 2.1, cible.z).project(this.gameRenderer.camera);
+            const anchor =
+              head.z < 1
+                ? {
+                    x: Math.round((head.x * 0.5 + 0.5) * window.innerWidth),
+                    y: Math.round((-head.y * 0.5 + 0.5) * window.innerHeight),
+                  }
+                : { x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 2) };
+            this.hud.showSocialCard({
+              anchor,
+              target: { id: cible.id, nom: cible.nom, emotion: cible.emotion },
+              palier: palier(rel),
+              rel: rel ?? { amitie: 0, romance: 0 },
+              delta,
+              onPick: (actionId) => {
+                const action = SOCIAL_ACTIONS.find((a) => a.id === actionId);
+                if (!action) return;
+                if (acteur.social || cible.social) {
+                  this.showToast('Une conversation est déjà en cours', 2200);
+                  return;
+                }
+                const relAvant = getRelation(this.state.relationships, acteur.id, cible.id);
+                apply(this.state, {
+                  type: 'socialInteract',
+                  actorId: acteur.id,
+                  targetId: cible.id,
+                  actionId,
+                });
+                const relApres = getRelation(this.state.relationships, acteur.id, cible.id);
+                // Retour auto-explicite : axe + valeur signée + palier.
+                const dA = Math.round((relApres?.amitie ?? 0) - (relAvant?.amitie ?? 0));
+                const dR = Math.round((relApres?.romance ?? 0) - (relAvant?.romance ?? 0));
+                const parties: string[] = [];
+                if (dA !== 0) parties.push(`amitié ${dA > 0 ? '+' : ''}${dA}`);
+                if (dR !== 0) parties.push(`romance ${dR > 0 ? '+' : ''}${dR}`);
+                const pAp = palier(relApres);
+                const fin = pAp !== palier(relAvant) ? ` — ${pAp} !` : '';
+                this.hud.update(this.state);
+                this.requestRender();
+                this.showToast(
+                  `${action.label} · ${cible.nom} : ${parties.join(' · ') || 'sans effet'}${fin}`,
+                  2800,
+                );
+                // La carte reste ouverte : on VOIT le +/− sur les barres et
+                // le visage changer (réaction visible).
+                ouvrir({ amitie: dA, romance: dR });
+              },
+            });
+          };
+          ouvrir(null);
           return;
         }
         this.cameraCtl.centerOnSim();

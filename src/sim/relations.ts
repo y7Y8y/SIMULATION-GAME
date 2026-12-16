@@ -35,12 +35,23 @@ export function palier(r: Relationship | undefined): Palier {
   return 'connaissance';
 }
 
+/** Familles d'interactions (TS4 : amical / drôle / romantique / méchant). */
+export type SocialCategorie = 'amical' | 'drole' | 'romantique' | 'mechant';
+
+export const CATEGORIES: readonly { id: SocialCategorie; label: string; icon: string }[] = [
+  { id: 'amical', label: 'Amical', icon: 'chat' },
+  { id: 'drole', label: 'Drôle', icon: 'rire' },
+  { id: 'romantique', label: 'Romantique', icon: 'coeur' },
+  { id: 'mechant', label: 'Méchant', icon: 'fleches' },
+];
+
 /** Interaction sociale : durée en minutes de jeu, effets sur la paire. */
 export interface SocialAction {
   id: string;
   label: string;
   /** Clé de glyphe (GLYPHS) — jamais un emoji. */
   icon: string;
+  categorie: SocialCategorie;
   duree: number;
   amitie: number;
   romance: number;
@@ -49,11 +60,11 @@ export interface SocialAction {
 }
 
 export const SOCIAL_ACTIONS: SocialAction[] = [
-  { id: 'discuter', label: 'Discuter', icon: 'chat', duree: 25, amitie: 6, romance: 0, mood: { emotion: 'bien', intensity: 2 } },
-  { id: 'plaisanter', label: 'Plaisanter', icon: 'rire', duree: 20, amitie: 8, romance: 2, mood: { emotion: 'joueux', intensity: 3 } },
-  { id: 'complimenter', label: 'Complimenter', icon: 'etoile', duree: 15, amitie: 10, romance: 4, mood: { emotion: 'confiant', intensity: 3 } },
-  { id: 'caliner', label: 'Câliner', icon: 'coeur', duree: 15, amitie: 5, romance: 12, mood: { emotion: 'content', intensity: 4 } },
-  { id: 'seDisputer', label: 'Se disputer', icon: 'fleches', duree: 20, amitie: -14, romance: -6, mood: { emotion: 'colere', intensity: 4 } },
+  { id: 'discuter', label: 'Discuter', icon: 'chat', categorie: 'amical', duree: 25, amitie: 6, romance: 0, mood: { emotion: 'bien', intensity: 2 } },
+  { id: 'complimenter', label: 'Complimenter', icon: 'etoile', categorie: 'amical', duree: 15, amitie: 10, romance: 4, mood: { emotion: 'confiant', intensity: 3 } },
+  { id: 'plaisanter', label: 'Plaisanter', icon: 'rire', categorie: 'drole', duree: 20, amitie: 8, romance: 2, mood: { emotion: 'joueux', intensity: 3 } },
+  { id: 'caliner', label: 'Câliner', icon: 'coeur', categorie: 'romantique', duree: 15, amitie: 5, romance: 12, mood: { emotion: 'content', intensity: 4 } },
+  { id: 'seDisputer', label: 'Se disputer', icon: 'fleches', categorie: 'mechant', duree: 20, amitie: -14, romance: -6, mood: { emotion: 'colere', intensity: 4 } },
 ];
 
 /** Émotions positives : un Sim joyeux rehausse ceux qu'il approche. */
@@ -87,11 +98,18 @@ export function actionDebloquee(actionId: string, rel: Relationship | undefined)
   return null; // discuter, plaisanter, se disputer : toujours ouverts
 }
 
-/** Issue pondérée (déterministe) : traits + humeur de l'acteur. */
+/** Émotions négatives : la cible de mauvaise humeur encaisse moins bien. */
+const NEGATIVES: ReadonlySet<Emotion> = new Set<Emotion>(['colere', 'triste', 'tendu', 'malaise']);
+
+/** Issue pondérée (déterministe) : traits + humeur de l'ACTEUR, puis
+ *  réception par la CIBLE (« une réaction qui dépend de l'humeur et des
+ *  traits de l'autre Sim » — retour joueur). */
 export function socialDelta(
   action: SocialAction,
   traits: readonly string[],
   emotion: Emotion,
+  cibleTraits?: readonly string[],
+  cibleEmotion?: Emotion,
 ): { amitie: number; romance: number } {
   let mA = 1;
   let mR = 1;
@@ -101,5 +119,13 @@ export function socialDelta(
   }
   if (action.amitie > 0 && POSITIVES.has(emotion)) mA *= 1.2;
   if (action.amitie < 0 && (emotion === 'colere' || emotion === 'tendu')) mA *= 1.3;
+  // Réception par l'autre : de mauvaise humeur = ça passe moins ; de bonne
+  // humeur = ça prend mieux ; Sociable reçoit tout bien ; Nerveux s'fâche.
+  if (cibleEmotion && action.amitie > 0) {
+    if (NEGATIVES.has(cibleEmotion)) mA *= 0.7;
+    else if (POSITIVES.has(cibleEmotion)) mA *= 1.15;
+  }
+  if (cibleTraits?.includes('sociable') && action.amitie > 0) mA *= 1.2;
+  if (cibleTraits?.includes('nerveux') && action.amitie < 0) mA *= 1.3;
   return { amitie: Math.round(action.amitie * mA), romance: Math.round(action.romance * mR) };
 }
