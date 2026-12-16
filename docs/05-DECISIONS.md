@@ -602,3 +602,38 @@ visibles et +7, on peut supprimer 5 ».
   pas un bug ; le mécanisme ✕ est exact au clic.
 
 Tests **113**.
+
+## D53 — Retours 16/12 (barre +N, glyphes conversation) : taps tactiles
+## réparés, inventaire glyphes prouvé (v54)
+
+**Signalements** : « pourquoi la barre affiche +2 +3 [au lieu de] voir les
+tâches pour les supprimer ? » + « pourquoi la conversation n'a pas de
+glyphe simple comme manger/apprendre/ordinateur ? »
+
+### Q1 — Vrai bug : le TAP sur la pastille était MORT sur mobile
+`camera.ts` annule les taps hors zones UI (`preventDefault` au touchstart,
+geste caméra) or `UI_SELECTOR` ne couvrait **ni `.action-pill` (donc `+N`
+en span ni le fond), ni `.sim-grab` (poignée de fiche), ni `.need-row`
+(anneaux), ni `.social-backdrop`** → clics annulés : impossible de déplier
+la barre, la fiche, de lire un besoin, de fermer la carte au tap (✕ restait
+le seul recours). Preuve avant : `.tap()` sur `+N` → `expanded:0` alors que
+`.click()` → `1`. Correctif : les4 zones ajoutées au sélecteur.
+**7 tests tactiles PASS** (`_tapfix.mjs`) : +N déplie, fond replie,
+poignée → fiche (8 besoins), anneau → bulle de valeur, backdrop → ferme,
+tap sur Sim → carte (pipeline caméra intact), 0 erreur JS.
+Réponse design : « 2 pastilles + N » = la règle du joueur lui-même
+(retour #5, espace écran) ; tap sur la barre = liste complète avec ✕ —
+désormais réellement tactile.
+
+### Q2 — La conversation A un glyphe simple (bulle 💬) partout
+Inventaire prouvé : carte sociale (5 boutons = 1 SVG chacun, 4 onglets
+= `audit3-carte`), capsules barre, anneau **Social** de la fiche
+(`audit3-besoins`, 8/8 anneaux = 2 SVG), bulle au-dessus des Sims =
+**icône sombre dans la bulle blanche** (mécanisme SVG→canvas mesuré :
+370 px noirs ; capture `_bulle-purple/blue`). La bulle VIDE des captures
+joueur = **build antérieur v51** (correctif « bulles sociales réparées »
+livré en v51, onglet jamais rechargé — même cause que la barre rognée).
+Précision : `<>` en file = « Se disputer » (deux chevrons), pas un
+ordinateur ; aucune action « apprendre/ordinateur » n'existe dans le jeu.
+
+Tests **113**.
