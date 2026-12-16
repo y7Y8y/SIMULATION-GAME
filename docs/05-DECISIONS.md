@@ -494,3 +494,34 @@ file que la barre d'actions.
   ré-écrit) ; versions acceptées {1, 2, 3} — jamais de bump sans migration.
 - Tests : file réécrite (entrée `{social}` + déclenchement à la libération) +
   test de migration v2 → v3. Tests **111**.
+
+## D50 — Refonte barre d'action : anatomie unique + bulles réparées (v51)
+
+**Retour joueur** (capture) : « R1 a des gros problèmes — barre d'action haut
+gauche, bug des glyphes et messages — mieux vaut refaire de zéro ».
+
+Diagnostic ligne par ligne :
+
+1. **Bulles vides au-dessus des Sims** (« messages ») : la texture parlait
+   `GLYPHS[actionId]` (ex. `plaisanter`) — **cette clé n'existe pas** (seules
+   les clés d'icônes existent : `rire`, `chat`…). Résultat : bulle blanche
+   sans contenu, pour CHAQUE membre de la conversation. Fix : résolution par
+   `SOCIAL_ACTIONS[].icon` (repli `chat`).
+2. **Doublon** : la discussion en file apparaissait EN PLUS sur le « +N » de
+   la chip ET en pastille dans la file (régression du merge v50). Fix : le
+   « +N » superposé disparaît ; la file est la seule source des en-attente.
+3. **« Tom +1 » accolé** : compteur collé au libellé, illisible comme un
+   message. Fix : supprimé (voir 2).
+4. **✕ badge posée sur le glyphe** (disque 24 px, ✕ 14 px en débord) : rendu
+   « pas maîtrisé ». Fix : ✕ = segment réel de la capsule, séparé par un
+   filet, hit-area propre.
+5. **Anarchie des formes** : anneau nu, disque nu, chip à part — trois
+   anatomies. Fix : **UNE anatomie** pour toute la barre —
+   `[disque glyphe 14 px centré][libellé éventuel][✕ segment]`, glyphe
+   toujours à la même taille, largeur max `min(64vw, 264px)` repliée /
+   `min(78vw, 292px)` dépliée.
+
+Comportements intacts : signature de cache (`queueKey`/`soc`/pliage),
+cercle de progression, tap glyphe = info, ✕ = retirer/annuler, max 2 en
+replié + « +N », libellé complet en déplié, « N en file » en tête,
+aucun libellé d'inactivité. Tests **111**.

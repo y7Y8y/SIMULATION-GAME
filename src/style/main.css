@@ -612,14 +612,14 @@ body {
   height: 36px;
   min-width: 0;
   padding: 3px 7px;
-  max-width: 200px;
+  max-width: min(64vw, 264px);
   overflow: hidden;
   cursor: pointer;
   transition: max-width 0.25s ease;
 }
 
 .action-pill.expanded {
-  max-width: 224px;
+  max-width: min(78vw, 292px);
   height: auto;
   padding: 5px 7px;
 }
@@ -630,6 +630,7 @@ body {
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .action-pill.expanded .action-strip {
@@ -645,59 +646,102 @@ body {
   transition: stroke-dashoffset 0.2s linear;
 }
 
-.action-glyph {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--text);
-}
-
-/* Cercle de l'action en cours : anneau + glyphe — tap = le jeu dit ce
-   qui se fait ; le ✕ (badge) annule. */
-.current-unit {
-  position: relative;
+/* ——— Barre d'action : anatomie unique (v51, D50) ————————————————
+   capsule [disque glyphe | libellé | ✕ segment séparé].
+   Retour joueur : glyphe toujours centré avec marge, ✕ jamais posée
+   dessus, libellés jamais collés les uns aux autres. */
+.p-item {
   display: inline-flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
 }
 
-.current-circle {
+.p-disc {
   position: relative;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 100%;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
+  border: none;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
   pointer-events: auto;
+  flex: 0 0 auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Croix du cercle en cours ET de chaque pastille (retour7c : même
-   système, la programmée a aussi sa croix). */
-.current-cancel,
-.q-item-x {
-  position: absolute;
-  top: -3px;
-  right: -3px;
+.p-disc:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.p-glyph {
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+
+.p-disc .p-glyph svg {
+  display: block;
   width: 14px;
   height: 14px;
+}
+
+/* Anneau de progression : sous le glyphe, dans du disque. */
+.p-ring {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.p-ring svg {
+  width: 100%;
+  height: 100%;
+}
+
+.p-label {
+  align-self: center;
+  min-width: 0;
+  padding: 0 7px;
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p-current .p-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ✕ = segment réel avec filet — jamais un badge superposé. */
+.p-x {
+  flex: 0 0 auto;
+  width: 27px;
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-left: 1px solid var(--border);
   background: transparent;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
 }
 
-.q-item {
-  position: relative;
-  display: inline-flex;
+.p-x:active {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 /* File en attente : en ligne repliée, en colonne dépliée. */
@@ -734,35 +778,8 @@ body {
   overflow-y: auto;
 }
 
-/* Conversation en cours (R1) : pastille visible dans la barre d'actions. */
-.social-chip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 2px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-dim);
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  cursor: pointer;
-  pointer-events: auto;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.social-chip svg {
-  flex: 0 0 auto;
-}
-
-.social-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.action-pill.expanded .social-chip {
+/* Dépliée : les capsules s'alignent à gauche (colonne). */
+.action-pill.expanded .p-item {
   align-self: flex-start;
 }
 
@@ -978,27 +995,6 @@ body {
   100% {
     opacity: 0;
   }
-}
-
-/* Pastille cercle d'une action en attente — glyphe seul (type Sims 4). */
-.q-dot {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.q-dot:active {
-  background: rgba(255, 255, 255, 0.16);
 }
 
 /* ---------- Feuille d'actions d'un objet (M1) ---------- */

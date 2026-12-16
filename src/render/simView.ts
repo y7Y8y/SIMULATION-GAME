@@ -4,6 +4,7 @@ import type { Emotion } from '../sim/mood';
 import { OBJECT_TYPES, type PlacedObject } from '../sim/objects';
 import { worstNeed, type NeedKey } from '../sim/needs';
 import { GLYPHS, NEED_ICON } from '../ui/glyphs';
+import { SOCIAL_ACTIONS } from '../sim/relations';
 import { PLUMBOB_COLORS } from '../ui/emotionStyle';
 import { PALETTE } from './palette';
 
@@ -410,7 +411,12 @@ export class SimView {
     ctx.closePath();
     ctx.fill();
     const tex = new THREE.CanvasTexture(canvas);
-    const interne = key.startsWith('soc:') ? GLYPHS[key.slice(4)] : GLYPHS[NEED_ICON[key as NeedKey]];
+    // Conversation : l'action sociale (id « plaisanter »…) n'est PAS une
+    // clé de glyphe — on résout son icône (sinon bulle blanche vide,
+    // retour joueur « bug des messages »).
+    const interne = key.startsWith('soc:')
+      ? GLYPHS[SOCIAL_ACTIONS.find((a) => a.id === key.slice(4))?.icon ?? 'chat']
+      : GLYPHS[NEED_ICON[key as NeedKey]];
     if (interne) {
       const svg = interne
         .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')

@@ -464,152 +464,119 @@ export class Hud {
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
+
+      // — Anatomie unique (v51, retour « la barre n'est pas maîtrisée ») :
+      //   capsule = [disque glyphe][libellé éventuel][✕ segment séparé].
+      //   Rien de collé (le « +N » accolé disparaît), rien de superposé
+      //   (la ✕ n'est plus un badge posé sur le glyphe).
+      const capsule = (cls: string): HTMLElement => el('div', `p-item ${cls}`);
+      const disque = (glyph: string, titre: string, tap?: () => void): HTMLElement => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'p-disc';
+        b.title = titre;
+        b.setAttribute('aria-label', titre);
+        const g = el('span', 'p-glyph');
+        g.innerHTML = glyph;
+        b.append(g);
+        if (tap) b.addEventListener('click', tap);
+        return b;
+      };
+      const croix = (aria: string, tap: () => void): HTMLElement => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'p-x';
+        b.textContent = '✕';
+        b.setAttribute('aria-label', aria);
+        b.addEventListener('click', tap);
+        return b;
+      };
+
       const ref = sim.current ?? sim.pending;
       const walking = !ref && sim.path.length > 0;
+
+      // Action en cours / déplacement : anneau de progression dans le
+      // disque, libellé seulement en déplié, ✕ segment dédié.
       if (ref || walking) {
-        const unit = el('div', 'current-unit');
-        const circle = document.createElement('button');
-        circle.type = 'button';
-        circle.className = 'current-circle';
-        circle.innerHTML = RING_SVG;
-        if (walking) {
-          const g = el('span', 'action-glyph');
-          g.innerHTML = GLYPHS.deplacement ?? '';
-          circle.append(g);
-        } else if (ref) {
+        let glyph = GLYPHS.deplacement ?? '';
+        if (ref) {
           const placed = findPlaced(state.objects, ref.objectId);
           const type = placed ? findObjectType(placed.typeId) : null;
           const action = type?.actions.find((a) => a.id === ref.actionId);
-          const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
-          if (glyph) {
-            const g = el('span', 'action-glyph');
-            g.innerHTML = glyph;
-            circle.append(g);
-          }
+          const g = action?.icon ? GLYPHS[action.icon] : undefined;
+          if (g) glyph = g;
         }
-        circle.title = text;
-        circle.addEventListener('click', () => this.onCurrentTap?.());
-        unit.append(circle);
-        // ✕ TOUJOURS visible (retour utilisateur : annuler l'en cours
-        // même replié).
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'current-cancel';
-        cancel.setAttribute('aria-label', 'Annuler l’action');
-        cancel.textContent = '✕';
-        cancel.addEventListener('click', () => this.onCancelCurrent?.());
-        unit.append(cancel);
-        this.actionLine.append(unit);
+        const item = capsule('p-current');
+        const d = disque(glyph, text, () => this.onCurrentTap?.());
+        const ring = el('span', 'p-ring');
+        ring.innerHTML = RING_SVG;
+        d.prepend(ring);
+        item.append(d);
+        if (expanded) item.append(el('span', 'p-label', text));
+        item.append(croix('Annuler l’action', () => this.onCancelCurrent?.()));
+        this.actionLine.append(item);
         this.currentActionText = text;
       } else {
         // Rien en cours : VIDE (retour — pas de libellé d'inactivité).
         this.currentActionText = '';
       }
-      // Conversation (R1) : elle doit SE VOIR dans la barre d'actions —
-      // seule (aucune action) ou en parallèle (multitâche « parler en
-      // mangeant »). Glyph seul en replié quand l'action occupe déjà la
-      // place ; libellé complet dès qu'il y a de la place (ou déplié).
+
+      // Conversation : même capsule. PLUS de « +N » superposé (doublon
+      // avec la pastille de file) — les discussions en attente ont leur
+      // pastille dans la file, comme toutes les autres actions.
       if (sim.social) {
         const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
         const autre = state.sims.find((s) => s.id === sim.social!.autreId);
         const libelle = `${act?.label ?? 'Discuter'}${autre ? ` · ${autre.nom}` : ''}`;
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'social-chip';
-        chip.title = libelle;
-        chip.setAttribute('aria-label', `En conversation : ${libelle}`);
-        const ic = el('span', 'social-glyph');
-        ic.innerHTML = GLYPHS[act?.icon ?? 'chat'] ?? '';
-        chip.append(ic);
-        if (expanded || (!ref && !walking)) {
-          chip.append(el('span', 'social-text', libelle));
-        }
-        // Discussions en attente : « +N » — comptées dans la file commune.
         const enAttente = sim.queue.filter((q) => 'social' in q).length;
-        chip.addEventListener('click', () =>
+        const item = capsule('p-social');
+        const d = disque(GLYPHS[act?.icon ?? 'chat'] ?? '', `En conversation : ${libelle}`, () =>
           this.onSocialTap?.(libelle, sim.social!.autreId, enAttente),
         );
-        if (enAttente > 0) {
-          chip.append(el('span', 'q-more', `+${enAttente}`));
-        }
-        this.actionLine.append(chip);
+        item.append(d);
+        if (expanded || (!ref && !walking)) item.append(el('span', 'p-label', libelle));
+        this.actionLine.append(item);
       }
+
+      // File : UNE capsules pour objet, déplacement et discussion.
+      // Repliée : disque + ✕ (tap glyphe = info, ✕ = retirer), max 2 puis
+      // « +N ». Dépliée : libellé complet + « N en file », défilé.
       if (sim.queue.length > 0) {
-        // File TOUJOURS visible : en ligne repliée (max2 + « +N », sinon
-        // la barre déborde), en colonne dépliée avec tout. Chaque pastille
-        // porte SA croix — tap glyphe = info, tap ✕ = retirer (retour7c).
         const list = el('div', 'queue-list');
-        // Dépliée : « N en file » en tête — on voit l'étendue totale,
-        // on fait défiler, on supprime chaque pastille par sa ✕.
-        if (expanded) {
-          list.append(el('div', 'queue-count', `${sim.queue.length} en file`));
-        }
+        if (expanded) list.append(el('div', 'queue-count', `${sim.queue.length} en file`));
         const limite = expanded ? sim.queue.length : 2;
         for (const q of sim.queue.slice(0, limite)) {
+          let glyph: string;
+          let titre: string;
+          let ariaX: string;
+          let onX: () => void;
           if ('move' in q) {
-            const item = el('div', 'q-item');
-            const dot = document.createElement('button');
-            dot.type = 'button';
-            dot.className = 'q-dot';
-            dot.innerHTML = GLYPHS.deplacement ?? '';
-            dot.title = 'Aller ici';
-            dot.setAttribute('aria-label', 'Voir le déplacement');
-            dot.addEventListener('click', () => this.onQueuedTap?.('Aller ici'));
-            const croix = document.createElement('button');
-            croix.type = 'button';
-            croix.className = 'q-item-x';
-            croix.textContent = '✕';
-            croix.setAttribute('aria-label', 'Retirer le déplacement');
-            croix.addEventListener('click', () => this.onRemoveQueuedMove?.(q.move.x, q.move.z));
-            item.append(dot, croix);
-            list.append(item);
-            continue;
-          }
-          if ('social' in q) {
+            glyph = GLYPHS.deplacement ?? '';
+            titre = 'Aller ici';
+            ariaX = 'Retirer le déplacement';
+            onX = () => this.onRemoveQueuedMove?.(q.move.x, q.move.z);
+          } else if ('social' in q) {
             const action = SOCIAL_ACTIONS.find((a) => a.id === q.social.actionId);
             const cible = state.sims.find((s) => s.id === q.social.targetId);
-            const libelle = `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`;
-            const item = el('div', 'q-item');
-            const dot = document.createElement('button');
-            dot.type = 'button';
-            dot.className = 'q-dot';
-            dot.innerHTML = GLYPHS[action?.icon ?? 'chat'] ?? '';
-            dot.title = libelle;
-            dot.setAttribute('aria-label', `Voir : ${libelle}`);
-            dot.addEventListener('click', () => this.onQueuedTap?.(libelle));
-            const croix = document.createElement('button');
-            croix.type = 'button';
-            croix.className = 'q-item-x';
-            croix.textContent = '✕';
-            croix.setAttribute('aria-label', `Retirer : ${libelle}`);
-            croix.addEventListener('click', () =>
-              this.onRemoveQueuedSocial?.(q.social.actionId, q.social.targetId),
-            );
-            item.append(dot, croix);
-            list.append(item);
-            continue;
+            glyph = GLYPHS[action?.icon ?? 'chat'] ?? '';
+            titre = `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`;
+            ariaX = `Retirer : ${titre}`;
+            onX = () => this.onRemoveQueuedSocial?.(q.social.actionId, q.social.targetId);
+          } else {
+            const placed = findPlaced(state.objects, q.objectId);
+            const type = placed ? findObjectType(placed.typeId) : null;
+            const action = type?.actions.find((a) => a.id === q.actionId);
+            const g = action?.icon ? GLYPHS[action.icon] : undefined;
+            if (!action || !g) continue;
+            glyph = g;
+            titre = `${type?.label ?? ''} — ${action.label}`;
+            ariaX = `Retirer : ${action.label}`;
+            onX = () => this.onRemoveQueued?.(q.objectId, q.actionId);
           }
-          const placed = findPlaced(state.objects, q.objectId);
-          const type = placed ? findObjectType(placed.typeId) : null;
-          const action = type?.actions.find((a) => a.id === q.actionId);
-          const glyph = action?.icon ? GLYPHS[action.icon] : undefined;
-          if (!action || !glyph) continue;
-          const libelle = `${type?.label ?? ''} — ${action.label}`;
-          const item = el('div', 'q-item');
-          const dot = document.createElement('button');
-          dot.type = 'button';
-          dot.className = 'q-dot';
-          dot.innerHTML = glyph;
-          dot.title = libelle;
-          dot.setAttribute('aria-label', `Voir : ${action.label}`);
-          dot.addEventListener('click', () => this.onQueuedTap?.(libelle));
-          const croix = document.createElement('button');
-          croix.type = 'button';
-          croix.className = 'q-item-x';
-          croix.textContent = '✕';
-          croix.setAttribute('aria-label', `Retirer : ${action.label}`);
-          croix.addEventListener('click', () => this.onRemoveQueued?.(q.objectId, q.actionId));
-          item.append(dot, croix);
+          const item = capsule('p-queue');
+          item.append(disque(glyph, titre, () => this.onQueuedTap?.(titre)));
+          if (expanded) item.append(el('span', 'p-label', titre));
+          item.append(croix(ariaX, onX));
           list.append(item);
         }
         this.actionLine.append(list);
