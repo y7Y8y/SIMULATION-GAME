@@ -448,3 +448,8 @@ d'Alex ? », « comment c'est disposé dans Sims 4 ? »
 - **Feuille sociale** : deux barres (amitié sarcelle / romance rose) + valeurs signées au-dessus des actions.
 - **`actionDebloquee`** : Complimenter → palier « connaissance » ; Câliner → « ami » (ou romance ≥30) ; bouton désactivé avec glyphe cadenas et libellé « · palier requis ». Discuter/Plaisanter/Se disputer toujours ouverts.
 - Tests +1 (déblocage) = **107**. v46.
+
+## D46 — Retours social lisibles : chaque message dit tout (v47)
+- Retour « je comprend rien, y a des + et − » : le toast donne **axe + valeur signée** (`amitié +6 · romance +2`) et le **palier atteint** (`— ami !`) ; tap sur la pastille de conversation = `En conversation : Discuter · Léa — amitié 40 (ami)`.
+- Feuille sociale : ligne d'explication sous les jauges (`Gestes amicaux → amitié · gestes doux → romance · dispute → baisse`).
+- v47.

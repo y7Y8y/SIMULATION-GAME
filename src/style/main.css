@@ -815,6 +815,14 @@ body {
   color: var(--text);
 }
 
+/* Ligne de compréhension sous les jauges (feuille sociale). */
+.rel-hint {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.35;
+  padding: 0 2px 8px;
+}
+
 /* Interaction verrouillée par le palier : visible mais inactive. */
 .object-action.locked {
   opacity: 0.45;

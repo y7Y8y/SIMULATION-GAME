@@ -122,7 +122,7 @@ export class Hud {
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
   /** Tap sur la pastille de conversation : dire avec qui/quoi (R1). */
-  onSocialTap: ((libelle: string) => void) | null = null;
+  onSocialTap: ((libelle: string, autreId: string) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -508,7 +508,7 @@ export class Hud {
         if (expanded || (!ref && !walking)) {
           chip.append(el('span', 'social-text', libelle));
         }
-        chip.addEventListener('click', () => this.onSocialTap?.(libelle));
+        chip.addEventListener('click', () => this.onSocialTap?.(libelle, sim.social!.autreId));
         this.actionLine.append(chip);
       }
       if (sim.queue.length > 0) {
@@ -604,6 +604,14 @@ export class Hud {
         bars.append(row);
       }
       this.objectSheetList.append(bars);
+      // Ligne de compréhension : quel geste fait bouger quelle barre.
+      this.objectSheetList.append(
+        el(
+          'div',
+          'rel-hint',
+          'Gestes amicaux → amitié · gestes doux → romance · dispute → baisse',
+        ),
+      );
     }
     for (const action of actions) {
       const btn = document.createElement('button');

@@ -127,8 +127,13 @@ export class GameApp {
       const t = this.hud.currentActionText;
       if (t) this.showToast(`En cours : ${t}`, 2600);
     };
-    // Pastille de conversation : dire avec qui/quoi (tap glyphe = info).
-    this.hud.onSocialTap = (libelle) => this.showToast(`En conversation : ${libelle}`, 2400);
+    // Pastille de conversation : dire avec qui/quoi ET la relation actuelle.
+    this.hud.onSocialTap = (libelle, autreId) => {
+      const autre = this.state.sims.find((s) => s.id === autreId);
+      const rel = autre ? getRelation(this.state.relationships, this.focusSim.id, autre.id) : undefined;
+      const suffixe = rel ? ` — amitié ${rel.amitie} (${palier(rel)})` : '';
+      this.showToast(`En conversation : ${libelle}${suffixe}`, 2600);
+    };
     // Portrait tapé : basculer le foyer sur l'autre Sim.
     this.hud.onSwitchSim = (simId) => {
       apply(this.state, { type: 'setFocus', simId });
@@ -227,18 +232,30 @@ export class GameApp {
                 this.showToast('Une conversation est déjà en cours', 2200);
                 return;
               }
-              const avant = getRelation(this.state.relationships, acteur.id, cible.id)?.amitie ?? 0;
+              const relAvant = getRelation(this.state.relationships, acteur.id, cible.id);
               apply(this.state, {
                 type: 'socialInteract',
                 actorId: acteur.id,
                 targetId: cible.id,
                 actionId,
               });
-              const apres = getRelation(this.state.relationships, acteur.id, cible.id)?.amitie ?? 0;
-              const d = Math.round(apres - avant);
+              const relApres = getRelation(this.state.relationships, acteur.id, cible.id);
+              // Retour auto-explicite : axe + valeur signée + palier atteint
+              // (« +6 » tout seul ne veut rien dire — retour utilisateur).
+              const dA = Math.round((relApres?.amitie ?? 0) - (relAvant?.amitie ?? 0));
+              const dR = Math.round((relApres?.romance ?? 0) - (relAvant?.romance ?? 0));
+              const parties: string[] = [];
+              if (dA !== 0) parties.push(`amitié ${dA > 0 ? '+' : ''}${dA}`);
+              if (dR !== 0) parties.push(`romance ${dR > 0 ? '+' : ''}${dR}`);
+              const pAv = palier(relAvant);
+              const pAp = palier(relApres);
+              const fin = pAp !== pAv ? ` — ${pAp} !` : '';
               this.hud.update(this.state);
               this.requestRender();
-              this.showToast(`${action.label} · ${cible.nom} : amitié ${d >= 0 ? '+' : ''}${d}`, 2600);
+              this.showToast(
+                `${action.label} · ${cible.nom} : ${parties.join(' · ') || 'sans effet'}${fin}`,
+                2800,
+              );
             },
             [
               { label: 'Amitié', valeur: Math.round(rel?.amitie ?? 0), axe: 'amitie' as const },
