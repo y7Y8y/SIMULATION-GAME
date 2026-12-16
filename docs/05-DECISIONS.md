@@ -563,3 +563,42 @@ vitesse (×1→×2→×3). Ouverture carte dans le stress : 0/6 (artefact de
 localisation post-déplacement des Sims, pas de fuite observée ailleurs).
 
 Tests **113**.
+
+## D52 — Audit round 2 (retours joueur 16/12) : carte clampée, build
+## toujours à jour, file de 10 validée (v53)
+
+**Signalements** : 4 captures joueur + « longue pile d'actions (10), 3
+visibles et +7, on peut supprimer 5 ».
+
+### Vrais bugs corrigés
+1. **Carte sociale coupée au bord** (IMG_6191, ancre gauche) : le clamp
+   posait `left = 16px` alors que le CSS fait `translate(-50%)` → bord réel
+   = 16 − 94 = **−78 px**. Correctif : on décale le CENTRE
+   (`8 + largeur/2`), branche droite symétrique, **+ re-clamp à chaque
+   resize** (barre d'adresse qui rétrécit). Preuves : C2 resize 340 →
+   avant `right=364 > 340` (dehors) / après `144…332` (dedans) ; C3 ancre
+   forcée à gauche → avant `−64` / après `left=8` (dedans).
+2. **Onglet qui garde l'ancien build** : un onglet laissé ouvert ne voit
+   jamais les correctifs (les captures du joueur tournaient en v51 alors
+   que dist = v52). Correctif : `controllerchange` → **rechargement unique**
+   quand un nouveau SW prend le contrôle (pas de boucle, pas de reload à la
+   1re visite).
+
+### Validé sans correctif (preuves)
+- **File longue** : 10 picks → « 10 en file », tap sur `+N` → liste
+  complète, ✕ item par item (−1 exact au clic, mesure `_qdel` : 7→1),
+  repli → recompte cohérent. La capacité demandée existe et fonctionne.
+- **Anneau pâle sous le banc** (IMG_6192) = anneau de FOCUS d'Alex, pieds
+  masqués par le banc — pas un marqueur orphelin.
+- **IMG_6193** (barre coupée/horloge) = build d'avant v52, déjà corrigé
+  (D51) — un rechargement suffit.
+
+### Limites documentées
+- Repro naturel « ancre à gauche » non obtenu en automation (partenaire
+  jamais assez à gauche après marche) — branche gauche couverte par C3
+  (ancre forcée + vrai handler resize).
+- Les lectures « nombre en file » peuvent varier de ±1 pendant les clics :
+  l'action en cours se termine et fait une promotion (`queue.shift`) —
+  pas un bug ; le mécanisme ✕ est exact au clic.
+
+Tests **113**.

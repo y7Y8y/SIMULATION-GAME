@@ -80,6 +80,17 @@ async function boot(): Promise<void> {
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      // Un onglet laissé ouvert garde l'ancien build (les corrections ne
+      // arrivent pas — capture joueur du 16/12). Dès qu'un NOUVEAU SW prend
+      // le contrôle, on recharge UNE fois pour servir les modules frais.
+      // Première visite (aucun contrôleur) : pas de rechargement.
+      const swDéjàContrôlé = !!navigator.serviceWorker.controller;
+      let swEnRechargement = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!swDéjàContrôlé || swEnRechargement) return;
+        swEnRechargement = true;
+        window.location.reload();
+      });
       // Mise à jour au retour au premier plan (iOS ne l'applique pas tout seul).
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) reg.update().catch(() => undefined);
@@ -118,7 +129,7 @@ async function boot(): Promise<void> {
   try {
     if (localStorage.getItem('sim.build') !== 'v19') {
       localStorage.setItem('sim.build', 'v19');
-      setTimeout(() => app.showToast('Version sim-v52 chargée', 2400), 600);
+      setTimeout(() => app.showToast('Version sim-v53 chargée', 2400), 600);
     }
   } catch {
     // stockage indisponible : rien

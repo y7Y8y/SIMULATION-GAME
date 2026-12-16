@@ -157,6 +157,10 @@ export class Hud {
     root.innerHTML = '';
     this.root = root;
 
+    // La carte sociale doit rester DANS l'écran : re-clamp à chaque
+    // redimensionnement (barre d'adresse qui rétrécit, rotation…).
+    window.addEventListener('resize', () => this.clampSocialCard());
+
     const top = el('div', 'hud-top');
     const clock = document.createElement('button');
     clock.type = 'button';
@@ -740,8 +744,22 @@ export class Hud {
       r = card.getBoundingClientRect();
       if (r.bottom > window.innerHeight - 8) card.classList.remove('below');
     }
-    if (r.left < 8) card.style.left = '16px';
-    if (r.right > window.innerWidth - 8) card.style.left = `${window.innerWidth - 16}px`;
+    this.clampSocialCard();
+  }
+
+  /** Garde la carte entière dans l'écran. `left` est un CENTRE (le CSS fait
+   *  translate(-50%)) : on décale le CENTRE, pas le bord — avant, left=16
+   *  laissait le bord réel à 16−94 = −78 px (carte coupée, capture joueur
+   *  IMG_6191). Refait aussi à chaque resize (barre d'adresse, rotation). */
+  private clampSocialCard(): void {
+    const card = this.socialCard;
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    if (r.width === 0) return;
+    if (r.left < 8) card.style.left = `${Math.round(8 + r.width / 2)}px`;
+    else if (r.right > window.innerWidth - 8) {
+      card.style.left = `${Math.round(window.innerWidth - 8 - r.width / 2)}px`;
+    }
   }
 
   // ------------------------------------------------------- feuille objet
