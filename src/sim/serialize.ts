@@ -37,9 +37,10 @@ export function deserializeState(json: string): GameState | null {
   }
   if (typeof raw !== 'object' || raw === null) return null;
   const s = raw as Partial<GameState>;
-  // Migration : v1 (avant foyer/âge) est accepté et relevé en v2 ; toute
-  // autre version inconnue = fichier refusé (jamais de crash, docs/03 §5).
-  if (s.version !== 1 && s.version !== SAVE_VERSION) return null;
+  // Migration : v1 (avant foyer/âge) et v2 (avant file unique) sont acceptés
+  // et relevés en version courante ; toute autre = fichier refusé (jamais de
+  // crash, docs/03 §5).
+  if (s.version !== 1 && s.version !== 2 && s.version !== SAVE_VERSION) return null;
   if (!Array.isArray(s.sims) || s.sims.length === 0) return null;
   if (!Array.isArray(s.objects) || !s.objects.every(isPlacedObject)) return null;
   if (typeof s.seed !== 'number' || typeof s.timeMinutes !== 'number') return null;
@@ -64,25 +65,38 @@ export function deserializeState(json: string): GameState | null {
     state.autonomyLevel = s.autonomyLevel;
   }
   state.objects = s.objects.map((o) => ({ ...o, use: { ...o.use } }));
-  state.sims = s.sims.map((sim) => ({
-    ...createInitialState(seed).sims[0]!,
-    ...sim,
-    besoins: { ...sim.besoins },
-    moodlets: Array.isArray(sim.moodlets) ? sim.moodlets : [],
-    path: Array.isArray(sim.path) ? sim.path : [],
-    queue: Array.isArray(sim.queue) ? sim.queue : [],
-    pending: sim.pending ?? null,
-    current: sim.current ?? null,
-    social:
-      sim.social && typeof sim.social.actionId === 'string' && typeof sim.social.remaining === 'number'
-        ? sim.social
-        : null,
-    socialQueue: Array.isArray(sim.socialQueue)
-      ? sim.socialQueue.filter(
-          (q) => q && typeof q.actionId === 'string' && typeof q.targetId === 'string',
-        )
-      : [],
-  }));
+  state.sims = s.sims.map((sim) => {
+    // Migration v2 → v3 : la file de discussions du Sim devient des entrées
+    // de la file commune (converser est une action, comme les autres) ; le
+    // champ v2 n'est pas repris (une sauvegarde v3 ne le contient plus).
+    const brut = sim as typeof sim & { socialQueue?: unknown };
+    const socV2 = brut.socialQueue;
+    delete brut.socialQueue;
+    const fileSociale: { social: { actionId: string; targetId: string } }[] = Array.isArray(socV2)
+      ? socV2
+          .filter(
+            (q): q is { actionId: string; targetId: string } =>
+              !!q &&
+              typeof (q as { actionId?: unknown }).actionId === 'string' &&
+              typeof (q as { targetId?: unknown }).targetId === 'string',
+          )
+          .map((q) => ({ social: { actionId: q.actionId, targetId: q.targetId } }))
+      : [];
+    return {
+      ...createInitialState(seed).sims[0]!,
+      ...sim,
+      besoins: { ...sim.besoins },
+      moodlets: Array.isArray(sim.moodlets) ? sim.moodlets : [],
+      path: Array.isArray(sim.path) ? sim.path : [],
+      queue: [...(Array.isArray(sim.queue) ? sim.queue : []), ...fileSociale],
+      pending: sim.pending ?? null,
+      current: sim.current ?? null,
+      social:
+        sim.social && typeof sim.social.actionId === 'string' && typeof sim.social.remaining === 'number'
+          ? sim.social
+          : null,
+    };
+  });
   // Focus (absent des vieilles sauvegarde → premier Sim).
   state.focus =
     typeof s.focus === 'string' && state.sims.some((x) => x.id === s.focus)

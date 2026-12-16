@@ -122,6 +122,12 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
+    this.hud.onRemoveQueuedSocial = (actionId, targetId) => {
+      const sim = this.focusSim;
+      if (sim) apply(this.state, { type: 'removeQueuedSocial', simId: sim.id, actionId, targetId });
+      this.hud.update(this.state);
+      this.requestRender();
+    };
     // Tap sur le cercle en cours : « il dit ce qui est en train d'être fait ».
     this.hud.onCurrentTap = () => {
       const t = this.hud.currentActionText;
@@ -233,7 +239,7 @@ export class GameApp {
               onPick: (actionId) => {
                 const action = SOCIAL_ACTIONS.find((a) => a.id === actionId);
                 if (!action) return;
-                const qAvant = acteur.socialQueue.length;
+                const qAvant = acteur.queue.length;
                 const relAvant = getRelation(this.state.relationships, acteur.id, cible.id);
                 apply(this.state, {
                   type: 'socialInteract',
@@ -243,7 +249,7 @@ export class GameApp {
                 });
                 this.hud.update(this.state);
                 this.requestRender();
-                if (acteur.socialQueue.length > qAvant) {
+                if (acteur.queue.length > qAvant) {
                   // Déjà en conversation → EN FILE, comme les actions (TS4).
                   this.showToast(`En file : ${action.label} · ${cible.nom}`, 2400);
                   ouvrir(null);

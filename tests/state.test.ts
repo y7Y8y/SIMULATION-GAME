@@ -274,7 +274,7 @@ describe('fondations F1 foyer / F2 âge', () => {
     }
     const back = deserializeState(JSON.stringify(v1));
     expect(back).not.toBeNull();
-    expect(back!.version).toBe(2);
+    expect(back!.version).toBe(3); // v1 relevé en version courante (file unique)
     expect(back!.focus).toBe('sim-1'); // défaut : premier Sim
     expect(back!.households[0]!.membres).toEqual(['sim-1', 'sim-2']);
     expect(back!.households[0]!.fonds).toBe(20_000);

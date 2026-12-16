@@ -223,8 +223,8 @@ describe('annulation individuelle', () => {
 
     apply(state, { type: 'removeQueuedAction', simId: 'sim-1', objectId: 'o-douche', actionId: 'seDoucher' });
 
-    expect(sim.queue.some((q) => !('move' in q) && q.actionId === 'seDoucher')).toBe(false);
-    expect(sim.queue.some((q) => !('move' in q) && q.actionId === 'dormir')).toBe(true);
+    expect(sim.queue.some((q) => !('move' in q) && !('social' in q) && q.actionId === 'seDoucher')).toBe(false);
+    expect(sim.queue.some((q) => !('move' in q) && !('social' in q) && q.actionId === 'dormir')).toBe(true);
     // L'action en cours (manger) n'a pas bougé.
     expect(sim.current !== null || sim.pending !== null).toBe(true);
     expect(sim.current?.actionId ?? sim.pending?.actionId).toBe('manger');

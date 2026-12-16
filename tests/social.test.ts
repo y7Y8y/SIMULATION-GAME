@@ -67,15 +67,18 @@ describe('R1 · relations', () => {
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
     const avant = { ...getRelation(state.relationships, 'sim-1', 'sim-2')! };
     apply(state, { type: 'socialInteract', actorId: 'sim-2', targetId: 'sim-1', actionId: 'seDisputer' });
-    // Pas encore joué (l'un est en conversation) → en file, effet inchangé.
+    // Pas encore joué (l'un est en conversation) → EN FILE dans la file
+    // commune, effet inchangé — une discussion est une action comme les autres.
     expect(getRelation(state.relationships, 'sim-1', 'sim-2')).toEqual(avant);
-    expect(findSim(state, 'sim-2')!.socialQueue).toHaveLength(1);
+    expect(findSim(state, 'sim-2')!.queue).toEqual([
+      { social: { actionId: 'seDisputer', targetId: 'sim-1' } },
+    ]);
     // Auto-interaction toujours interdite (ni file, ni effet).
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-1', actionId: 'discuter' });
-    expect(findSim(state, 'sim-1')!.socialQueue).toHaveLength(0);
+    expect(findSim(state, 'sim-1')!.queue).toHaveLength(0);
     step(state, 30); // discuter (25 min) se termine → la dispute démarre
     expect(findSim(state, 'sim-2')!.social?.actionId).toBe('seDisputer');
-    expect(findSim(state, 'sim-2')!.socialQueue).toHaveLength(0);
+    expect(findSim(state, 'sim-2')!.queue).toHaveLength(0);
     expect(getRelation(state.relationships, 'sim-1', 'sim-2')!.amitie).toBeLessThan(avant.amitie);
   });
 
@@ -85,7 +88,32 @@ describe('R1 · relations', () => {
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'plaisanter' });
     const back = deserializeState(serializeState(state));
     expect(back!.sims[0]!.social?.actionId).toBe('discuter');
-    expect(back!.sims[0]!.socialQueue).toEqual([{ actionId: 'plaisanter', targetId: 'sim-2' }]);
+    expect(back!.sims[0]!.queue).toEqual([
+      { social: { actionId: 'plaisanter', targetId: 'sim-2' } },
+    ]);
+    expect(back!.version).toBe(3);
+  });
+
+  it('migration v2 → v3 : l’ancienne file de discussions rejoint la file commune', () => {
+    const state = createInitialState(5, 'Alex', 2);
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'plaisanter' });
+    // Sauvegarde v2 fabriquée à la main : socialQueue HORS file commune.
+    const v2 = JSON.parse(serializeState(state)) as {
+      version: number;
+      sims: { socialQueue?: unknown; queue?: unknown }[];
+    };
+    v2.version = 2;
+    v2.sims[0]!.socialQueue = [{ actionId: 'plaisanter', targetId: 'sim-2' }];
+    v2.sims[0]!.queue = [];
+    const back = deserializeState(JSON.stringify(v2));
+    expect(back).not.toBeNull();
+    expect(back!.version).toBe(3);
+    expect(back!.sims[0]!.social?.actionId).toBe('discuter');
+    expect(back!.sims[0]!.queue).toEqual([
+      { social: { actionId: 'plaisanter', targetId: 'sim-2' } },
+    ]);
+    expect(back!.sims[0]).not.toHaveProperty('socialQueue');
   });
 
   it('paliers débloquent les interactions (§1 : ils ouvrent des interactions)', () => {

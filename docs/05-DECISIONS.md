@@ -466,3 +466,31 @@ Retour « un formulaire, pas une conversation » + correction proposée par le j
 - Retour « pq on peut pas lancer plusieurs discussions en attente » : **`socialQueue`** par Sim — un ordre pendant une conversation rejoint la file (toast « En file : … »), la suivante démarre dès que les deux sont libres, « +N » sur la pastille, sauvegarde testée. La file prime sur l'autonomie.
 - Retour « trop gros / chevauchement » : carte à **188 px**, lignes32 px, visage28 ; l'ancrage **passe sous le Sim si la carte mordrait sur la barre haute** (pastille/horloge) au lieu de la recouvrir.
 - Tests **110** (conflit réécrit en file, +sauvegarde de la file). v49.
+
+## D49 — File unique : converser est une action (v50)
+
+**Bug rapporté** : « converser → déplacer → manger → déplacer, le premier
+déplacer semble supprimé ». Diagnostic : **aucune purge** dans le moteur
+(`moveSimTo` / `enqueueAction` poussent toujours ; `pump` ne saute jamais par
+dessus). Le premier déplacer, lui, **démarre immédiatement** quand le Sim est
+libre : il devient l'action EN COURS (cercle de marche) et SORT de la liste de
+la file — laquelle n'affiche que la suite [manger, déplacer]. Deuxième volet du
+retour : « converser c'est une action » → la discussion doit vivre dans la même
+file que la barre d'actions.
+
+- **Une seule file** (`sim.queue`) : actions d'objet + déplacements +
+  discussions (`{ social: { actionId, targetId } }` dans `QueueEntry`), dans
+  l'ordre exact des taps — comme TS4.
+- `socialQueue` supprimé (champ, pilote `step()`, lectures HUD/GameApp, chip).
+- `pump` : entrée sociale en tête → démarre quand les DEUX Sims sont libres,
+  sinon remise en tête et attente (l'ordre de la file est sacré).
+- Autonomie sociale bloquée tant qu'une discussion commandée est en file
+  quelque part (la file prime).
+- HUD : la discussion en file a sa pastille (glyphe + ✕) dans la liste de la
+  barre ; « +N » de la chip compté sur la file commune ; signature complète via
+  `queueKey` (branche `so:`).
+- **SAVE_VERSION 2 → 3 avec migration** : au chargement, la `socialQueue` v2 de
+  chaque Sim devient des entrées de file commune (le champ v2 n'est jamais
+  ré-écrit) ; versions acceptées {1, 2, 3} — jamais de bump sans migration.
+- Tests : file réécrite (entrée `{social}` + déclenchement à la libération) +
+  test de migration v2 → v3. Tests **111**.

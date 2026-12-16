@@ -127,6 +127,8 @@ export class Hud {
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ✕ d'un « Aller ici » : retire CE déplacement (x/z). */
   onRemoveQueuedMove: ((x: number, z: number) => void) | null = null;
+  /** Retire UNE discussion en file (✕ de sa pastille). */
+  onRemoveQueuedSocial: ((actionId: string, targetId: string) => void) | null = null;
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
   /** Tap sur la pastille de conversation : dire avec qui/quoi (R1). */
@@ -445,14 +447,19 @@ export class Hud {
     }
 
     const queueKey = sim.queue
-      .map((q) => ('move' in q ? `mv:${q.move.x}:${q.move.z}` : `${q.objectId}:${q.actionId}`))
+      .map((q) =>
+        'move' in q
+          ? `mv:${q.move.x}:${q.move.z}`
+          : 'social' in q
+            ? `so:${q.social.actionId}:${q.social.targetId}`
+            : `${q.objectId}:${q.actionId}`,
+      )
       .join('|');
     // Signature = état de pliage + action + file + niveau d'autonomie
     // (l'autonomie s'affiche dans la pastille dépliée).
-    // La conversation ET sa file font partie de la signature : la pastille
-    // s'ouvre/ferme et le « +N » vivent en temps réel (R1).
-    const socQ = sim.socialQueue.map((q) => `${q.actionId}:${q.targetId}`).join('|');
-    const soc = `${sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : ''}|q:${socQ}`;
+    // La conversation fait partie de la signature ; ses discussions en file
+    // sont dans queueKey (v50 : tout est dans la file commune).
+    const soc = sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : '';
     const fullKey = `${expanded ? 'x' : 'c'}|${key}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
@@ -517,12 +524,13 @@ export class Hud {
         if (expanded || (!ref && !walking)) {
           chip.append(el('span', 'social-text', libelle));
         }
+        // Discussions en attente : « +N » — comptées dans la file commune.
+        const enAttente = sim.queue.filter((q) => 'social' in q).length;
         chip.addEventListener('click', () =>
-          this.onSocialTap?.(libelle, sim.social!.autreId, sim.socialQueue.length),
+          this.onSocialTap?.(libelle, sim.social!.autreId, enAttente),
         );
-        // Discussions en attente : « +N » sur la pastille (comme la file).
-        if (sim.socialQueue.length > 0) {
-          chip.append(el('span', 'q-more', `+${sim.socialQueue.length}`));
+        if (enAttente > 0) {
+          chip.append(el('span', 'q-more', `+${enAttente}`));
         }
         this.actionLine.append(chip);
       }
@@ -553,6 +561,30 @@ export class Hud {
             croix.textContent = '✕';
             croix.setAttribute('aria-label', 'Retirer le déplacement');
             croix.addEventListener('click', () => this.onRemoveQueuedMove?.(q.move.x, q.move.z));
+            item.append(dot, croix);
+            list.append(item);
+            continue;
+          }
+          if ('social' in q) {
+            const action = SOCIAL_ACTIONS.find((a) => a.id === q.social.actionId);
+            const cible = state.sims.find((s) => s.id === q.social.targetId);
+            const libelle = `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`;
+            const item = el('div', 'q-item');
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'q-dot';
+            dot.innerHTML = GLYPHS[action?.icon ?? 'chat'] ?? '';
+            dot.title = libelle;
+            dot.setAttribute('aria-label', `Voir : ${libelle}`);
+            dot.addEventListener('click', () => this.onQueuedTap?.(libelle));
+            const croix = document.createElement('button');
+            croix.type = 'button';
+            croix.className = 'q-item-x';
+            croix.textContent = '✕';
+            croix.setAttribute('aria-label', `Retirer : ${libelle}`);
+            croix.addEventListener('click', () =>
+              this.onRemoveQueuedSocial?.(q.social.actionId, q.social.targetId),
+            );
             item.append(dot, croix);
             list.append(item);
             continue;

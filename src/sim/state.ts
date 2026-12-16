@@ -24,7 +24,7 @@ import { pickTraits, TRAITS } from './traits';
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
 /** v2 = foyer (F1) + âge (F2) — migration v1 dans serialize.ts. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** Vitesse de marche en unités par minute de jeu. */
 export const WALK_UNITS_PER_MINUTE = 1.6;
@@ -42,8 +42,12 @@ export interface PendingAction {
   actionId: string;
 }
 
-/** Entrée de file : action d'objet, ou déplacement « Go Here » (Sims 4). */
-export type QueueEntry = PendingAction | { move: { x: number; z: number } };
+/** Entrée de file : action d'objet, déplacement « Go Here » (Sims 4) ou
+ *  discussion — converser EST une action (retour : une seule file). */
+export type QueueEntry =
+  | PendingAction
+  | { move: { x: number; z: number } }
+  | { social: { actionId: string; targetId: string } };
 
 export interface CurrentAction extends PendingAction {
   /** Minutes restantes. */
@@ -82,12 +86,6 @@ export interface SocialState {
   total: number;
 }
 
-/** Discussion programmée (file) — démarre quand les deux Sims sont libres. */
-export interface SocialQueued {
-  actionId: string;
-  targetId: string;
-}
-
 export interface SimState {
   id: string;
   nom: string;
@@ -106,8 +104,6 @@ export interface SimState {
   emotion: Emotion;
   /** Conversation en cours (R1) — null = seul. */
   social: SocialState | null;
-  /** Discussions en attente (retour : « comme les actions » — file TS4). */
-  socialQueue: SocialQueued[];
   /** Pas de nouvelle autonomie sociale avant cette minute (cooldown). */
   socialHoldUntil?: number;
   /** Position logique sur le terrain. */
@@ -166,6 +162,8 @@ export type Command =
   | { type: 'removeQueuedAction'; simId: string; objectId: string; actionId: string }
   /** Retire UN déplacement « Go Here » précis de la file (sa ✕). */
   | { type: 'removeQueuedMove'; simId: string; x: number; z: number }
+  /** Retire UNE discussion de la file (✕ de sa pastille). */
+  | { type: 'removeQueuedSocial'; simId: string; actionId: string; targetId: string }
   /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
   | { type: 'setAutonomyLevel'; level: 0 | 1 | 2 }
   /** Bascule le Sim focalisé (portrait tapé ou tap sur l'avatar). */
@@ -218,7 +216,6 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       moodlets: [],
       emotion: 'bien',
       social: null,
-      socialQueue: [],
       x,
       z,
       targetX: null,
@@ -302,10 +299,11 @@ export function apply(state: GameState, cmd: Command): void {
       const cible = findSim(state, cmd.targetId);
       const action = SOCIAL_ACTIONS.find((a) => a.id === cmd.actionId);
       if (!acteur || !cible || !action || acteur.id === cible.id) break;
-      // Déjà en conversation (l'un ou l'autre) → EN FILE, comme les actions
-      // (retour : « pq on peut pas lancer plusieurs discussions en attente »).
+      // Déjà en conversation (l'un ou l'autre) → EN FILE dans la file
+      // commune : une discussion EST une action (v50, file TS4).
       if (acteur.social || cible.social) {
-        acteur.socialQueue.push({ actionId: action.id, targetId: cible.id });
+        acteur.queue.push({ social: { actionId: action.id, targetId: cible.id } });
+        pump(state, acteur);
         break;
       }
       const key = pairKey(acteur.id, cible.id);
@@ -400,7 +398,9 @@ export function apply(state: GameState, cmd: Command): void {
     case 'removeQueuedAction': {
       const sim = findSim(state, cmd.simId);
       if (!sim) break;
-      const i = sim.queue.findIndex((q) => !('move' in q) && q.objectId === cmd.objectId && q.actionId === cmd.actionId);
+      const i = sim.queue.findIndex(
+        (q) => !('move' in q) && !('social' in q) && q.objectId === cmd.objectId && q.actionId === cmd.actionId,
+      );
       if (i >= 0) sim.queue.splice(i, 1);
       break;
     }
@@ -409,6 +409,15 @@ export function apply(state: GameState, cmd: Command): void {
       if (!sim) break;
       const i = sim.queue.findIndex(
         (q) => 'move' in q && q.move.x === cmd.x && q.move.z === cmd.z,
+      );
+      if (i >= 0) sim.queue.splice(i, 1);
+      break;
+    }
+    case 'removeQueuedSocial': {
+      const sim = findSim(state, cmd.simId);
+      if (!sim) break;
+      const i = sim.queue.findIndex(
+        (q) => 'social' in q && q.social.actionId === cmd.actionId && q.social.targetId === cmd.targetId,
       );
       if (i >= 0) sim.queue.splice(i, 1);
       break;
@@ -431,6 +440,22 @@ function pump(state: GameState, sim: SimState): void {
   // (il reprend à l'arrivée via followPath) — jamais rabattu.
   if (sim.current || sim.pending || sim.path.length > 0 || sim.queue.length === 0) return;
   const next = sim.queue.shift()!;
+  if ('social' in next) {
+    const cible = findSim(state, next.social.targetId);
+    // Discussion en file : les DEUX Sims doivent être libres. Pas prêt →
+    // remise en tête et attente : l'ordre de la file est sacré (TS4).
+    if (!cible || cible.social || sim.social) {
+      sim.queue.unshift(next);
+      return;
+    }
+    apply(state, {
+      type: 'socialInteract',
+      actorId: sim.id,
+      targetId: next.social.targetId,
+      actionId: next.social.actionId,
+    });
+    return;
+  }
   if ('move' in next) {
     const path = findPath(state.nav, { x: sim.x, z: sim.z }, next.move);
     if (path.length === 0) {
@@ -519,28 +544,15 @@ export function step(state: GameState, minutes: number): void {
       }
     }
 
-    // File de discussions : la suivante démarre dès que les deux Sims sont
-    // libres (la file prime sur l'autonomie).
-    if (!sim.social && sim.socialQueue.length > 0) {
-      const prochain = sim.socialQueue[0]!;
-      const cible = state.sims.find((s) => s.id === prochain.targetId);
-      if (cible && !cible.social) {
-        apply(state, {
-          type: 'socialInteract',
-          actorId: sim.id,
-          targetId: prochain.targetId,
-          actionId: prochain.actionId,
-        });
-        if (sim.social) sim.socialQueue.shift(); // démarré → retiré
-      }
-    }
-
     // R1 · autonomie sociale : à portée d'un autre Sim, jamais en route →
     // il va lui parler. Chevauche l'action en cours (multitâche « parler en
-    // mangeant ») ; cooldown120 min évite le bavardage permanent.
+    // mangeant ») ; cooldown120 min évite le bavardage permanent. Les
+    // discussions DÉJÀ commandées priment : tant qu'une est en file
+    // (n'importe où), aucune nouvelle discussion autonome — pump les lance
+    // en tête de file quand les deux Sims sont libres.
     if (
       !sim.social &&
-      sim.socialQueue.length === 0 &&
+      !state.sims.some((s) => s.queue.some((q) => 'social' in q)) &&
       sim.path.length === 0 &&
       state.timeMinutes >= (sim.socialHoldUntil ?? 0)
     ) {
