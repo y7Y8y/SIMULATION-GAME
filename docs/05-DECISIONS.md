@@ -637,3 +637,42 @@ Précision : `<>` en file = « Se disputer » (deux chevrons), pas un
 ordinateur ; aucune action « apprendre/ordinateur » n'existe dans le jeu.
 
 Tests **113**.
+
+## D54 — « Il discute de loin ? » : approche avant conversation + coupure à l'écart (Q3)
+**Date :** 2026-12-13 · **Statut :** appliqué (v55)
+
+**Constat joueur** (capture) : deux Sims discutant à plusieurs mètres l'un
+de l'autre — une conversation pouvait démarrer (et continuer) sans que les
+Sims soient à portée.
+
+**Reproduction (v54)** : `loin-avant-approche.png` — pick « Discuter » à ~6 m
+→ chip active immédiatement, 0 erreur JS. Cause : `socialInteract`
+appliquait relation + moodlets + durée **sans aucun contrôle de distance**
+(la seule garde existante = l'autonomie à 3,5).
+
+**Correctif** (`src/sim/state.ts`) :
+- `SOCIAL_TALK_DISTANCE = 1.8` (> spawn 1,6 → les conversations proches
+  démarrent instantanément, tests existants verts) ; `SOCIAL_BREAK_DISTANCE = 2.4` (hystérésis).
+- Au-delà de 1,8 : le Sims reçoit `socialPending` + un trajet vers la cible ;
+  **aucun effet** avant l'arrivée (`tryStartSocial` aux 2 sorties de
+  `followPath` : à portée → effet ; partenaire repris → file ; injoignable → abandon).
+- Pendant la discussion : écart > 2,4 → `social = null` **des deux côtés**
+  (boucle en tête de `step`), effets déjà joués conservés.
+- Garde `socialPending` côté file/pump/autonomie ; annulation
+  (`cancelCurrentAction`, `cancelActionsOf`) l'efface ; champ **optionnel**
+  → **pas de bump SAVE_VERSION** (non sérialisé : une approche interrompue
+  par un save ne rejoue aucun effet — bénin, aucune migration nécessaire).
+
+**Vérifications** : `tests/approche.test.ts` (5 : écart 6 → marche sans
+effets ; arrivée → effets ; spawn instantané ; séparation → les deux
+s'arrêtent ; annulation pendant l'approche) ; **118/118** ; TS ✓ ; build ✓ ;
+`_loin.mjs apres` : pick lointain → **marche d'abord** (`loin-apres-approche.png`),
+conversation à l'arrivée (`loin-apres-arrivee.png`) ; coupure observée
+(`loin-apres-break.png` + cas nature : partenaire autonome > 2,4 → discussion
+stoppée) ; `_verify` PASS ; `_tapfix` 9/9 ; 0 pageerror.
+
+**Limites** : les taps « herbe » en headless sont flottants (candidats
+multiples requis ; l'étape B de `_loin` reste parfois non concluante) — la
+repro tient à la mesure d'écart `_locate` et à la preuve unitaire ; le
+démonstrateur de coupure est illustratif, la preuve déterministe est dans
+`approche.test.ts`.

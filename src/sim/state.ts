@@ -36,6 +36,12 @@ export const LOT_HALF = 15.2;
 
 /** Proximité (unités) pour commencer l'utilisation d'un objet. */
 const USE_DISTANCE = 0.75;
+// Rapprochement (retour « il discute de loin ? ») : au-delà de TALK, on
+// marche vers la cible d'abord ; au-delà de BREAK (hystérésis), la
+// discussion en cours s'arrête des deux côtés. Le spawn (1,6) reste sous
+// TALK : les conversations déjà proches démarrent instantanément.
+const SOCIAL_TALK_DISTANCE = 1.8;
+const SOCIAL_BREAK_DISTANCE = 2.4;
 
 export interface PendingAction {
   objectId: string;
@@ -106,6 +112,8 @@ export interface SimState {
   social: SocialState | null;
   /** Pas de nouvelle autonomie sociale avant cette minute (cooldown). */
   socialHoldUntil?: number;
+  /** Conversation promise à distance : jouée à l'arrivée (approche). */
+  socialPending?: { actionId: string; targetId: string } | null;
   /** Position logique sur le terrain. */
   x: number;
   z: number;
@@ -301,12 +309,32 @@ export function apply(state: GameState, cmd: Command): void {
       const cible = findSim(state, cmd.targetId);
       const action = SOCIAL_ACTIONS.find((a) => a.id === cmd.actionId);
       if (!acteur || !cible || !action || acteur.id === cible.id) break;
+      // Une approche est déjà en cours (de ce côté ou de l'autre) : on
+      // n'empile pas — la conversation suivra via la file.
+      if (acteur.socialPending || cible.socialPending) {
+        acteur.queue.push({ social: { actionId: action.id, targetId: cible.id } });
+        pump(state, acteur);
+        break;
+      }
       // Déjà en conversation (l'un ou l'autre) → EN FILE dans la file
       // commune : une discussion EST une action (v50, file TS4).
       if (acteur.social || cible.social) {
         acteur.queue.push({ social: { actionId: action.id, targetId: cible.id } });
         pump(state, acteur);
         break;
+      }
+      // À distance : on marche d'abord — relation, moodlets et durée ne
+      // sont joués qu'à l'arrivée (retour « il discute de loin ? »).
+      const ecart = Math.hypot(acteur.x - cible.x, acteur.z - cible.z);
+      if (ecart > SOCIAL_TALK_DISTANCE) {
+        const path = findPath(state.nav, { x: acteur.x, z: acteur.z }, cible);
+        if (path && path.length > 0) {
+          acteur.socialPending = { actionId: action.id, targetId: cible.id };
+          acteur.path = path;
+          acteur.targetX = null;
+          acteur.targetZ = null;
+        }
+        break; // injoignable : rien ne démarre, pas d'effets fantômes
       }
       const key = pairKey(acteur.id, cible.id);
       const rel = state.relationships[key] ?? { amitie: 0, romance: 0 };
@@ -391,6 +419,7 @@ export function apply(state: GameState, cmd: Command): void {
       sim.current = null;
       sim.pending = null;
       sim.path = [];
+      sim.socialPending = null;
       sim.targetX = null;
       sim.targetZ = null;
       sim.autoHoldUntil = state.timeMinutes + AUTO_HOLD_MINUTES;
@@ -441,6 +470,7 @@ export function apply(state: GameState, cmd: Command): void {
 function cancelActionsOf(sim: SimState): void {
   sim.queue.length = 0;
   sim.pending = null;
+  sim.socialPending = null;
   sim.current = null;
   sim.path = [];
   sim.targetX = null;
@@ -457,7 +487,7 @@ function pump(state: GameState, sim: SimState): void {
     const cible = findSim(state, next.social.targetId);
     // Discussion en file : les DEUX Sims doivent être libres. Pas prêt →
     // remise en tête et attente : l'ordre de la file est sacré (TS4).
-    if (!cible || cible.social || sim.social) {
+    if (!cible || cible.social || cible.socialPending || sim.social) {
       sim.queue.unshift(next);
       return;
     }
@@ -509,6 +539,20 @@ function isNearUse(sim: SimState, use: Vec2): boolean {
 /** Avance la simulation de `minutes` de jeu (appelé par la boucle principale). */
 export function step(state: GameState, minutes: number): void {
   if (minutes <= 0) return;
+  // Separation : au-dela de SOCIAL_BREAK_DISTANCE, la discussion s'arrete
+  // des deux cotes - les effets deja joues sont conserves.
+  for (const sim of state.sims) {
+    if (!sim.social) continue;
+    const partenaire = findSim(state, sim.social.autreId);
+    if (!partenaire || partenaire.social?.autreId !== sim.id) {
+      sim.social = null;
+      continue;
+    }
+    if (Math.hypot(partenaire.x - sim.x, partenaire.z - sim.z) > SOCIAL_BREAK_DISTANCE) {
+      sim.social = null;
+      partenaire.social = null;
+    }
+  }
   state.timeMinutes += minutes;
   state.clock = advanceClock(state.clock, minutes);
   // Conversations (R1) : décompte commun AVANT la passe des Sims — sinon un
@@ -565,6 +609,7 @@ export function step(state: GameState, minutes: number): void {
     // en tête de file quand les deux Sims sont libres.
     if (
       !sim.social &&
+      !sim.socialPending &&
       !state.sims.some((s) => s.queue.some((q) => 'social' in q)) &&
       sim.path.length === 0 &&
       state.timeMinutes >= (sim.socialHoldUntil ?? 0)
@@ -581,6 +626,7 @@ export function step(state: GameState, minutes: number): void {
 
 function followPath(state: GameState, sim: SimState, minutes: number): void {
   if (sim.path.length === 0) {
+    if (sim.socialPending) tryStartSocial(state, sim);
     if (sim.pending && !sim.current) {
       tryStartPending(state, sim);
     } else if (!sim.current && !sim.pending && sim.queue.length > 0) {
@@ -609,11 +655,47 @@ function followPath(state: GameState, sim: SimState, minutes: number): void {
   if (sim.path.length === 0) {
     sim.targetX = null;
     sim.targetZ = null;
+    if (sim.socialPending) tryStartSocial(state, sim);
     if (sim.pending && !sim.current) {
       tryStartPending(state, sim);
     } else if (!sim.current && !sim.pending && sim.queue.length > 0) {
       // Déplacement joueur terminé : la file programmée reprend.
       pump(state, sim);
+    }
+  }
+}
+
+// A l'arrivee d'une approche : la conversation demarre (effets joues la),
+// se convertit en file si le partenaire est repris, ou re-piste.
+function tryStartSocial(state: GameState, sim: SimState): void {
+  const pending = sim.socialPending;
+  if (!pending) return;
+  const target = findSim(state, pending.targetId);
+  if (!target) {
+    sim.socialPending = null;
+    return;
+  }
+  const ecart = Math.hypot(sim.x - target.x, sim.z - target.z);
+  if (ecart <= SOCIAL_TALK_DISTANCE) {
+    const action = SOCIAL_ACTIONS.find((a) => a.id === pending.actionId);
+    sim.socialPending = null;
+    if (!action) return;
+    if (target.social) {
+      // Le partenaire a deja repris une discussion : on enchaine dans la file.
+      sim.queue.push({ social: { actionId: action.id, targetId: target.id } });
+      pump(state, sim);
+      return;
+    }
+    // A portee : les effets sont joues maintenant.
+    apply(state, { type: 'socialInteract', actorId: sim.id, targetId: target.id, actionId: action.id });
+  } else {
+    const path = findPath(state.nav, { x: sim.x, z: sim.z }, target);
+    if (path && path.length > 0) {
+      sim.path = path;
+      sim.targetX = null;
+      sim.targetZ = null;
+    } else {
+      sim.socialPending = null; // re-piste impossible : on abandonne
     }
   }
 }
