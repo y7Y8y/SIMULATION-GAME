@@ -116,6 +116,30 @@ describe('R1 · relations', () => {
     expect(back!.sims[0]).not.toHaveProperty('socialQueue');
   });
 
+  it('annuler la conversation : les deux Sims sortent, effets conservés', () => {
+    const state = createInitialState(11, 'Alex', 2);
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
+    const relApresLancement = { ...getRelation(state.relationships, 'sim-1', 'sim-2')! };
+    expect(findSim(state, 'sim-1')!.social).not.toBeNull();
+    apply(state, { type: 'cancelSocial', simId: 'sim-1' });
+    expect(findSim(state, 'sim-1')!.social).toBeNull();
+    expect(findSim(state, 'sim-2')!.social).toBeNull();
+    // Les effets déjà joués restent (comme une action annulée en cours).
+    expect(getRelation(state.relationships, 'sim-1', 'sim-2')).toEqual(relApresLancement);
+    // Re-lançable juste après.
+    apply(state, { type: 'socialInteract', actorId: 'sim-2', targetId: 'sim-1', actionId: 'discuter' });
+    expect(findSim(state, 'sim-2')!.social?.autreId).toBe('sim-1');
+  });
+
+  it('cancelSocial sans conversation = no-op (jamais de crash)', () => {
+    const state = createInitialState(11, 'Alex', 2);
+    apply(state, { type: 'cancelSocial', simId: 'sim-1' });
+    expect(findSim(state, 'sim-1')!.social).toBeNull();
+    expect(findSim(state, 'sim-2')!.social).toBeNull();
+    apply(state, { type: 'cancelSocial', simId: 'inexistant' });
+    expect(state.sims).toHaveLength(2);
+  });
+
   it('paliers débloquent les interactions (§1 : ils ouvrent des interactions)', () => {
     expect(actionDebloquee('discuter', undefined)).toBeNull();
     expect(actionDebloquee('plaisanter', undefined)).toBeNull();

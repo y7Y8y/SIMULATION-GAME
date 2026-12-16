@@ -129,6 +129,8 @@ export class Hud {
   onRemoveQueuedMove: ((x: number, z: number) => void) | null = null;
   /** Retire UNE discussion en file (✕ de sa pastille). */
   onRemoveQueuedSocial: ((actionId: string, targetId: string) => void) | null = null;
+  /** Met fin à la conversation en cours (✕ de la chip). */
+  onCancelSocial: (() => void) | null = null;
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
   /** Tap sur la pastille de conversation : dire avec qui/quoi (R1). */
@@ -535,6 +537,8 @@ export class Hud {
         );
         item.append(d);
         if (expanded || (!ref && !walking)) item.append(el('span', 'p-label', libelle));
+        // ✕ de fin de conversation (audit A5 : avant, impossible d'arrêter).
+        item.append(croix('Mettre fin à la conversation', () => this.onCancelSocial?.()));
         this.actionLine.append(item);
       }
 
@@ -580,9 +584,28 @@ export class Hud {
           list.append(item);
         }
         this.actionLine.append(list);
-        // Repliée et file longue : « +N » (span → tap = déplier la pastille).
-        if (!expanded && sim.queue.length > limite) {
-          this.actionLine.append(el('span', 'q-more', `+${sim.queue.length - limite}`));
+        // Repliée : « +N » puis AUTOTRIM à la largeur réelle de la pastille.
+        // Le compteur doit TOUJOURS rester visible — avant, avec beaucoup
+        // d'actions les capsules et le +N étaient rognés par overflow:hidden
+        // (retour joueur + capture audit-1/audit-3).
+        if (!expanded && sim.queue.length > 0) {
+          let shown = limite;
+          const more =
+            sim.queue.length > shown ? el('span', 'q-more', `+${sim.queue.length - shown}`) : null;
+          if (more) this.actionLine.append(more);
+          const dispo = this.actionPillEl.clientWidth - 14; // padding gauche+droite
+          // 1. Le LIBELLÉ de la conversation cède la place en premier —
+          //    les pastilles ont la priorité (règle « max 2 pastilles + N »).
+          if (this.actionLine.scrollWidth > dispo) {
+            this.actionLine.querySelector('.p-social .p-label')?.remove();
+          }
+          // 2. Puis les pastilles les plus récentes sortent, une à une :
+          //    le compteur +N est mis à jour et reste TOUJOURS visible.
+          while (this.actionLine.scrollWidth > dispo && shown > 0) {
+            list.lastElementChild?.remove();
+            shown -= 1;
+            if (more) more.textContent = `+${sim.queue.length - shown}`;
+          }
         }
       }
     }

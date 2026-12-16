@@ -164,6 +164,8 @@ export type Command =
   | { type: 'removeQueuedMove'; simId: string; x: number; z: number }
   /** Retire UNE discussion de la file (✕ de sa pastille). */
   | { type: 'removeQueuedSocial'; simId: string; actionId: string; targetId: string }
+  /** Met fin À LA CONVERSATION en cours des deux Sims (✕ de la chip). */
+  | { type: 'cancelSocial'; simId: string }
   /** Niveau d'autonomie du joueur : 0 basse, 1 moyenne, 2 haute. */
   | { type: 'setAutonomyLevel'; level: 0 | 1 | 2 }
   /** Bascule le Sim focalisé (portrait tapé ou tap sur l'avatar). */
@@ -420,6 +422,17 @@ export function apply(state: GameState, cmd: Command): void {
         (q) => 'social' in q && q.social.actionId === cmd.actionId && q.social.targetId === cmd.targetId,
       );
       if (i >= 0) sim.queue.splice(i, 1);
+      break;
+    }
+    // Retour joueur : « on ne peut pas annuler une conversation en cours ».
+    // Les deux Sims sortent de la discussion ; les effets déjà appliqués
+    // (relation, moodlets) sont conservés — comme une action annulée.
+    case 'cancelSocial': {
+      const sim = findSim(state, cmd.simId);
+      if (!sim?.social) break;
+      const autre = findSim(state, sim.social.autreId);
+      if (autre && autre.social?.autreId === sim.id) autre.social = null;
+      sim.social = null;
       break;
     }
   }

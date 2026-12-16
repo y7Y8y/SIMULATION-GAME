@@ -87,12 +87,16 @@ body {
   gap: 10px;
 }
 
-/* Colonne droite : horloge (48 px) puis cible (40 px) dessous. */
+/* Colonne droite : horloge (48 px) puis cible (40 px) dessous.
+   flex-shrink:0 + nowrap : la pastille d'action ne doit JAMAIS écraser
+   l'horloge (audit A4 : « JOUR 1 » passait à la ligne). */
 .hud-right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .hud-bottom {
@@ -114,6 +118,7 @@ body {
 /* Horloge */
 .clock-card {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 5px;
   height: 36px;
@@ -610,6 +615,8 @@ body {
   justify-content: center;
   gap: 4px;
   height: 36px;
+  /* se rétracte face à l'horloge : jamais de chevauchement (audit A4). */
+  flex: 0 1 auto;
   min-width: 0;
   padding: 3px 7px;
   max-width: min(64vw, 264px);
@@ -712,6 +719,7 @@ body {
 .p-label {
   align-self: center;
   min-width: 0;
+  max-width: 176px;
   padding: 0 7px;
   font-size: 13px;
   color: var(--text-dim);
@@ -723,6 +731,18 @@ body {
 .p-current .p-label {
   color: var(--text);
   font-weight: 600;
+}
+
+/* Dépliée : la largeur est limitée — capsules rétractiles, libellés
+   ellipsés (audit : noms longs ne doivent pas rognés au hasard). */
+.action-pill.expanded .queue-list {
+  align-self: stretch;
+  width: 100%;
+}
+.action-pill.expanded .queue-list .p-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ✕ = segment réel avec filet — jamais un badge superposé. */

@@ -525,3 +525,41 @@ Comportements intacts : signature de cache (`queueKey`/`soc`/pliage),
 cercle de progression, tap glyphe = info, ✕ = retirer/annuler, max 2 en
 replié + « +N », libellé complet en déplié, « N en file » en tête,
 aucun libellé d'inactivité. Tests **111**.
+
+## D51 — Audit permanent (round 1) : barre autotrimante, horloge protégée,
+## annulation de conversation (v52)
+
+**Démarche** : mission d'audit autonome — reproduction chiffrée (Playwright +
+mesures DOM), captures d'évidence (`audit-*`), puis corrections.
+
+### Défauts retenus (après preuve)
+- **A1/A2 (P1)** — « quand il y a beaucoup d'actions » : capsules rognées et
+  **« +N » coupé** sur écrans étroits (repro 360 : `plusN_coupe=true`, capture
+  audit-3 ; capture joueur IMG_6190 = même symptôme à largeur iPhone).
+  Correctif : **autotrim en JS** — le compteur `+N` est ajouté puis les
+  pastilles de droite sont retirées tant que `scrollWidth > largeur pastille`,
+  dernier recours = libellé de la conversation cède la place. Le `+N` est
+  donc TOUJOURS visible.
+- **A4 (P2)** — l'horloge « JOUR 1 » passait à la ligne quand la pastille
+  grossit (repro 430 : `jourH=29`, capture audit-1). Correctif : `.hud-right`
+  et `.clock-card` en `flex-shrink:0` + `nowrap`, `.action-pill` rétractile
+  (`flex:0 1 auto; min-width:0`).
+- **A5 (P1)** — impossible d'annuler une conversation en cours : commande
+  `cancelSocial` (libère les DEUX Sims, effets joués conservés, re-lançable
+  immédiatement) + **✕ segmentée sur la chip**. 2 tests ajoutés.
+
+### Écarts rétractés (preuves à l'appui — honnêteté d'audit)
+- **B « impossible de programmer plusieurs » (P0 initial)** : **FAUX** —
+  compteurs 0→1→2→3→4 avec toasts « En file : … » (audit_b). Le ressenti
+  venait de A2 (pastilles/`+N` invisibles une fois rognés).
+- **C4 « besoins hors écran » (P2)** : **FAUX positif** — les `need-row`
+  mesurées sont dans la grille repliée (0fr, masquée) ; la capture 360
+  montre la fiche repliée correcte.
+
+### Stress validé sans correction
+12 clics rapides (file `+9`, cercle en cours, 0 erreur JS), déplier/replier,
+cyclage autonomie (Basse→Moyenne→Haute), bascule de Sim (Alex→Sacha→Alex),
+vitesse (×1→×2→×3). Ouverture carte dans le stress : 0/6 (artefact de
+localisation post-déplacement des Sims, pas de fuite observée ailleurs).
+
+Tests **113**.

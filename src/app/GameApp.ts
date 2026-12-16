@@ -128,6 +128,12 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
+    this.hud.onCancelSocial = () => {
+      const sim = this.focusSim;
+      if (sim) apply(this.state, { type: 'cancelSocial', simId: sim.id });
+      this.hud.update(this.state);
+      this.requestRender();
+    };
     // Tap sur le cercle en cours : « il dit ce qui est en train d'être fait ».
     this.hud.onCurrentTap = () => {
       const t = this.hud.currentActionText;
