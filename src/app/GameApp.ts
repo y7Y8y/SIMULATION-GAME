@@ -128,11 +128,12 @@ export class GameApp {
       if (t) this.showToast(`En cours : ${t}`, 2600);
     };
     // Pastille de conversation : dire avec qui/quoi ET la relation actuelle.
-    this.hud.onSocialTap = (libelle, autreId) => {
+    this.hud.onSocialTap = (libelle, autreId, enAttente) => {
       const autre = this.state.sims.find((s) => s.id === autreId);
       const rel = autre ? getRelation(this.state.relationships, this.focusSim.id, autre.id) : undefined;
       const suffixe = rel ? ` — amitié ${rel.amitie} (${palier(rel)})` : '';
-      this.showToast(`En conversation : ${libelle}${suffixe}`, 2600);
+      const attente = enAttente > 0 ? ` · +${enAttente} en attente` : '';
+      this.showToast(`En conversation : ${libelle}${suffixe}${attente}`, 2600);
     };
     // Portrait tapé : basculer le foyer sur l'autre Sim.
     this.hud.onSwitchSim = (simId) => {
@@ -232,10 +233,7 @@ export class GameApp {
               onPick: (actionId) => {
                 const action = SOCIAL_ACTIONS.find((a) => a.id === actionId);
                 if (!action) return;
-                if (acteur.social || cible.social) {
-                  this.showToast('Une conversation est déjà en cours', 2200);
-                  return;
-                }
+                const qAvant = acteur.socialQueue.length;
                 const relAvant = getRelation(this.state.relationships, acteur.id, cible.id);
                 apply(this.state, {
                   type: 'socialInteract',
@@ -243,6 +241,14 @@ export class GameApp {
                   targetId: cible.id,
                   actionId,
                 });
+                this.hud.update(this.state);
+                this.requestRender();
+                if (acteur.socialQueue.length > qAvant) {
+                  // Déjà en conversation → EN FILE, comme les actions (TS4).
+                  this.showToast(`En file : ${action.label} · ${cible.nom}`, 2400);
+                  ouvrir(null);
+                  return;
+                }
                 const relApres = getRelation(this.state.relationships, acteur.id, cible.id);
                 // Retour auto-explicite : axe + valeur signée + palier.
                 const dA = Math.round((relApres?.amitie ?? 0) - (relAvant?.amitie ?? 0));
@@ -252,8 +258,6 @@ export class GameApp {
                 if (dR !== 0) parties.push(`romance ${dR > 0 ? '+' : ''}${dR}`);
                 const pAp = palier(relApres);
                 const fin = pAp !== palier(relAvant) ? ` — ${pAp} !` : '';
-                this.hud.update(this.state);
-                this.requestRender();
                 this.showToast(
                   `${action.label} · ${cible.nom} : ${parties.join(' · ') || 'sans effet'}${fin}`,
                   2800,

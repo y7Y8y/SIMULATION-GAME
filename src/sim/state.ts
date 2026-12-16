@@ -82,6 +82,12 @@ export interface SocialState {
   total: number;
 }
 
+/** Discussion programmée (file) — démarre quand les deux Sims sont libres. */
+export interface SocialQueued {
+  actionId: string;
+  targetId: string;
+}
+
 export interface SimState {
   id: string;
   nom: string;
@@ -100,6 +106,8 @@ export interface SimState {
   emotion: Emotion;
   /** Conversation en cours (R1) — null = seul. */
   social: SocialState | null;
+  /** Discussions en attente (retour : « comme les actions » — file TS4). */
+  socialQueue: SocialQueued[];
   /** Pas de nouvelle autonomie sociale avant cette minute (cooldown). */
   socialHoldUntil?: number;
   /** Position logique sur le terrain. */
@@ -210,6 +218,7 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       moodlets: [],
       emotion: 'bien',
       social: null,
+      socialQueue: [],
       x,
       z,
       targetX: null,
@@ -293,8 +302,12 @@ export function apply(state: GameState, cmd: Command): void {
       const cible = findSim(state, cmd.targetId);
       const action = SOCIAL_ACTIONS.find((a) => a.id === cmd.actionId);
       if (!acteur || !cible || !action || acteur.id === cible.id) break;
-      // Invariant R1 : une seule conversation à la fois par Sim.
-      if (acteur.social || cible.social) break;
+      // Déjà en conversation (l'un ou l'autre) → EN FILE, comme les actions
+      // (retour : « pq on peut pas lancer plusieurs discussions en attente »).
+      if (acteur.social || cible.social) {
+        acteur.socialQueue.push({ actionId: action.id, targetId: cible.id });
+        break;
+      }
       const key = pairKey(acteur.id, cible.id);
       const rel = state.relationships[key] ?? { amitie: 0, romance: 0 };
       const d = socialDelta(action, acteur.traits, acteur.emotion, cible.traits, cible.emotion);
@@ -506,10 +519,31 @@ export function step(state: GameState, minutes: number): void {
       }
     }
 
+    // File de discussions : la suivante démarre dès que les deux Sims sont
+    // libres (la file prime sur l'autonomie).
+    if (!sim.social && sim.socialQueue.length > 0) {
+      const prochain = sim.socialQueue[0]!;
+      const cible = state.sims.find((s) => s.id === prochain.targetId);
+      if (cible && !cible.social) {
+        apply(state, {
+          type: 'socialInteract',
+          actorId: sim.id,
+          targetId: prochain.targetId,
+          actionId: prochain.actionId,
+        });
+        if (sim.social) sim.socialQueue.shift(); // démarré → retiré
+      }
+    }
+
     // R1 · autonomie sociale : à portée d'un autre Sim, jamais en route →
     // il va lui parler. Chevauche l'action en cours (multitâche « parler en
     // mangeant ») ; cooldown120 min évite le bavardage permanent.
-    if (!sim.social && sim.path.length === 0 && state.timeMinutes >= (sim.socialHoldUntil ?? 0)) {
+    if (
+      !sim.social &&
+      sim.socialQueue.length === 0 &&
+      sim.path.length === 0 &&
+      state.timeMinutes >= (sim.socialHoldUntil ?? 0)
+    ) {
       const autre = state.sims.find(
         (s) => s.id !== sim.id && !s.social && Math.hypot(s.x - sim.x, s.z - sim.z) <= 3.5,
       );

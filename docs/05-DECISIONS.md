@@ -461,3 +461,8 @@ Retour « un formulaire, pas une conversation » + correction proposée par le j
 3. **Barres à zéro central** : remplissage depuis le milieu (à0 = vide), repère au centre — fini « à moitié pleine ».
 4. **Réaction visible** : +/− qui clignote sur la barre (`rel-delta`), visage de l'autre Sim recalculé **immédiatement** au lancement (`refreshMood` dans `socialInteract`), bulle d'icône dans la scène. **La cible réceptionne** : mauvaise humeur ×0.7, bonne ×1.15, Sociable ×1.2, Nerveux encaisse les disputes ×1.3 (tests).
 - Cadran social : plus de « · palier » visible — **cadenas sans texte** (info-bulle desktop). Feuille objet = revenue à son usage simple. Tests **109**. v48.
+
+## D48 — File de discussions + carte compacte (v49)
+- Retour « pq on peut pas lancer plusieurs discussions en attente » : **`socialQueue`** par Sim — un ordre pendant une conversation rejoint la file (toast « En file : … »), la suivante démarre dès que les deux sont libres, « +N » sur la pastille, sauvegarde testée. La file prime sur l'autonomie.
+- Retour « trop gros / chevauchement » : carte à **188 px**, lignes32 px, visage28 ; l'ancrage **passe sous le Sim si la carte mordrait sur la barre haute** (pastille/horloge) au lieu de la recouvrir.
+- Tests **110** (conflit réécrit en file, +sauvegarde de la file). v49.

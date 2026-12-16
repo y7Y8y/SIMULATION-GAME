@@ -130,7 +130,7 @@ export class Hud {
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
   /** Tap sur la pastille de conversation : dire avec qui/quoi (R1). */
-  onSocialTap: ((libelle: string, autreId: string) => void) | null = null;
+  onSocialTap: ((libelle: string, autreId: string, enAttente: number) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -449,9 +449,10 @@ export class Hud {
       .join('|');
     // Signature = état de pliage + action + file + niveau d'autonomie
     // (l'autonomie s'affiche dans la pastille dépliée).
-    // La conversation fait partie de la signature : elle apparaît et
-    // disparaît dans la pastille en temps réel (R1).
-    const soc = sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : '';
+    // La conversation ET sa file font partie de la signature : la pastille
+    // s'ouvre/ferme et le « +N » vivent en temps réel (R1).
+    const socQ = sim.socialQueue.map((q) => `${q.actionId}:${q.targetId}`).join('|');
+    const soc = `${sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : ''}|q:${socQ}`;
     const fullKey = `${expanded ? 'x' : 'c'}|${key}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
@@ -516,7 +517,13 @@ export class Hud {
         if (expanded || (!ref && !walking)) {
           chip.append(el('span', 'social-text', libelle));
         }
-        chip.addEventListener('click', () => this.onSocialTap?.(libelle, sim.social!.autreId));
+        chip.addEventListener('click', () =>
+          this.onSocialTap?.(libelle, sim.social!.autreId, sim.socialQueue.length),
+        );
+        // Discussions en attente : « +N » sur la pastille (comme la file).
+        if (sim.socialQueue.length > 0) {
+          chip.append(el('span', 'q-more', `+${sim.socialQueue.length}`));
+        }
         this.actionLine.append(chip);
       }
       if (sim.queue.length > 0) {
@@ -700,12 +707,17 @@ export class Hud {
       list.append(b);
     }
     card.append(list);
-    // Ancrage : au-dessus de la tête ; sous le haut si ça déborde ; bords.
+    // Ancrage : au-dessus de la tête ; SOUS le Sim si ça mordrait sur la
+    // barre haute (pastille/horloge) ; bords respectés.
     card.style.left = `${o.anchor.x}px`;
     card.style.top = `${o.anchor.y}px`;
     card.classList.remove('below');
-    const r = card.getBoundingClientRect();
-    if (r.top < 8) card.classList.add('below');
+    let r = card.getBoundingClientRect();
+    if (r.top < 116) {
+      card.classList.add('below');
+      r = card.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 8) card.classList.remove('below');
+    }
     if (r.left < 8) card.style.left = '16px';
     if (r.right > window.innerWidth - 8) card.style.left = `${window.innerWidth - 16}px`;
   }

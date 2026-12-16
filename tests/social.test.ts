@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply, createInitialState, findSim, step } from '../src/sim/state';
+import { deserializeState, serializeState } from '../src/sim/serialize';
 import {
   CATEGORIES,
   SOCIAL_ACTIONS,
@@ -61,15 +62,30 @@ describe('R1 · relations', () => {
     expect(sim.moodlets.some((m) => m.source === 'social:discuter')).toBe(true);
   });
 
-  it('conflit : une seule conversation à la fois (le 2e ordre est ignoré)', () => {
+  it('file de discussions : le second ordre part en attente, puis joue', () => {
     const state = createInitialState(11, 'Alex', 2);
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
     const avant = { ...getRelation(state.relationships, 'sim-1', 'sim-2')! };
     apply(state, { type: 'socialInteract', actorId: 'sim-2', targetId: 'sim-1', actionId: 'seDisputer' });
-    expect(getRelation(state.relationships, 'sim-1', 'sim-2')).toEqual(avant); // rejeté
-    // auto-interaction interdite
-    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-1', actionId: 'discuter' });
+    // Pas encore joué (l'un est en conversation) → en file, effet inchangé.
     expect(getRelation(state.relationships, 'sim-1', 'sim-2')).toEqual(avant);
+    expect(findSim(state, 'sim-2')!.socialQueue).toHaveLength(1);
+    // Auto-interaction toujours interdite (ni file, ni effet).
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-1', actionId: 'discuter' });
+    expect(findSim(state, 'sim-1')!.socialQueue).toHaveLength(0);
+    step(state, 30); // discuter (25 min) se termine → la dispute démarre
+    expect(findSim(state, 'sim-2')!.social?.actionId).toBe('seDisputer');
+    expect(findSim(state, 'sim-2')!.socialQueue).toHaveLength(0);
+    expect(getRelation(state.relationships, 'sim-1', 'sim-2')!.amitie).toBeLessThan(avant.amitie);
+  });
+
+  it('la file de discussions survit à la sauvegarde', () => {
+    const state = createInitialState(5, 'Alex', 2);
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
+    apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'plaisanter' });
+    const back = deserializeState(serializeState(state));
+    expect(back!.sims[0]!.social?.actionId).toBe('discuter');
+    expect(back!.sims[0]!.socialQueue).toEqual([{ actionId: 'plaisanter', targetId: 'sim-2' }]);
   });
 
   it('paliers débloquent les interactions (§1 : ils ouvrent des interactions)', () => {

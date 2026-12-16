@@ -77,6 +77,11 @@ export function deserializeState(json: string): GameState | null {
       sim.social && typeof sim.social.actionId === 'string' && typeof sim.social.remaining === 'number'
         ? sim.social
         : null,
+    socialQueue: Array.isArray(sim.socialQueue)
+      ? sim.socialQueue.filter(
+          (q) => q && typeof q.actionId === 'string' && typeof q.targetId === 'string',
+        )
+      : [],
   }));
   // Focus (absent des vieilles sauvegarde → premier Sim).
   state.focus =
