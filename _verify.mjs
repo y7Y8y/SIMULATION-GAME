@@ -62,8 +62,12 @@ const measures = (page) => page.evaluate(() => {
   const qr = document.querySelector('.action-strip .q-more');
   const qrect = qr?.getBoundingClientRect();
   return {
-    // positif = la pastille DÉBORDE sur l'horloge ; négatif = écart
-    chevauchement: Math.round(pr.right - rr.left),
+    // Croisement seulement si les blocs se chevauchent VERTICALEMENT
+    // (capsules au pied, horloge en haut — dock v60).
+    chevauchement:
+      pr.bottom > rr.top && pr.top < rr.bottom
+        ? Math.round(pr.right - rr.left)
+        : -999,
     debordementPx: strip.scrollWidth - strip.clientWidth,
     plusN: qr?.textContent ?? null,
     plusN_coupe: qrect ? Math.round(qrect.right - pr.right) : null,
@@ -121,7 +125,7 @@ const helpers = {
   fermerListe: async (page) => {
     // Glissement vers le bas sur la poignée (spec) — NE touche pas à la
     // scène : un tap scène refermerait AUSSI la carte sociale ouverte.
-    const h = page.locator('.fs-poignee');
+    const h = page.locator('.sim-grab'); // poignée du dock
     if ((await h.count()) > 0) {
       const b = await h.boundingBox();
       if (b) {

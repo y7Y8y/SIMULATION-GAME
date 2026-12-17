@@ -136,6 +136,8 @@ export class Hud {
   private fileSheet: HTMLElement | null = null;
   private fileSheetSig = '';
   private simCardEl: HTMLElement | null = null;
+  private dockBody: HTMLElement | null = null;
+  private grabSwiped = false;
   private currentGlyphHtml = '';
   /** Tap sur une pastille de file : retire cette seule action. */
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
@@ -210,11 +212,34 @@ export class Hud {
     // Poignée : se déroule les besoins au tap — et prend la couleur du
     // besoin le plus bas (alerte type Sims 4, fiche repliée).
     this.grabEl = el('div', 'sim-grab');
+    // Poignée du dock : tap = ouvrir les anneaux / fermer ; glissement
+    // vers le bas = fermer (retour mockup « glissement sur la poignée »).
     this.grabEl.addEventListener('click', () => {
-      simCard.classList.toggle('expanded');
-      this.onPanelChange?.();
+      if (this.grabSwiped) {
+        this.grabSwiped = false;
+        return;
+      }
+      if (simCard.classList.contains('expanded')) this.collapseCard();
+      else {
+        this.setMode('anneaux');
+        simCard.classList.add('expanded');
+        this.onPanelChange?.();
+      }
     });
-    const header = el('div', 'sim-header');
+    let swipeY: number | null = null;
+    this.grabEl.addEventListener('pointerdown', (e) => {
+      swipeY = e.clientY;
+    });
+    this.grabEl.addEventListener('pointermove', (e) => {
+      if (swipeY !== null && e.clientY - swipeY > 40) {
+        swipeY = null;
+        this.grabSwiped = true;
+        this.collapseCard();
+      }
+    });
+    this.grabEl.addEventListener('pointerup', () => (swipeY = null));
+    this.grabEl.addEventListener('pointercancel', () => (swipeY = null));
+    const header = el('div', 'sim-header dock-footer');
     // Visage = SEUL indicateur visuel d'humeur (4a) : 40 px replié,
     // 52 px déplié ; tap = fiche profil (4d), sans déplier la carte.
     this.faceBtn = document.createElement('button');
@@ -237,6 +262,7 @@ export class Hud {
         this.onSwitchSim?.(next.id);
         return;
       }
+      this.setMode('anneaux');
       simCard.classList.add('expanded');
       this.onPanelChange?.();
     });
@@ -248,19 +274,17 @@ export class Hud {
     // Nom « Léa › » = fiche profil (traits + anneaux) — tap dédié.
     this.nameEl.addEventListener('click', (e) => {
       e.stopPropagation();
+      this.setMode('profil');
       simCard.classList.add('expanded');
       this.onPanelChange?.();
     });
     titleBlock.append(this.nameEl, moodLine);
-    // Traits toujours visibles à DROITE, tronqués si longs (retour :
-    // ni popup centrée, ni « caractères » à gérer — le CSS gère l'excès).
+    // Traits = vue PROFIL ouverte par le nom (« Léa › ») — pas au pied.
     this.traitsEl = el('div', 'sim-traits');
-    header.append(this.faceBtn, titleBlock, this.traitsEl);
-    // Fiche repliée par défaut : tap sur header OU poignée = dérouler (4c).
-    header.addEventListener('click', () => {
-      simCard.classList.toggle('expanded');
-      this.onPanelChange?.();
-    });
+    const profilVue = el('div', 'profil-vue');
+    profilVue.append(this.traitsEl);
+    const dockBody = el('div', 'dock-body');
+    this.dockBody = dockBody;
 
     // Besoins en anneaux (4c) : repliés via grid-template-rows 0fr.
     const needsWrap = el('div', 'needs-wrap');
@@ -324,10 +348,15 @@ export class Hud {
       });
     });
     // Indice replié (4b) : besoin le plus bas + « bientôt » / « urgent ».
+    // Il vit au PIED avec le nom et l'humeur (mockup : Léa› / Bien / Faim).
     this.hintEl = el('div', 'sim-hint', 'Tout va bien');
-    simCard.append(this.grabEl, header, this.hintEl, needsWrap);
+    titleBlock.append(this.hintEl);
+    // PIED UNIQUE (mockup) : portrait+badge | nom/statuts | capsules.
+    header.append(this.faceBtn, titleBlock, actionPill);
+    dockBody.append(needsWrap, profilVue);
+    simCard.append(this.grabEl, dockBody, header);
     bottom.append(simCard);
-    top.append(actionPill, right);
+    top.append(right); // l'horloge reste en haut ; les capsules sont au pied
 
     // Feuille d'actions d'objet (tap sur meuble)
     this.objectSheet = el('div', 'object-sheet');
@@ -394,8 +423,8 @@ export class Hud {
       this.faceEl.innerHTML = faceSvg(sim.emotion);
       this.faceEl.style.setProperty('--face-color', color);
     }
-    const idx = state.sims.findIndex((s) => s.id === sim.id);
-    this.faceCount.textContent = state.sims.length > 1 ? `${idx + 1}/${state.sims.length}` : '';
+    // Badge du foyer = nombre de Sims (mockup « 2 » = il y en a un autre).
+    this.faceCount.textContent = state.sims.length > 1 ? `${state.sims.length}` : '';
     this.faceBtn.setAttribute('aria-label', `Changer de Sim (actuellement ${sim.nom})`);
     if (this.traitsEl.textContent === '') {
       // Garantie de place :3 traits maximum + « +N » (jamais de mesure,
@@ -737,8 +766,10 @@ export class Hud {
     pop.append(btns);
     host.append(pop);
     this.actionPop = pop;
+    // Pastille au pied du dock : popup au-DESSUS, calée sous son bord droit.
     const pr = this.actionPillEl.getBoundingClientRect();
-    pop.style.top = `${Math.round(pr.bottom + 8)}px`;
+    pop.style.left = `${Math.max(8, Math.min(pr.left, window.innerWidth - pop.offsetWidth - 12))}px`;
+    pop.style.top = `${Math.max(8, pr.top - pop.offsetHeight - 8)}px`;
   }
 
   hideActionPop(): void {
@@ -754,6 +785,7 @@ export class Hud {
    * vers le bas pour fermer. Jamais d'auto-fermeture (retour). */
   showFileSheet(): void {
     const st = this.lastState;
+    if (!this.dockBody) return;
     this.hideActionPop();
     this.hideFileSheet();
     if (!st) return;
@@ -784,7 +816,7 @@ export class Hud {
     for (const d of descs) lignes.push({ titre: d.titre, glyph: d.glyph, enCours: false, onX: d.onX });
     if (lignes.length === 0) return;
 
-    const host = this.objectSheet.parentElement ?? document.body;
+    const host = this.dockBody;
     const sheet = el('div', 'file-sheet');
     const poignee = el('div', 'fs-poignee');
     poignee.setAttribute('aria-label', 'Fermer la liste');
@@ -825,6 +857,8 @@ export class Hud {
     host.append(sheet);
     this.fileSheet = sheet;
     this.fileSheetSig = this.sigFeuille();
+    this.setMode('liste');
+    this.simCardEl?.classList.add('expanded');
     this.onPanelChange?.();
   }
 
@@ -840,10 +874,16 @@ export class Hud {
   }
 
   hideFileSheet(): void {
-    if (!this.fileSheet) return;
-    this.fileSheet.remove();
+    const etait = !!this.fileSheet || !!this.simCardEl?.classList.contains('mode-liste');
+    this.fileSheet?.remove();
     this.fileSheet = null;
-    this.onPanelChange?.();
+    this.simCardEl?.classList.remove('mode-liste');
+    if (etait && this.simCardEl?.classList.contains('expanded')) {
+      this.simCardEl.classList.remove('expanded');
+      this.onPanelChange?.();
+    } else if (etait) {
+      this.onPanelChange?.();
+    }
   }
 
   /** Descs (titre/glyphe/retrait) de TOUTE la file — barre + feuille. */
@@ -882,12 +922,23 @@ export class Hud {
     return out;
   }
 
-  /** Fermer les anneaux (tap scène) + dire à la caméra de redescendre. */
+  /** Mode du corps du dock : anneaux (défaut) | liste | profil. */
+  private setMode(m: 'liste' | 'profil' | 'anneaux'): void {
+    const c = this.simCardEl;
+    if (!c) return;
+    c.classList.remove('mode-liste', 'mode-profil');
+    if (m === 'liste') c.classList.add('mode-liste');
+    if (m === 'profil') c.classList.add('mode-profil');
+  }
+
+  /** Fermer le dock (tap scène / glissement) + caméra qui redescend. */
   collapseCard(): void {
-    if (this.simCardEl?.classList.contains('expanded')) {
-      this.simCardEl.classList.remove('expanded');
-      this.onPanelChange?.();
-    }
+    const c = this.simCardEl;
+    if (!c) return;
+    this.dockBody?.querySelector('.file-sheet')?.remove();
+    const etait = c.classList.contains('expanded');
+    c.classList.remove('expanded', 'mode-liste', 'mode-profil');
+    if (etait) this.onPanelChange?.();
   }
 
   isPanelOpen(): boolean {
@@ -1039,25 +1090,16 @@ export class Hud {
     // (variante .below = +14). rect.top = top + ty — tout décalage doit
     // passer par là, sinon la carte part d'une hauteur au-dessus.
     const ty = () => (card!.classList.contains('below') ? 14 : -(r.height + 14));
-    // Jamais par-dessus la pastille d'action dépliée (les noms de la file
-    // passaient dessous — retour « coupés par les cartes ») : on descend
-    // sous elle, ou à droite si le bas est saturé.
-    const pill = this.actionPillEl;
-    if (pill) {
-      const p = pill.getBoundingClientRect();
+    // Jamais par-dessus le BLOC DU BAS (portrait/statuts/capsules) :
+    // on remonte la carte au-dessus du dock.
+    const dock = this.simCardEl;
+    if (dock) {
+      const p = dock.getBoundingClientRect();
       const chevauche =
         r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
       if (chevauche) {
-        const bas = p.bottom + 8;
-        if (bas + r.height < window.innerHeight - 8) {
-          card.classList.add('below');
-          card.style.top = `${Math.round(bas - 14)}px`;
-        } else {
-          const droite = Math.round(p.right + 8 + r.width / 2);
-          if (droite + r.width / 2 <= window.innerWidth - 8) {
-            card.style.left = `${droite}px`;
-          }
-        }
+        card.classList.remove('below');
+        card.style.top = `${Math.round(p.top + 6)}px`;
       }
     }
     r = card.getBoundingClientRect();

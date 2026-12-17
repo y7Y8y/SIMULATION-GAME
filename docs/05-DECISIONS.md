@@ -810,3 +810,35 @@ par le joueur** :
 PASS** (T1-T6, T5/T6 en page fraîche — l'état cumulé envoyait les Sims
 hors champ) ; **`_verify` V1×3 + V2 + V3 PASS** (V2 =2 pages : annulation
 puis mesure en Pause, deltas strictement croissants).
+
+## D59 — La disposition demandée : UN bloc bas (mockup) — v60
+**Date :** 2026-12-13 · **Statut :** appliqué (v60)
+
+**Retour joueur** : « tu n'as pas vu la disposition que je voulais ? ce
+que je vois actuellement n'est pas ce que j'ai demandé » (mockups
+IMG_6213/6214 renvoyés). v59 appliquait le COMPORTEMENT mais gardait la
+pastille en haut à gauche et des panneaux séparés.
+
+**Nouvelle disposition (le mockup, à la lettre)** :
+- **UN seul bloc bas** (`.sim-card` = dock) pleine largeur :
+  **poignée** en haut → **corps** → **pied**.
+- **Corps** =3 vues exclusives : **anneaux** (défaut, grille4×2),
+  **liste** (`.file-sheet` : lignes + ✕ grises + « en cours »),
+  **profil** (traits, ouvert par le nom).
+- **Pied permanent** : portrait+badge « N » | colonne
+  **« Léa › » / humeur / indice besoin** | **capsules d'actions**
+  (max3 + « +N » + autonomie) — déplacées EN BAS à droite (avant : haut
+  gauche). L'horloge reste en haut à droite seule.
+- **Ouverture** : pastille/conversation/« +N » → liste ; portrait →
+  anneaux ; nom → profil ; poignée tap = anneaux/fermer,
+  **glissement poignée = fermer** ; tap scène = fermer (sans ordre de
+  marche, cf D58). Bascule directe d'une vue à l'autre.
+- **popup autonomie** : ancrée AU-DESSUS de la pastille (elle est
+  maintenant en bas) ; carte sociale : jamais par-dessus le dock
+  (clamp référence = `.sim-card`).
+
+**Vérifications** : TS ✓ ; **120/120** ; build ✓ ; captures
+`dock-liste.png` / `dock-anneaux.png` / `dock-replie.png` (conformes aux
+mockups) ; **probe v59 14/14** ; **tapfix PASS** (T1-T6) ;
+**`_verify` V1×3 + V2 + V3 PASS** (V1 : croisement mesuré seulement en
+chevauchement vertical — capsules en bas, horloge en haut).
