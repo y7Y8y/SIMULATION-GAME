@@ -356,7 +356,9 @@ export class Hud {
     dockBody.append(needsWrap, profilVue);
     simCard.append(this.grabEl, dockBody, header);
     bottom.append(simCard);
-    top.append(right); // l'horloge reste en haut ; les capsules sont au pied
+    // Spéc étapes — haut : UNIQUEMENT horloge + recentrage (déjà conforme
+    // depuis v60 : plus rien à gauche de l'horloge, ni à droite).
+    top.append(right);
 
     // Feuille d'actions d'objet (tap sur meuble)
     this.objectSheet = el('div', 'object-sheet');
