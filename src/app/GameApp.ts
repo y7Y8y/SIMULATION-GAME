@@ -137,15 +137,16 @@ export class GameApp {
     // Tap sur le cercle en cours : « il dit ce qui est en train d'être fait ».
     this.hud.onCurrentTap = () => {
       const t = this.hud.currentActionText;
-      if (t) this.showToast(`En cours : ${t}`, 2600);
+      if (t) this.hud.showActionPop(t, ['Action en cours']);
     };
     // Pastille de conversation : dire avec qui/quoi ET la relation actuelle.
     this.hud.onSocialTap = (libelle, autreId, enAttente) => {
       const autre = this.state.sims.find((s) => s.id === autreId);
       const rel = autre ? getRelation(this.state.relationships, this.focusSim.id, autre.id) : undefined;
-      const suffixe = rel ? ` — amitié ${rel.amitie} (${palier(rel)})` : '';
-      const attente = enAttente > 0 ? ` · +${enAttente} en attente` : '';
-      this.showToast(`En conversation : ${libelle}${suffixe}${attente}`, 2600);
+      const suffixe = rel ? `Amitié ${rel.amitie} (${palier(rel)})` : '';
+      const attente = enAttente > 0 ? `+${enAttente} en attente` : '';
+      const lignes = [suffixe, attente].filter(Boolean);
+      this.hud.showActionPop(libelle, lignes.length ? lignes : ['En conversation']);
     };
     // Portrait tapé : basculer le foyer sur l'autre Sim.
     this.hud.onSwitchSim = (simId) => {
@@ -155,9 +156,6 @@ export class GameApp {
       this.requestRender();
       this.showToast(`Vous suivez ${nom}`, 1600);
     };
-    // Tap sur le glyphe d'une pastille : notification d'info (instantanée
-    // = pour VOIR) ; le retrait = la croix de la pastille (retour7c).
-    this.hud.onQueuedTap = (libelle) => this.showToast(`En file : ${libelle}`, 2600);
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
       document.getElementById('app')?.classList.remove('sheet-open');
@@ -187,6 +185,7 @@ export class GameApp {
     this.hideToast();
     this.hud.hideObjectSheet();
     this.hud.hideSocialCard();
+    this.hud.hideActionPop();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
     const targets = [...this.lot.tapTargets(this.cutActive), ...this.simViews.map((v) => v.group)];

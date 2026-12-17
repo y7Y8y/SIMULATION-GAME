@@ -123,6 +123,12 @@ export class Hud {
   onAutonomyTap: (() => void) | null = null;
   /** Libellé courant (toast au tap sur le cercle). */
   currentActionText = '';
+  /** Popup simple d'info d'action (retour « clique sur l'icône »). */
+  private actionPop: HTMLElement | null = null;
+  /** Dernier texte d'autonomie affiché (popup du fond de pastille). */
+  private lastAutoTexte = 'Autonomie';
+  /** Descriptions de TOUTE la file (popup « +N »). */
+  private queuePop: { titre: string; onX: () => void }[] = [];
   /** Tap sur une pastille de file : retire cette seule action. */
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ✕ d'un « Aller ici » : retire CE déplacement (x/z). */
@@ -279,10 +285,13 @@ export class Hud {
     // internes (cercle, ✕) gèrent leur propre tap.
     actionPill.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.closest('button')) return;
-      actionPill.classList.toggle('expanded');
-      if (this.lastState) this.renderActionLine(this.lastState);
-      this.clampSocialCard();
+      if (t.closest('button')) return; // disque/✕ : leur propre popup
+      if (t.closest('.q-more')) return; // +N : popup de la file
+      // Fond de pastille → popup simple (mode d'autonomie). Le dépliage
+      // en liste est supprimé : la barre reste glyphes, texte en popup.
+      this.showActionPop(this.lastAutoTexte, ['Appuer pour changer le niveau'], {
+        onTapCorps: () => this.onAutonomyTap?.(),
+      });
     });
     // Indice replié (4b) : besoin le plus bas + « bientôt » / « urgent ».
     this.hintEl = el('div', 'sim-hint', 'Tout va bien');
@@ -370,6 +379,7 @@ export class Hud {
       this.traitsEl.title = t.map(traitLabel).join(', ');
     }
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
+    this.lastAutoTexte = autoTexte;
     if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
     let worst = 100;
     let worstKey: NeedKey = 'faim';
@@ -426,7 +436,7 @@ export class Hud {
     }
     this.actionLine.hidden = false;
 
-    const expanded = this.actionPillEl.classList.contains('expanded');
+
     let key: string;
     let text: string;
     let progress: number | null = null;
@@ -467,7 +477,7 @@ export class Hud {
     // La conversation fait partie de la signature ; ses discussions en file
     // sont dans queueKey (v50 : tout est dans la file commune).
     const soc = sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : '';
-    const fullKey = `${expanded ? 'x' : 'c'}|${key}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
+    const fullKey = `${key}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
     if (fullKey !== this.lastActionKey) {
       this.lastActionKey = fullKey;
       this.actionLine.innerHTML = '';
@@ -519,7 +529,6 @@ export class Hud {
         ring.innerHTML = RING_SVG;
         d.prepend(ring);
         item.append(d);
-        if (expanded) item.append(el('span', 'p-label', text));
         item.append(croix('Annuler l’action', () => this.onCancelCurrent?.()));
         this.actionLine.append(item);
         this.currentActionText = text;
@@ -541,7 +550,6 @@ export class Hud {
           this.onSocialTap?.(libelle, sim.social!.autreId, enAttente),
         );
         item.append(d);
-        if (expanded || (!ref && !walking)) item.append(el('span', 'p-label', libelle));
         // ✕ de fin de conversation (audit A5 : avant, impossible d'arrêter).
         item.append(croix('Mettre fin à la conversation', () => this.onCancelSocial?.()));
         this.actionLine.append(item);
@@ -552,9 +560,9 @@ export class Hud {
       // « +N ». Dépliée : libellé complet + « N en file », défilé.
       if (sim.queue.length > 0) {
         const list = el('div', 'queue-list');
-        if (expanded) list.append(el('div', 'queue-count', `${sim.queue.length} en file`));
-        const limite = expanded ? sim.queue.length : 2;
-        for (const q of sim.queue.slice(0, limite)) {
+        const limite = 2; // barre = glyphes : max2 pastilles + « +N »
+        const descs: { titre: string; onX: () => void }[] = [];
+        for (const q of sim.queue) {
           let glyph: string;
           let titre: string;
           let ariaX: string;
@@ -582,30 +590,36 @@ export class Hud {
             ariaX = `Retirer : ${action.label}`;
             onX = () => this.onRemoveQueued?.(q.objectId, q.actionId);
           }
+          descs.push({ titre, onX });
+          if (descs.length > limite) continue;
           const item = capsule('p-queue');
-          item.append(disque(glyph, titre, () => this.onQueuedTap?.(titre)));
-          if (expanded) item.append(el('span', 'p-label', titre));
+          item.append(
+            disque(glyph, titre, () => this.showActionPop(titre, ['En file'])),
+          );
           item.append(croix(ariaX, onX));
           list.append(item);
         }
+        this.queuePop = descs;
         this.actionLine.append(list);
-        // Repliée : « +N » puis AUTOTRIM à la largeur réelle de la pastille.
-        // Le compteur doit TOUJOURS rester visible — avant, avec beaucoup
-        // d'actions les capsules et le +N étaient rognés par overflow:hidden
-        // (retour joueur + capture audit-1/audit-3).
-        if (!expanded && sim.queue.length > 0) {
+        // « +N » (tap = popup de la file complète) + AUTOTRIM : le
+        // compteur doit TOUJOURS rester visible (retour joueur).
+        {
           let shown = limite;
           const more =
             sim.queue.length > shown ? el('span', 'q-more', `+${sim.queue.length - shown}`) : null;
-          if (more) this.actionLine.append(more);
-          const dispo = this.actionPillEl.clientWidth - 14; // padding gauche+droite
-          // 1. Le LIBELLÉ de la conversation cède la place en premier —
-          //    les pastilles ont la priorité (règle « max 2 pastilles + N »).
-          if (this.actionLine.scrollWidth > dispo) {
-            this.actionLine.querySelector('.p-social .p-label')?.remove();
+          if (more) {
+            more.addEventListener('click', () =>
+              this.showActionPop(
+                `${sim.queue.length} en file`,
+                this.currentActionText ? [`En cours : ${this.currentActionText}`] : [],
+                { liste: this.queuePop },
+              ),
+            );
+            this.actionLine.append(more);
           }
-          // 2. Puis les pastilles les plus récentes sortent, une à une :
-          //    le compteur +N est mis à jour et reste TOUJOURS visible.
+          const dispo = this.actionPillEl.clientWidth - 14; // padding gauche+droite
+          // Les capsules les plus récentes sortent une à une : le +N est
+          // mis à jour et reste TOUJOURS visible.
           while (this.actionLine.scrollWidth > dispo && shown > 0) {
             list.lastElementChild?.remove();
             shown -= 1;
@@ -613,11 +627,98 @@ export class Hud {
           }
         }
       }
+
+      // Contrôle d'autonomie : glyphe seul dans la barre (retour
+      // « glyphes seulement ») → popup simple au tap.
+      {
+        const item = capsule('p-auto');
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'p-disc';
+        d.title = this.lastAutoTexte;
+        d.setAttribute('aria-label', this.lastAutoTexte);
+        d.innerHTML = GLYPHS.fleches ?? '';
+        d.addEventListener('click', () =>
+          this.showActionPop(this.lastAutoTexte, ['Appuer pour changer le niveau'], {
+            onTapCorps: () => this.onAutonomyTap?.(),
+          }),
+        );
+        item.append(d);
+        this.actionLine.append(item);
+      }
     }
     if (progress !== null) {
       const ringFill = this.actionLine.querySelector<HTMLElement>('.ring-fill');
       if (ringFill) ringFill.style.strokeDashoffset = String(RING_C * (1 - progress));
     }
+  }
+
+  // ------------------------------------------------------- popup d'action
+
+  /** Popup simple d'info : nom complet + état + action. Ancrée SOUS la
+   * pastille (jamais au centre — charte). Une seule à la fois. */
+  showActionPop(
+    titre: string,
+    lignes: string[],
+    opts?: {
+      liste?: { titre: string; onX: () => void }[];
+      /** Tap sur le corps = action (autonomie uniquement — jamais destructif). */
+      onTapCorps?: () => void;
+    },
+  ): void {
+    this.hideActionPop();
+    const host = this.objectSheet.parentElement ?? document.body;
+    const pop = document.createElement('div');
+    pop.className = 'action-pop';
+    pop.append(el('div', 'ap-titre', titre));
+    for (const l of lignes) if (l) pop.append(el('div', 'ap-ligne', l));
+    if (opts?.liste?.length) {
+      const wrap = el('div', 'ap-liste');
+      for (const it of opts.liste) {
+        const row = el('div', 'ap-item');
+        row.append(el('span', '', it.titre));
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'p-x';
+        x.textContent = '✕';
+        x.setAttribute('aria-label', `Retirer : ${it.titre}`);
+        x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          it.onX();
+          this.hideActionPop();
+        });
+        row.append(x);
+        wrap.append(row);
+      }
+      pop.append(wrap);
+    }
+    // Retour « une croix ET annuler/retirer ? » : la popup = INFO + Fermer.
+    // Le retrait/annulation = la ✕ de la capsule (une seule mécanique).
+    if (opts?.onTapCorps) {
+      pop.classList.add('ap-touchable');
+      pop.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        opts.onTapCorps!();
+        this.hideActionPop();
+      });
+    }
+    const btns = el('div', 'ap-btns');
+    const fermer = document.createElement('button');
+    fermer.type = 'button';
+    fermer.className = 'ap-btn';
+    fermer.textContent = 'Fermer';
+    fermer.addEventListener('click', () => this.hideActionPop());
+    btns.append(fermer);
+    pop.append(btns);
+    host.append(pop);
+    this.actionPop = pop;
+    const pr = this.actionPillEl.getBoundingClientRect();
+    pop.style.top = `${Math.round(pr.bottom + 8)}px`;
+  }
+
+  hideActionPop(): void {
+    this.actionPop?.remove();
+    this.actionPop = null;
   }
 
   // ------------------------------------------------------- carte sociale (R1)

@@ -736,3 +736,41 @@ nom de l'action est **coupé dans la carte/pastille**. Deux causes :
 - captures `libelle-en-route.png`, `libelle-long.png` ; TS ✓ ; build ✓.
 Le recouvrement carte×pastille (D55) reste corrigé — les2 lectures du
 retour « noms coupés par les cartes » sont couvertes.
+
+## D57 — Barre = glyphes seulement, popups simples, et2 vrais bugs d'interface
+**Date :** 2026-12-13 · **Statut :** appliqué (v58)
+
+**Retours joueur (4)** : (1) « que les glyphes, pas de texte dans la
+barre ; clic icône → popup simple ; le dépliage est pénible » ;
+(2) « une croix ET Annuler/Retirer = redondant » ; (3) « j'ai choisi
+Prendre un encas, on me montre Réfrigérateur — Manger » ; (4) « tes
+tests sont trop longs ».
+
+**Correctifs** :
+- **Barre** : plus aucun libellé en ligne (glyphes + ✕ + « +N » ;
+  ≤2 pastilles = rien de caché) ; **fin du dépliage** — la pastille ne
+  s'ouvre plus en liste ; capsule **Autonomie** = glyphe `fleches`.
+- **Popup simple** (`.action-pop`, ancrée sous la pastille, jamais au
+  centre) : nom complet + état + **Fermer uniquement** — Annuler/Retirer
+  supprimés des popups (la ✕ de la capsule reste le seul retrait) ;
+  tap sur le corps = changer l'autonomie ; liste « +N » = file complète
+  avec ✕ par ligne + ligne **« En cours : … »** en tête.
+- **« Manger » vs « Prendre un encas »** : le pipeline est correct
+  (chemin identique à « Banc — en route » prouvé ; le △ de la capture
+  joueur = SON encas bien en cours) — « Réfrigérateur — Manger » était
+  l'action **parallèle de l'autonomie** dans la file ; la ligne
+  « En cours » rend désormais le choix du joueur visible.
+- **2 bugs d'interface trouvés par repro direct** :
+  1. `pointer-events: none` (couche `#hud`) non réactivé sur la popup →
+     **✕/Fermer morts au doigt** ;
+  2. `UI_SELECTOR` de la caméra sans `.action-pop` → le `preventDefault`
+     au touchstart **tuait le tap tactile** de la popup (même famille que
+     le bug Q1/v54).
+
+**Vérifications** : TS ✓ ; **120/120** ; build ✓ ; `_tapfix` **12/12
+PASS** (T1 popup +N, T2 popup autonomie + tap-corps + restauration du
+niveau, T3-T6) ; `_verify` V1×3 + V2 PASS (avant les2 derniers correctifs
+CSS/camera, sans intersection avec ces assertions) ; micro-sondes
+`_corps`/`_tapdiag` ~20 s (tap tactile vs souris, hit-tests).
+**Vitesse** : un seul lot de portes par livraison + micro-sondes ciblées
+<30 s au lieu des scénarios longs.

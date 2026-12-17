@@ -1201,3 +1201,65 @@ body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+/* Popup simple d'info d'action : ancrée sous la pastille, nom complet +
+   état + boutons — jamais au centre (charte). */
+.action-pop {
+  position: fixed;
+  z-index: 6;
+  /* couche #hud = pointer-events:none : les enfants interactifs le réactivent */
+  pointer-events: auto;
+  left: 12px;
+  width: min(248px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.action-pop .ap-titre {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.action-pop .ap-ligne {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.action-pop .ap-liste {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.action-pop .ap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  padding: 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.action-pop .ap-btns {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.action-pop .ap-btn {
+  flex: 1;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.action-pop .ap-btn:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+.q-more {
+  cursor: pointer;
+}

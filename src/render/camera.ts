@@ -358,12 +358,13 @@ export class OrbitCamera {
 
 /** Éléments d'interface : leurs gestes leur appartiennent (tap, scroll sheet). */
 // + .action-pill (fond de pastille, « +N » = span), .sim-grab (poignée de
-// fiche), .need-row (anneaux de besoins), .social-backdrop (tap = fermer) :
+// fiche), .need-row (anneaux de besoins), .social-backdrop (tap = fermer),
+// .action-pop (popup d'info : tap au doigt = changer/fermer) :
 // ces DIVs avaient leur click ANNULE par preventDefault au touchstart —
 // le joueur ne pouvait ni déplier la barre ni ouvrir la fiche au doigt
 // (retour 16/12 : « pourquoi +2 +3, on ne voit pas les tâches »).
 const UI_SELECTOR =
-  'button, a, input, textarea, select, .sim-header, .object-sheet, .action-pill, .sim-grab, .need-row, .social-backdrop';
+  'button, a, input, textarea, select, .sim-header, .object-sheet, .action-pill, .sim-grab, .need-row, .social-backdrop, .action-pop';
 function isUiTarget(target: EventTarget | null): boolean {
   const el = target as Element | null | undefined;
   if (!el || typeof el.closest !== 'function') return false;
