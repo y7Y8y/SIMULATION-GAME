@@ -116,6 +116,10 @@ export class Hud {
   onCancelCurrent: (() => void) | null = null;
   /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
   onCurrentTap: (() => void) | null = null;
+  /** Tap pastille / « +N » / conversation → ouvrir la FEUILLE de liste. */
+  onFileTap: (() => void) | null = null;
+  /** Changement d'état des panneaux (liste/anneaux) → caméra qui remonte. */
+  onPanelChange: (() => void) | null = null;
   /** Tap sur la pastille (le glyphe) : notification d'info — le retrait
    *  = la croix de la pastille (retour7c). */
   onQueuedTap: ((libelle: string) => void) | null = null;
@@ -129,6 +133,10 @@ export class Hud {
   private lastAutoTexte = 'Autonomie';
   /** Descriptions de TOUTE la file (popup « +N »). */
   private queuePop: { titre: string; onX: () => void }[] = [];
+  private fileSheet: HTMLElement | null = null;
+  private fileSheetSig = '';
+  private simCardEl: HTMLElement | null = null;
+  private currentGlyphHtml = '';
   /** Tap sur une pastille de file : retire cette seule action. */
   onRemoveQueued: ((objectId: string, actionId: string) => void) | null = null;
   /** Tap sur la ✕ d'un « Aller ici » : retire CE déplacement (x/z). */
@@ -198,10 +206,14 @@ export class Hud {
 
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
+    this.simCardEl = simCard;
     // Poignée : se déroule les besoins au tap — et prend la couleur du
     // besoin le plus bas (alerte type Sims 4, fiche repliée).
     this.grabEl = el('div', 'sim-grab');
-    this.grabEl.addEventListener('click', () => simCard.classList.toggle('expanded'));
+    this.grabEl.addEventListener('click', () => {
+      simCard.classList.toggle('expanded');
+      this.onPanelChange?.();
+    });
     const header = el('div', 'sim-header');
     // Visage = SEUL indicateur visuel d'humeur (4a) : 40 px replié,
     // 52 px déplié ; tap = fiche profil (4d), sans déplier la carte.
@@ -212,25 +224,43 @@ export class Hud {
     this.faceEl = el('span', 'sim-face');
     this.faceCount = el('span', 'sim-count', '');
     this.faceBtn.append(this.faceEl, this.faceCount);
-    this.faceBtn.addEventListener('click', () => {
+    // TS4-style : visage = ouvrir les anneaux (besoins du Sim) ;
+    // le badge « N » = changer de Sim (comme cliquer l'autre portrait).
+    this.faceBtn.addEventListener('click', (e) => {
+      e.stopPropagation(); // le header ne doit pas toggle en sens inverse
       const st = this.lastState;
-      if (!st || st.sims.length < 2) return;
-      const i = st.sims.findIndex((s) => s.id === st.focus);
-      const next = st.sims[(i + 1) % st.sims.length]!;
-      this.onSwitchSim?.(next.id);
+      const badge = (e.target as HTMLElement).closest('.sim-count');
+      if (badge) {
+        if (!st || st.sims.length < 2) return;
+        const i = st.sims.findIndex((s) => s.id === st.focus);
+        const next = st.sims[(i + 1) % st.sims.length]!;
+        this.onSwitchSim?.(next.id);
+        return;
+      }
+      simCard.classList.add('expanded');
+      this.onPanelChange?.();
     });
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     const moodLine = el('div', 'mood-line');
     this.emotionEl = el('span', 'mood-word', 'Bien');
     moodLine.append(this.emotionEl);
+    // Nom « Léa › » = fiche profil (traits + anneaux) — tap dédié.
+    this.nameEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      simCard.classList.add('expanded');
+      this.onPanelChange?.();
+    });
     titleBlock.append(this.nameEl, moodLine);
     // Traits toujours visibles à DROITE, tronqués si longs (retour :
     // ni popup centrée, ni « caractères » à gérer — le CSS gère l'excès).
     this.traitsEl = el('div', 'sim-traits');
     header.append(this.faceBtn, titleBlock, this.traitsEl);
     // Fiche repliée par défaut : tap sur header OU poignée = dérouler (4c).
-    header.addEventListener('click', () => simCard.classList.toggle('expanded'));
+    header.addEventListener('click', () => {
+      simCard.classList.toggle('expanded');
+      this.onPanelChange?.();
+    });
 
     // Besoins en anneaux (4c) : repliés via grid-template-rows 0fr.
     const needsWrap = el('div', 'needs-wrap');
@@ -353,7 +383,7 @@ export class Hud {
     const initial = sim.nom.charAt(0).toUpperCase();
     if (initial !== this.lastInitial) {
       this.lastInitial = initial;
-      this.nameEl.textContent = sim.nom;
+      this.nameEl.textContent = `${sim.nom} ›`;
     }
     if (sim.emotion !== this.lastEmotion) {
       this.lastEmotion = sim.emotion;
@@ -424,6 +454,8 @@ export class Hud {
     }
 
     this.renderActionLine(state);
+    // Feuille ouverte : rebuild SEULEMENT si le contenu a changé.
+    if (this.fileSheet && this.sigFeuille() !== this.fileSheetSig) this.showFileSheet();
   }
 
   // ------------------------------------------------------- ligne d'action
@@ -499,10 +531,10 @@ export class Hud {
         if (tap) b.addEventListener('click', tap);
         return b;
       };
-      const croix = (aria: string, tap: () => void): HTMLElement => {
+      const croix = (aria: string, tap: () => void, cls = 'p-x'): HTMLElement => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'p-x';
+        b.className = cls;
         b.textContent = '✕';
         b.setAttribute('aria-label', aria);
         b.addEventListener('click', tap);
@@ -524,12 +556,14 @@ export class Hud {
           if (g) glyph = g;
         }
         const item = capsule('p-current');
-        const d = disque(glyph, text, () => this.onCurrentTap?.());
+        // Plus de ✕ dans la barre (retour) : un tap = ouvrir la liste
+        // (le retrait se fait là, via la ✕ grise).
+        const d = disque(glyph, text, () => this.onFileTap?.());
         const ring = el('span', 'p-ring');
         ring.innerHTML = RING_SVG;
         d.prepend(ring);
         item.append(d);
-        item.append(croix('Annuler l’action', () => this.onCancelCurrent?.()));
+        this.currentGlyphHtml = glyph;
         this.actionLine.append(item);
         this.currentActionText = text;
       } else {
@@ -546,12 +580,11 @@ export class Hud {
         const libelle = `${act?.label ?? 'Discuter'}${autre ? ` · ${autre.nom}` : ''}`;
         const enAttente = sim.queue.filter((q) => 'social' in q).length;
         const item = capsule('p-social');
+        // Conversation : tap = la liste (la ✕ de la liste met fin).
         const d = disque(GLYPHS[act?.icon ?? 'chat'] ?? '', `En conversation : ${libelle}`, () =>
-          this.onSocialTap?.(libelle, sim.social!.autreId, enAttente),
+          this.onFileTap?.(),
         );
         item.append(d);
-        // ✕ de fin de conversation (audit A5 : avant, impossible d'arrêter).
-        item.append(croix('Mettre fin à la conversation', () => this.onCancelSocial?.()));
         this.actionLine.append(item);
       }
 
@@ -560,7 +593,7 @@ export class Hud {
       // « +N ». Dépliée : libellé complet + « N en file », défilé.
       if (sim.queue.length > 0) {
         const list = el('div', 'queue-list');
-        const limite = 2; // barre = glyphes : max2 pastilles + « +N »
+        const limite = 3; // barre = glyphes : max3 pastilles + « +N » (TS4)
         const descs: { titre: string; onX: () => void }[] = [];
         for (const q of sim.queue) {
           let glyph: string;
@@ -593,10 +626,8 @@ export class Hud {
           descs.push({ titre, onX });
           if (descs.length > limite) continue;
           const item = capsule('p-queue');
-          item.append(
-            disque(glyph, titre, () => this.showActionPop(titre, ['En file'])),
-          );
-          item.append(croix(ariaX, onX));
+          // Tap = la liste complète (retrait via la ✕ de la feuille).
+          item.append(disque(glyph, titre, () => this.onFileTap?.()));
           list.append(item);
         }
         this.queuePop = descs;
@@ -608,13 +639,7 @@ export class Hud {
           const more =
             sim.queue.length > shown ? el('span', 'q-more', `+${sim.queue.length - shown}`) : null;
           if (more) {
-            more.addEventListener('click', () =>
-              this.showActionPop(
-                `${sim.queue.length} en file`,
-                this.currentActionText ? [`En cours : ${this.currentActionText}`] : [],
-                { liste: this.queuePop },
-              ),
-            );
+            more.addEventListener('click', () => this.onFileTap?.());
             this.actionLine.append(more);
           }
           const dispo = this.actionPillEl.clientWidth - 14; // padding gauche+droite
@@ -719,6 +744,158 @@ export class Hud {
   hideActionPop(): void {
     this.actionPop?.remove();
     this.actionPop = null;
+    this.onPanelChange?.();
+  }
+
+  // ------------------------------------------- feuille de liste (file)
+
+  /** Feuille pleine largeur en bas (mockup) : TOUTES les actions avec
+   * ✕ grise par ligne, ligne « en cours » en vert, poignée = glisser
+   * vers le bas pour fermer. Jamais d'auto-fermeture (retour). */
+  showFileSheet(): void {
+    const st = this.lastState;
+    this.hideActionPop();
+    this.hideFileSheet();
+    if (!st) return;
+    const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
+    if (!sim) return;
+    const lignes: { titre: string; glyph: string; enCours: boolean; onX: () => void }[] = [];
+    // Conversation ACTIVE (ni sim.current ni la file) : sa propre ligne,
+    // ✕ = cancelSocial (l'ancienne ✕ de la capsule de la barre).
+    if (sim.social) {
+      const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
+      const autre = st.sims.find((x) => x.id === sim.social!.autreId);
+      lignes.push({
+        titre: `${act?.label ?? 'Discuter'}${autre ? ` · ${autre.nom}` : ''}`,
+        glyph: GLYPHS[act?.icon ?? 'chat'] ?? '',
+        enCours: !this.currentActionText,
+        onX: () => this.onCancelSocial?.(),
+      });
+    }
+    if (this.currentActionText) {
+      lignes.push({
+        titre: this.currentActionText,
+        glyph: this.currentGlyphHtml,
+        enCours: true,
+        onX: () => this.onCancelCurrent?.(),
+      });
+    }
+    const descs = this.queueDescs(st);
+    for (const d of descs) lignes.push({ titre: d.titre, glyph: d.glyph, enCours: false, onX: d.onX });
+    if (lignes.length === 0) return;
+
+    const host = this.objectSheet.parentElement ?? document.body;
+    const sheet = el('div', 'file-sheet');
+    const poignee = el('div', 'fs-poignee');
+    poignee.setAttribute('aria-label', 'Fermer la liste');
+    sheet.append(poignee);
+    for (const l of lignes) {
+      const row = el('div', 'fs-ligne');
+      const disc = el('span', 'fs-disc');
+      disc.innerHTML = l.glyph;
+      row.append(disc);
+      row.append(el('span', 'fs-lib', l.titre));
+      if (l.enCours) row.append(el('span', 'fs-cours', 'en cours'));
+      const xb = document.createElement('button');
+      xb.type = 'button';
+      xb.className = 'fs-x';
+      xb.textContent = '✕';
+      xb.setAttribute('aria-label', `Retirer : ${l.titre}`);
+      xb.addEventListener('click', () => {
+        l.onX();
+        this.showFileSheet(); // rebuild avec l'état frais
+      });
+      row.append(xb);
+      sheet.append(row);
+    }
+    // Glissement vers le bas sur la poignée = fermer.
+    let startY: number | null = null;
+    poignee.addEventListener('pointerdown', (e) => {
+      startY = e.clientY;
+      poignee.setPointerCapture(e.pointerId);
+    });
+    poignee.addEventListener('pointermove', (e) => {
+      if (startY !== null && e.clientY - startY > 48) {
+        startY = null;
+        this.hideFileSheet();
+      }
+    });
+    poignee.addEventListener('pointerup', () => (startY = null));
+    poignee.addEventListener('pointercancel', () => (startY = null));
+    host.append(sheet);
+    this.fileSheet = sheet;
+    this.fileSheetSig = this.sigFeuille();
+    this.onPanelChange?.();
+  }
+
+  /** Signature du contenu de la feuille — rebuild UNIQUEMENT si changé
+   * (update() tourne à chaque frame : reconstruire à vide détachait
+   * les ✕ en permanence et le tap devenu impossible). */
+  private sigFeuille(): string {
+    const st = this.lastState;
+    if (!st) return '';
+    return `${this.currentActionText}|${this.queueDescs(st)
+      .map((d) => d.titre)
+      .join('|')}`;
+  }
+
+  hideFileSheet(): void {
+    if (!this.fileSheet) return;
+    this.fileSheet.remove();
+    this.fileSheet = null;
+    this.onPanelChange?.();
+  }
+
+  /** Descs (titre/glyphe/retrait) de TOUTE la file — barre + feuille. */
+  private queueDescs(st: GameState): { titre: string; glyph: string; onX: () => void }[] {
+    const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
+    const out: { titre: string; glyph: string; onX: () => void }[] = [];
+    if (!sim) return out;
+    for (const q of sim.queue) {
+      if ('move' in q) {
+        out.push({
+          titre: 'Aller ici',
+          glyph: GLYPHS.deplacement ?? '',
+          onX: () => this.onRemoveQueuedMove?.(q.move.x, q.move.z),
+        });
+      } else if ('social' in q) {
+        const action = SOCIAL_ACTIONS.find((a) => a.id === q.social.actionId);
+        const cible = st.sims.find((s) => s.id === q.social.targetId);
+        out.push({
+          titre: `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`,
+          glyph: GLYPHS[action?.icon ?? 'chat'] ?? '',
+          onX: () => this.onRemoveQueuedSocial?.(q.social.actionId, q.social.targetId),
+        });
+      } else {
+        const placed = findPlaced(st.objects, q.objectId);
+        const type = placed ? findObjectType(placed.typeId) : null;
+        const action = type?.actions.find((a) => a.id === q.actionId);
+        const g = action?.icon ? GLYPHS[action.icon] : undefined;
+        if (!action || !g) continue;
+        out.push({
+          titre: `${type?.label ?? ''} — ${action.label}`,
+          glyph: g,
+          onX: () => this.onRemoveQueued?.(q.objectId, q.actionId),
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Fermer les anneaux (tap scène) + dire à la caméra de redescendre. */
+  collapseCard(): void {
+    if (this.simCardEl?.classList.contains('expanded')) {
+      this.simCardEl.classList.remove('expanded');
+      this.onPanelChange?.();
+    }
+  }
+
+  isPanelOpen(): boolean {
+    return (
+      !!this.fileSheet ||
+      !!this.actionPop ||
+      !!this.simCardEl?.classList.contains('expanded')
+    );
   }
 
   // ------------------------------------------------------- carte sociale (R1)

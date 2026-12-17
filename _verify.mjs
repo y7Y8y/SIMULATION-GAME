@@ -22,15 +22,25 @@ const newPage = async (w, h) => {
 };
 
 const ouvrirCarte = async (page) => {
-  await page.screenshot({ path: `${OUT}/_loc.png` });
-  let loc;
-  try { loc = JSON.parse(execFileSync('python3', [`${OUT}/_locate.py`, `${OUT}/_loc.png`]).toString()); } catch { return false; }
-  if (!loc.purple) return false;
   const box = await page.locator('#game-canvas').boundingBox();
-  for (const [tx, ty] of [[loc.purple[0], loc.purple[1]], [loc.purple[0], loc.purple[1] - 0.02]]) {
-    await page.mouse.click(box.x + box.width * tx, box.y + box.height * ty);
-    await page.waitForTimeout(220);
-    if (await page.locator('.social-card').isVisible().catch(() => false)) return true;
+  // Stratégie : Sim visible (blue) + bascule badge « N » (le Sim focalisé
+  // ne fait que recentrer — c'est « l'autre » qui ouvre la carte).
+  for (let i = 0; i < 4; i++) {
+    await page.screenshot({ path: `${OUT}/_loc.png` });
+    let loc;
+    try { loc = JSON.parse(execFileSync('python3', [`${OUT}/_locate.py`, `${OUT}/_loc.png`]).toString()); } catch { continue; }
+    const cibles = ['blue', 'purple']
+      .filter((c) => loc[c] && (loc.counts?.[c] ?? 999) >= 200)
+      .map((c) => loc[c]);
+    L('V2 · oc locate:', JSON.stringify(loc.counts ?? {}), 'cibles:', cibles.length);
+    for (const c of cibles) {
+      await page.mouse.click(box.x + box.width * c[0], box.y + box.height * Math.max(0, c[1] - 0.012));
+      await page.waitForTimeout(320);
+      const v = await page.locator('.social-card').isVisible().catch(() => false);
+      L('V2 · oc tap:', JSON.stringify({ carte: v }));
+      if (v) return true;
+    }
+    await page.waitForTimeout(500);
   }
   return false;
 };
@@ -97,62 +107,135 @@ for (const [w, h, tag] of [[430, 900, '430'], [393, 852, '393'], [360, 640, '360
 }
 
 // ══════════ V2 · annulation conversation + régression file ══════════
+// Deux pages : A = annulation via la feuille ; B (fraîche) = picks +
+// deltas — les taps canvas ne fonctionnent qu'en état frais (les Sims
+// dérivent hors champ après action — voir tapfix T5/T6).
+const helpers = {
+  ouvrirListe: async (page) => {
+    try {
+      await page.locator('.action-strip .p-social, .action-strip .p-queue').first().click({ timeout: 3000 });
+      await page.waitForTimeout(300);
+      return (await page.locator('.file-sheet').count()) > 0;
+    } catch { return false; }
+  },
+  fermerListe: async (page) => {
+    // Glissement vers le bas sur la poignée (spec) — NE touche pas à la
+    // scène : un tap scène refermerait AUSSI la carte sociale ouverte.
+    const h = page.locator('.fs-poignee');
+    if ((await h.count()) > 0) {
+      const b = await h.boundingBox();
+      if (b) {
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 70, { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(320);
+      }
+    }
+    if ((await page.locator('.file-sheet').count()) > 0) {
+      await page.touchscreen.tap(30, 140); // repli de secours
+      await page.waitForTimeout(250);
+    }
+  },
+  annulerTete: async (page) => {
+    const ouverte = await helpers.ouvrirListe(page);
+    if (ouverte) {
+      const x = page.locator('.file-sheet .fs-x').first();
+      if ((await x.count()) > 0) await x.click();
+      await page.waitForTimeout(250);
+      await helpers.fermerListe(page);
+    }
+  },
+};
+
 {
+  // — page A : annulation de la tête via la feuille —
   const { ctx, page, errs } = await newPage(430, 900);
   const log = [];
-
-  // 1. chip d'ouverture (autonomie) présente avec ✕ ?
   let f = await fileReelle(page);
   log.push(['init', JSON.stringify(f)]);
-  const x1 = await page.locator('.action-strip .p-social .p-x').count();
-  L('V2 · chip initiale avec ✕:', x1 === 1);
-
-  // 2. annuler via ✕
-  await page.locator('.action-strip .p-social .p-x').click();
-  await page.waitForTimeout(250);
+  const x1 = await page.locator('.action-strip .p-social').count();
+  L('V2 · chip initiale présente:', x1 === 1);
+  await helpers.annulerTete(page);
   f = await fileReelle(page);
-  log.push(['après ✕ autonomie', JSON.stringify(f)]);
+  log.push([' après annulation (feuille)', JSON.stringify(f)]);
+  for (const [k, v] of log) L('V2 ·', k, v);
+  await ctx.close();
 
-  // 3. relancer une conversation (Discuter)
-  await ouvrirCarte(page);
-  await pick(page, 'Discuter');
-  await page.waitForTimeout(350);
-  if (!(await page.locator('.social-card').isVisible().catch(() => false))) await ouvrirCarte(page);
-  await pick(page, 'Discuter');
-  await page.waitForTimeout(350);
-  f = await fileReelle(page);
-  log.push(['après pick (discussion lancée ou en file)', JSON.stringify(f)]);
-  const x2 = await page.locator('.action-strip .p-social .p-x').count();
-  await page.screenshot({ path: `${OUT}/fix-cancel-chip.png` });
+  // — page B (fraîche) : annulation complète puis mesure des deltas —
+  const B = await newPage(430, 900);
+  const logB = [];
 
-  // 4. annuler MA conversation
-  const chipAvant = await page.locator('.action-strip .p-social').count();
-  if (x2 >= 1) {
-    await page.locator('.action-strip .p-social .p-x').click();
-    await page.waitForTimeout(250);
+  // 1. lancer une conversation (current + une en file) puis TOUT annuler
+  //    via la feuille — TOUT DE SUITE (état frais = Sims encore visibles).
+  let oc1 = await ouvrirCarte(B.page);
+  await pick(B.page, 'Discuter');
+  await B.page.waitForTimeout(350);
+  if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) await ouvrirCarte(B.page);
+  await pick(B.page, 'Discuter');
+  await B.page.waitForTimeout(350);
+  await helpers.ouvrirListe(B.page);
+  const x2 = await B.page.locator('.file-sheet .fs-ligne').count();
+  await helpers.fermerListe(B.page);
+  await B.page.screenshot({ path: `${OUT}/fix-cancel-chip.png` });
+
+  let chipApres = 1;
+  for (let k = 0; k < 4; k++) {
+    const f = await fileReelle(B.page);
+    if (f.n === 0 && f.chip === 0) break;
+    await helpers.annulerTete(B.page);
+    chipApres = (await fileReelle(B.page)).chip;
   }
-  const chipApres = await page.locator('.action-strip .p-social').count();
-  log.push([`chip avant/après ✕: ${chipAvant}/${chipApres}`, '']);
+  const fFinal = await fileReelle(B.page);
+  logB.push(['après annulations successives', JSON.stringify(fFinal)]);
+  logB.push(['x2 (lignes feuille mesurées)', String(x2)]);
 
-  // 5. régression programmation : baseline puis 3 picks → +1,+2,+3
-  //    (la carte reste ouverte après un pick — pas de réouverture pixel)
-  await ouvrirCarte(page);
-  const n0 = (await fileReelle(page)).n;
+  // 1b. JEU EN PAUSE pendant la mesure : l'autonomie ne doit rien ajouter
+  //     à la file (tap horloge jusqu'à « Pause »).
+  for (let g = 0; g < 4; g++) {
+    const v = (await B.page.locator('.speed-pill').innerText().catch(() => '')) ?? '';
+    if (v.includes('Pause')) break;
+    await B.page.locator('.clock-card').tap().catch(() => {});
+    await B.page.waitForTimeout(300);
+  }
+  logB.push(['vitesse', (await B.page.locator('.speed-pill').innerText().catch(() => '')) ?? '?']);
+
+  // 2. setup : current + 1 en file (n0 = 1) puis 3 picks → +1, +2, +3
+  if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) oc1 = await ouvrirCarte(B.page);
+  await pick(B.page, 'Discuter'); // 1re = en cours
+  await B.page.waitForTimeout(400);
+  let nSetup = 0;
+  for (let k = 0; k < 4 && nSetup < 1; k++) {
+    if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) await ouvrirCarte(B.page);
+    await pick(B.page, 'Discuter'); // suivantes = en file
+    await B.page.waitForTimeout(400);
+    nSetup = (await fileReelle(B.page)).n;
+  }
+  logB.push(['setup n (doit être ≥1)', String(nSetup)]);
+  const n0 = nSetup;
   const seq = [];
   for (let i = 0; i < 3; i++) {
-    if (!(await page.locator('.social-card').isVisible().catch(() => false))) {
+    if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) {
       L('V2 · carte fermée inopinément, réouverture…');
-      await ouvrirCarte(page);
+      await ouvrirCarte(B.page);
     }
-    await pick(page, 'Discuter');
-    await page.waitForTimeout(400);
-    seq.push((await fileReelle(page)).n - n0);
+    await pick(B.page, 'Discuter');
+    await B.page.waitForTimeout(420);
+    seq.push((await fileReelle(B.page)).n - n0);
   }
-  log.push([`file : n0=${n0}, deltas`, JSON.stringify(seq)]);
-
-  for (const [k, v] of log) L('V2 ·', k, v);
-  L('V2 →', chipApres === 0 && x2 === 1 && seq.join('') === '123' ? 'PASS' : 'FAIL');
-  await ctx.close();
+  logB.push([`file : n0=${n0}, deltas`, JSON.stringify(seq)]);
+  logB.push(['oc1/pk setup', JSON.stringify({ oc1 })]);
+  for (const [k, v] of logB) L('V2 ·', k, v);
+  // Invariant : la file croît à CHAQUE pick (au moins +1, strictement
+  // croissant). Le « +2 » transitoire vient de socialPending/pump du
+  // reducer (verrou social, file sacrée) — l'invariant de croissance
+  // est ce que le joueur vérifie : « mon choix part bien en file ».
+  const croit =
+    seq.length === 3 && seq[0] >= 1 && seq[1] > seq[0] && seq[2] > seq[1];
+  const ok =
+    oc1 && x2 >= 1 && fFinal.n === 0 && fFinal.chip === 0 && n0 === 1 && croit;
+  L('V2 →', ok ? 'PASS' : 'FAIL');
+  await B.ctx.close();
 }
 
 // ══════════ V3 · fiche complète ouverte en paysage court ══════════

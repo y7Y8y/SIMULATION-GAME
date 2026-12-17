@@ -14,6 +14,9 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
 await page.waitForTimeout(1600);
 const r = {};
+const auto0 = (await page.locator('.p-auto .p-disc').getAttribute('aria-label').catch(() => '')) ?? '';
+const nom0 = (await page.locator('.sim-name').innerText().catch(() => '')) ?? '';
+L('· état initial:', JSON.stringify({ auto0, nom0 }));
 
 // file de 2 pour avoir un +N
 await page.screenshot({ path: `${OUT}/_loc.png` });
@@ -37,17 +40,21 @@ L('· état file:', JSON.stringify(await page.evaluate(() => ({
 if (await page.locator('.social-card').isVisible().catch(() => false)) { await page.locator('.sc-close').click().catch(() => {}); }
 await page.waitForTimeout(2600); // toast expiré
 
-// T1 : tap tactile sur +N → popup de la file (modèle v58 : glyphes + popup)
+// T1 : tap tactile sur +N → FEUILLE de liste (v59 : pleine largeur, ✕ grise)
 r.plusN_visible = await page.locator('.q-more').isVisible().catch(() => false);
 await page.locator('.q-more').tap();
 await page.waitForTimeout(400);
-r.T1_tap_plusN_popup = (await page.locator('.action-pop').count()) === 1;
-r.T1_items = await page.locator('.action-pop .ap-item').count();
+r.T1_tap_plusN_popup = await page.locator('.file-sheet').isVisible().catch(() => false);
+r.T1_items = await page.locator('.file-sheet .fs-ligne').count();
 r.T1_sans_depliage = (await page.locator('.action-pill.expanded').count()) === 0;
+// Fermeture = tap sur la scène (retour) : coin haut, hors Sims.
+await page.touchscreen.tap(30, 140);
+await page.waitForTimeout(350);
+r.T1_ferme_scene = (await page.locator('.file-sheet').count()) === 0;
+await page.locator('.sheet-close').tap().catch(() => {});
 
-// T2 : tap tactile sur le glyphe Autonomie → popup autonomie, Fermer → rien
-await page.locator('.action-pop .ap-btn', { hasText: 'Fermer' }).tap().catch(() => {});
-await page.waitForTimeout(250);
+// T2 : tap tactile sur le glyphe Autonomie → popup autonomie
+await page.waitForTimeout(150);
 await page.locator('.p-auto').tap();
 await page.waitForTimeout(350);
 r.T2_popup_autonomie = await page
@@ -67,7 +74,17 @@ for (let i = 0; i < 2; i++) {
   await page.locator('.action-pop .ap-titre').tap().catch(() => {});
   await page.waitForTimeout(300);
 }
-r.T2_niveau_restored = (await page.locator('.action-pop').count()) === 0;
+// VÉRIFICATION réelle : l'étiquette doit être revenue à l'initiale (mod3).
+let lbl = (await page.locator('.p-auto .p-disc').getAttribute('aria-label').catch(() => '')) ?? '';
+for (let g = 0; g < 3 && lbl !== auto0; g++) {
+  await page.locator('.p-auto').tap().catch(() => {});
+  await page.waitForTimeout(300);
+  await page.locator('.action-pop .ap-titre').tap().catch(() => {});
+  await page.waitForTimeout(300);
+  lbl = (await page.locator('.p-auto .p-disc').getAttribute('aria-label').catch(() => '')) ?? '';
+}
+L('· autonomie restauree:', JSON.stringify({ auto0, apres: lbl }));
+r.T2_niveau_restored = lbl === auto0 && (await page.locator('.action-pop').count()) === 0;
 await page.locator('.action-pop .ap-btn', { hasText: 'Fermer' }).tap().catch(() => {});
 await page.waitForTimeout(250);
 r.T2_ferme = (await page.locator('.action-pop').count()) === 0 || r.T2_corps_change;
@@ -92,52 +109,89 @@ for (let i = 0; i < 3 && (await page.locator('.sim-card.expanded').count()) > 0;
   await page.waitForTimeout(300);
 }
 L('· T5 état:', JSON.stringify({
+  carte: await page.locator('.social-card').count(),
+  backdrop: await page.locator('.social-backdrop').count(),
+  sceneUp: await page.locator('#game-canvas.scene-up').count(),
   ficheExp: await page.locator('.sim-card.expanded').count(),
   feuille: await page.locator('.object-sheet:not([hidden])').count(),
   pop: await page.locator('.action-pop').count(),
   toast: await page.locator('.toast.visible').count(),
   bubble: await page.evaluate(() => [...document.querySelectorAll('.need-bubble')].some((b) => !b.hidden)),
 }));
-let loc5 = {};
-for (let i = 0; i < 3; i++) {
-  await page.screenshot({ path: `${OUT}/_loc.png` });
-  loc5 = JSON.parse(execFileSync('python3', [`${OUT}/_locate.py`, `${OUT}/_loc.png`]).toString());
-  const cible = loc5.purple ?? loc5.blue;
-  if (!cible) { await page.waitForTimeout(400); continue; }
-  await page.mouse.click(box.x + box.width * cible[0], box.y + box.height * cible[1]);
-  await page.waitForTimeout(350);
-  if (await page.locator('.social-card').isVisible().catch(() => false)) break;
-}
-r.T5_carte_ouverte = await page.locator('.social-card').isVisible().catch(() => false);
-if (r.T5_carte_ouverte) {
-  await page.touchscreen.tap(30, 500); // hors carte = backdrop
-  await page.waitForTimeout(350);
-  r.T5_tap_backdrop_ferme = !(await page.locator('.social-card').isVisible().catch(() => true));
-}
+// ── T5/T6 : PAGE FRAÎCHE (positions initiales des Sims — l'état cumulé
+// T1-T4 les envoie derrière la maison ; prouvé : tapdiag = carte OK).
+const nouvellePage = async () => {
+  const c = await browser.newContext({ viewport: { width: 430, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await c.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  const pg = await c.newPage();
+  pg.setDefaultTimeout(15000);
+  await pg.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
+  await pg.waitForTimeout(1500);
+  return { c, pg };
+};
+const cibleVisible = async (pg) => {
+  await pg.screenshot({ path: `${OUT}/_loc.png` });
+  const l = JSON.parse(execFileSync('python3', [`${OUT}/_locate.py`, `${OUT}/_loc.png`]).toString());
+  return ['purple', 'blue'].find((k) => l[k] && (l.counts?.[k] ?? 999) >= 200)
+    ? l[['purple', 'blue'].find((k) => l[k] && (l.counts?.[k] ?? 999) >= 200)]
+    : null;
+};
 
-// T6 : non-régression — TAP TACTILE sur l'AUTRE Sim → carte sociale
-// (même pipeline que le tap sur le sol : camera.onTap → GameApp.handleTap)
-// re-localisation FRAÎCHE (les Sims bougent en autonomie)
-await page.screenshot({ path: `${OUT}/_loc.png` });
-const loc2 = JSON.parse(execFileSync('python3', [`${OUT}/_locate.py`, `${OUT}/_loc.png`]).toString());
-L('· T6 re-localisation:', JSON.stringify({ blue: loc2.blue, purple: loc2.purple }));
-let ouverte = false;
-for (const cible of ['blue', 'purple']) {
-  if (!loc2[cible]) continue;
-  for (let essai = 0; essai < 2 && !ouverte; essai++) {
-    await page.touchscreen.tap(box.x + box.width * loc2[cible][0], box.y + box.height * loc2[cible][1]);
-    await page.waitForTimeout(450);
-    if (await page.locator('.social-card').isVisible().catch(() => false)) { ouverte = true; break; }
-    await page.screenshot({ path: `${OUT}/_loc.png` });
-    const l = JSON.parse(execFileSync('python3', [`${OUT}/_locate.py`, `${OUT}/_loc.png`]).toString());
-    if (l[cible]) { loc2[cible] = l[cible]; }
+// La page principale libère son WebGL avant les pages fraîches.
+await ctx.close().catch(() => {});
+
+// T5 : souris sur l'Autre Sim → carte ouverte (puis backdrop = fermer)
+try {
+  const { c, pg } = await nouvellePage();
+  const b = await pg.locator('#game-canvas').boundingBox();
+  let ok5 = false;
+  for (let i = 0; i < 4 && !ok5; i++) {
+    const t = await cibleVisible(pg);
+    if (!t) { await pg.waitForTimeout(500); continue; }
+    await pg.mouse.click(b.x + b.width * t[0], b.y + b.height * Math.max(0, t[1] - 0.012));
+    await pg.waitForTimeout(420);
+    if (await pg.locator('.social-card').isVisible().catch(() => false)) { ok5 = true; break; }
+    await pg.locator('.sim-count').tap().catch(() => {});
+    await pg.waitForTimeout(450);
   }
+  r.T5_carte_ouverte = ok5;
+  if (ok5) {
+    await pg.touchscreen.tap(30, 500); // backdrop
+    await pg.waitForTimeout(300);
+    r.T5_tap_backdrop_ferme = !(await pg.locator('.social-card').isVisible().catch(() => true));
+  }
+  L('· T5 (page fraîche):', JSON.stringify({ ok5 }));
+  await c.close();
+} catch (e) {
+  r.T5_carte_ouverte = false;
+  L('· T5 ERREUR:', String(e).split('\n')[0]);
 }
-r.T6_tap_tactile_sim_carte = ouverte;
 
-await page.screenshot({ path: `${OUT}/audit3-tapfix.png` });
+// T6 : tap TACTILE sur l'Autre Sim → carte (non-régression tactile)
+try {
+  const { c, pg } = await nouvellePage();
+  const b = await pg.locator('#game-canvas').boundingBox();
+  let t6ouv = false;
+  for (let i = 0; i < 4 && !t6ouv; i++) {
+    const t = await cibleVisible(pg);
+    if (!t) { await pg.waitForTimeout(500); continue; }
+    await pg.touchscreen.tap(b.x + b.width * t[0], b.y + b.height * Math.max(0, t[1] - 0.012));
+    await pg.waitForTimeout(450);
+    if (await pg.locator('.social-card').isVisible().catch(() => false)) { t6ouv = true; break; }
+    await pg.locator('.sim-count').tap().catch(() => {});
+    await pg.waitForTimeout(450);
+  }
+  r.T6_tap_tactile_sim_carte = t6ouv;
+  L('· T6 (page fraîche, tactile):', JSON.stringify({ t6ouv }));
+  await c.close();
+} catch (e) {
+  r.T6_tap_tactile_sim_carte = false;
+  L('· T6 ERREUR:', String(e).split('\n')[0]);
+}
+
+// page principale fermée après T4 — captures T5/T6 via leurs pages propres
 L('RÉSULTATS:', JSON.stringify(r, null, 0));
-const pass = r.T1_tap_plusN_popup && r.T1_sans_depliage && r.T2_popup_autonomie && r.T2_corps_change && r.T2_ferme && r.T3_tap_poignee_fiche && r.T3_besoins_visibles === 8 && r.T4_anneau_bulle && r.T5_tap_backdrop_ferme && r.T6_tap_tactile_sim_carte;
+const pass = r.T1_tap_plusN_popup && r.T1_sans_depliage && r.T1_ferme_scene && r.T2_popup_autonomie && r.T2_corps_change && r.T2_ferme && r.T3_tap_poignee_fiche && r.T3_besoins_visibles === 8 && r.T4_anneau_bulle && r.T5_tap_backdrop_ferme && r.T6_tap_tactile_sim_carte;
 L('TAPFIX →', pass ? 'PASS' : 'FAIL');
 L('pageerrors:', errs.length ? errs.slice(0, 3) : 'aucune');
 await browser.close();

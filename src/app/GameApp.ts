@@ -134,20 +134,11 @@ export class GameApp {
       this.hud.update(this.state);
       this.requestRender();
     };
-    // Tap sur le cercle en cours : « il dit ce qui est en train d'être fait ».
-    this.hud.onCurrentTap = () => {
-      const t = this.hud.currentActionText;
-      if (t) this.hud.showActionPop(t, ['Action en cours']);
-    };
-    // Pastille de conversation : dire avec qui/quoi ET la relation actuelle.
-    this.hud.onSocialTap = (libelle, autreId, enAttente) => {
-      const autre = this.state.sims.find((s) => s.id === autreId);
-      const rel = autre ? getRelation(this.state.relationships, this.focusSim.id, autre.id) : undefined;
-      const suffixe = rel ? `Amitié ${rel.amitie} (${palier(rel)})` : '';
-      const attente = enAttente > 0 ? `+${enAttente} en attente` : '';
-      const lignes = [suffixe, attente].filter(Boolean);
-      this.hud.showActionPop(libelle, lignes.length ? lignes : ['En conversation']);
-    };
+    // Tap sur une pastille / « +N » / conversation → FEUILLE de liste
+    // (retour : « un tap sur la file ouvre la liste »).
+    this.hud.onFileTap = () => this.hud.showFileSheet();
+    // Panneaux ouverts (liste/anneaux) → la caméra remonte la maison.
+    this.hud.onPanelChange = () => this.syncScenePan();
     // Portrait tapé : basculer le foyer sur l'autre Sim.
     this.hud.onSwitchSim = (simId) => {
       apply(this.state, { type: 'setFocus', simId });
@@ -181,11 +172,27 @@ export class GameApp {
   // ------------------------------------------------------------------ taps
 
   /** Tap sur la scène : objet interactif → feuille d'actions ; sol → déplacement. */
+  /** La scène remonte pendant qu'un bloc est ouvert, revient à la fermeture. */
+  private syncScenePan(): void {
+    const canvas = document.getElementById('game-canvas');
+    if (canvas) canvas.classList.toggle('scene-up', this.hud.isPanelOpen());
+  }
+
   private handleTap(nx: number, ny: number): void {
+    // Un panneau ouvert ? Le tap de la scène le referme SANS donner
+    // d'ordre de marche (retour v59 : « un tap sur la scène referme » —
+    // avant, il fermait ET envoyait « Aller ici », le Sim partait).
+    const panneauOuvert =
+      this.hud.isPanelOpen() ||
+      !!document.querySelector('.social-card') ||
+      !!document.querySelector('.object-sheet:not([hidden])');
     this.hideToast();
     this.hud.hideObjectSheet();
     this.hud.hideSocialCard();
     this.hud.hideActionPop();
+    // Tap scène = fermer la liste ET replier les anneaux (retour).
+    this.hud.hideFileSheet();
+    this.hud.collapseCard();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
     const targets = [...this.lot.tapTargets(this.cutActive), ...this.simViews.map((v) => v.group)];
@@ -342,6 +349,7 @@ export class GameApp {
       return;
     }
     if (ground) {
+      if (panneauOuvert) return; // fermé ici → pas de déplacement
       // Deux plans possibles : le haut de la dalle (FLOOR_H) ou le jardin (0).
       // On teste d'abord la dalle — un tap dans la maison vise le plancher,
       // pas le terrain dessous (sinon décalage selon l'angle de caméra).

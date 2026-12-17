@@ -774,3 +774,39 @@ CSS/camera, sans intersection avec ces assertions) ; micro-sondes
 `_corps`/`_tapdiag` ~20 s (tap tactile vs souris, hit-tests).
 **Vitesse** : un seul lot de portes par livraison + micro-sondes ciblées
 <30 s au lieu des scénarios longs.
+
+## D58 — Spéc joueur : liste en feuille, anneaux, tailles réduites (v59)
+**Date :** 2026-12-13 · **Statut :** appliqué (v59)
+
+**Spéc (mockups IMG_6213/6214 + bullets) — arbitrages Sims 4 demandés
+par le joueur** :
+- **Feuille de liste** pleine largeur (tap pastille / conversation / « +N ») :
+  TOUTES les actions, ✕ grise par ligne, ligne « en cours » en vert,
+  **jamais d'auto-fermeture** ; fermeture = **tap scène** OU **glissement
+  de la poignée** vers le bas.
+- **Pastilles** : max **3** + « +N » (avant : 2) ; **plus de ✕ dans la
+  barre** (retrait uniquement dans la feuille — « un tap ne retire pas »).
+- **Portrait** : tap = **anneaux** (fiche dépliée) ; **badge « N » =
+  changer de Sim** (TS4 : l'autre portrait) ; **nom « Léa › » = fiche
+  profil** (traits).
+- **Caméra** : la scène **remonte** (-13vh) pendant qu'un bloc est ouvert,
+  redescend à la fermeture (`#game-canvas.scene-up`).
+- **Tailles** : réduction globale ×0.88 des37 fontes (13→11,5 px…) +
+  icônes (pastille30→26, anneau36→32, visage34→30…).
+
+**Bugs trouvés par les portes (et corrigés)** :
+1. **Tap de fermeture = ordre de marche** : le tap scène fermait le
+   panneau ET envoyait « Aller ici » → les Sims partaient hors champ et
+   tout cassait ensuite. Corrigé : panneau ouvert → fermeture SEULE.
+2. **Feuille reconstruite à chaque frame** (`update()` tournant) → ✕
+   détachées en permanence, tap impossible → signature de contenu,
+   rebuild uniquement si changé.
+3. **Tap visage annulé par le header** (toggle inverse) → stopPropagation.
+4. **Conversation active absente de la feuille** (ni `sim.current` ni la
+   file) → lignes vides, annulation muette → ligne dédiée + `cancelSocial`.
+
+**Vérifications** : TS ✓ ; **120/120** ; build ✓ ; **`_v59` probe 14/14**
+(feuille, ✕, scène, poignée, anneaux, nom, badge, tailles) ; **tapfix
+PASS** (T1-T6, T5/T6 en page fraîche — l'état cumulé envoyait les Sims
+hors champ) ; **`_verify` V1×3 + V2 + V3 PASS** (V2 =2 pages : annulation
+puis mesure en Pause, deltas strictement croissants).
