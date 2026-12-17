@@ -1,5 +1,5 @@
-/** HUD : horloge, vitesses, portrait, 8 besoins, émotion, ligne d'action
- *  (libellé + progression + ✕ + pastilles de file) et feuille d'actions.
+/** HUD : horloge, vitesses, bloc bas (portrait + file en pastilles
+ *  rondes),8 besoins, émotion et feuille de liste.
  *  DOM pur — lecture de l'état uniquement (docs/03 §3).
  *  Mises à jour différées : on ne touche au DOM que si une valeur affichée
  *  change. Zéro emoji : glyphes vectoriels dessinés (identité du jeu,
@@ -18,6 +18,20 @@ import type { Emotion } from '../sim/mood';
 
 /** Clé de signature dédiée à la ligne d'indice (4b) dans lastNeeds. */
 const HINT_SIG = '__indice';
+
+/** Noms courts de la file (spéc étape4) — la table vit CÔTÉ HUD, jamais
+ *  dans src/sim (libellés complets intacts côté moteur). */
+const NOMS_COURTS: Record<string, string> = {
+  'Se doucher': 'Douche',
+  'Prendre un encas': 'Encas',
+  'Aller aux toilettes': 'Toilettes',
+  'Aller ici': 'Aller ici',
+  'Faire une sieste': 'Sieste',
+  'Regarder la télé': 'Télé',
+};
+function courtLabel(label: string): string {
+  return NOMS_COURTS[label] ?? label;
+}
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
@@ -478,12 +492,37 @@ export class Hud {
     }
 
     this.renderActionLine(state);
+    // Anneaux de progression (pastille courante +1re ligne de la liste) :
+    // rafraîchis à chaque frame — la signature ne couvre pas le reste.
+    const refNow = sim.current;
+    const socialRing =
+      !refNow && !sim.pending && sim.path.length === 0 && sim.social && sim.social.total > 0;
+    const prog = refNow
+      ? 1 - refNow.remaining / refNow.total
+      : socialRing
+        ? 1 - sim.social!.remaining / sim.social!.total
+        : null;
+    if (prog !== null) {
+      const fills = this.actionLine.querySelectorAll('.ring-fill');
+      const sheetFills = this.fileSheet?.querySelectorAll('.ring-fill');
+      for (const f of fills) (f as SVGElement).style.strokeDashoffset = String(RING_C * (1 - prog));
+      if (sheetFills) {
+        for (const f of sheetFills) {
+          (f as SVGElement).style.strokeDashoffset = String(RING_C * (1 - prog));
+        }
+      }
+    }
     // Feuille ouverte : rebuild SEULEMENT si le contenu a changé.
     if (this.fileSheet && this.sigFeuille() !== this.fileSheetSig) this.showFileSheet();
   }
 
   // ------------------------------------------------------- ligne d'action
 
+  /** Zone file du bloc (spéc étape4) : pastilles rondes —1re = action en
+   *  cours (anneau de progression, nom court en11 px dessous), suivantes
+   *  = les2 prochaines (30 px), la3e devient « +N » au-delà de3. Sans
+   *  action : « {Nom} décide » en13 px. Aucun ✕ ici (retrait = liste).
+   *  Signature = clé complète : rebuild seulement si changement. */
   private renderActionLine(state: GameState): void {
     const sim = state.sims.find((s) => s.id === state.focus) ?? state.sims[0];
     if (!sim) {
@@ -492,33 +531,62 @@ export class Hud {
     }
     this.actionLine.hidden = false;
 
+    type Item = { glyph: string; titre: string; court: string; ring: number | null };
+    const items: Item[] = [];
 
-    let key: string;
-    let text: string;
-    let progress: number | null = null;
-
-    if (sim.current) {
-      const placed = findPlaced(state.objects, sim.current.objectId);
+    // —1re pastille : l'action en cours (objet en cours → en route →
+    // déplacement → conversation). L'anneau ne porte que s'il existe.
+    const ref = sim.current ?? sim.pending;
+    const walking = !ref && sim.path.length > 0;
+    if (ref) {
+      const placed = findPlaced(state.objects, ref.objectId);
       const type = placed ? findObjectType(placed.typeId) : null;
-      const action = type?.actions.find((a) => a.id === sim.current!.actionId);
-      key = `cur:${sim.current.objectId}:${sim.current.actionId}`;
-      text = `${type?.label ?? 'Action'} — ${action?.label ?? sim.current.actionId}`;
-      progress = 1 - sim.current.remaining / sim.current.total;
-    } else if (sim.pending) {
-      const placed = findPlaced(state.objects, sim.pending.objectId);
-      const type = placed ? findObjectType(placed.typeId) : null;
-      key = `pen:${sim.pending.objectId}:${sim.pending.actionId}`;
-      text = `${type?.label ?? 'Action'} — en route`;
-    } else if (sim.path.length > 0) {
-      key = 'walk';
-      text = 'Déplacement';
+      const action = type?.actions.find((a) => a.id === ref.actionId);
+      const g = action?.icon ? GLYPHS[action.icon] : undefined;
+      const enCours = !!sim.current;
+      items.push({
+        glyph: g ?? GLYPHS.deplacement ?? '',
+        titre: enCours
+          ? `${type?.label ?? 'Action'} — ${action?.label ?? ref.actionId}`
+          : `${type?.label ?? 'Action'} — en route`,
+        court: courtLabel(action?.label ?? type?.label ?? 'Action'),
+        ring: enCours && sim.current ? 1 - sim.current.remaining / sim.current.total : null,
+      });
+      this.currentActionText = items[0]!.titre;
+      this.currentGlyphHtml = items[0]!.glyph;
+    } else if (walking) {
+      items.push({
+        glyph: GLYPHS.deplacement ?? '',
+        titre: 'Déplacement',
+        court: 'Déplacement',
+        ring: null,
+      });
+      this.currentActionText = 'Déplacement';
+      this.currentGlyphHtml = items[0]!.glyph;
+    } else if (sim.social) {
+      const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
+      const autre = state.sims.find((s) => s.id === sim.social!.autreId);
+      const titre = `${act?.label ?? 'Discuter'}${autre ? ` · ${autre.nom}` : ''}`;
+      items.push({
+        glyph: GLYPHS[act?.icon ?? 'chat'] ?? '',
+        titre,
+        court: titre,
+        ring: sim.social.total > 0 ? 1 - sim.social.remaining / sim.social.total : null,
+      });
+      this.currentActionText = '';
+      this.currentGlyphHtml = items[0]!.glyph;
     } else {
-      // Rien en cours : clé de signature seule — la pastille reste VIDE
-      // (retour : aucun libellé d'inactivité).
-      key = 'idle';
-      text = '';
+      this.currentActionText = '';
+      this.currentGlyphHtml = '';
     }
 
+    // — file : les prochaines actions (noms courts : spec étape4).
+    for (const d of this.queueDescs(state)) {
+      items.push({ glyph: d.glyph, titre: d.titre, court: d.court, ring: null });
+    }
+
+    // — clé de signature (spéc : les toasts « en cours » ont disparu ;
+    // cette clé couvre toute la zone = zéro rebuild inutile).
     const queueKey = sim.queue
       .map((q) =>
         'move' in q
@@ -528,179 +596,56 @@ export class Hud {
             : `${q.objectId}:${q.actionId}`,
       )
       .join('|');
-    // Signature = état de pliage + action + file + niveau d'autonomie
-    // (l'autonomie s'affiche dans la pastille dépliée).
-    // La conversation fait partie de la signature ; ses discussions en file
-    // sont dans queueKey (v50 : tout est dans la file commune).
     const soc = sim.social ? `${sim.social.actionId}:${sim.social.autreId}` : '';
-    const fullKey = `${key}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
-    if (fullKey !== this.lastActionKey) {
-      this.lastActionKey = fullKey;
-      this.actionLine.innerHTML = '';
+    const fullKey = `${items.length}|${queueKey}|soc:${soc}|a${state.autonomyLevel}`;
+    if (fullKey === this.lastActionKey && this.actionLine.childElementCount > 0) return;
+    this.lastActionKey = fullKey;
+    this.actionLine.innerHTML = '';
 
-      // — Anatomie unique (v51, retour « la barre n'est pas maîtrisée ») :
-      //   capsule = [disque glyphe][libellé éventuel][✕ segment séparé].
-      //   Rien de collé (le « +N » accolé disparaît), rien de superposé
-      //   (la ✕ n'est plus un badge posé sur le glyphe).
-      const capsule = (cls: string): HTMLElement => el('div', `p-item ${cls}`);
-      const disque = (glyph: string, titre: string, tap?: () => void): HTMLElement => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'p-disc';
-        b.title = titre;
-        b.setAttribute('aria-label', titre);
-        const g = el('span', 'p-glyph');
-        g.innerHTML = glyph;
-        b.append(g);
-        if (tap) b.addEventListener('click', tap);
-        return b;
-      };
-      const croix = (aria: string, tap: () => void, cls = 'p-x'): HTMLElement => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = cls;
-        b.textContent = '✕';
-        b.setAttribute('aria-label', aria);
-        b.addEventListener('click', tap);
-        return b;
-      };
+    if (items.length === 0) {
+      // Rien à faire : « {Nom} décide » (spéc étape4).
+      this.actionLine.append(el('span', 'qz-idle', `${sim.nom} décide`));
+      return;
+    }
 
-      const ref = sim.current ?? sim.pending;
-      const walking = !ref && sim.path.length > 0;
-
-      // Action en cours / déplacement : anneau de progression dans le
-      // disque, libellé seulement en déplié, ✕ segment dédié.
-      if (ref || walking) {
-        let glyph = GLYPHS.deplacement ?? '';
-        if (ref) {
-          const placed = findPlaced(state.objects, ref.objectId);
-          const type = placed ? findObjectType(placed.typeId) : null;
-          const action = type?.actions.find((a) => a.id === ref.actionId);
-          const g = action?.icon ? GLYPHS[action.icon] : undefined;
-          if (g) glyph = g;
-        }
-        const item = capsule('p-current');
-        // Plus de ✕ dans la barre (retour) : un tap = ouvrir la liste
-        // (le retrait se fait là, via la ✕ grise).
-        const d = disque(glyph, text, () => this.onFileTap?.());
+    const pill = (item: Item, cur: boolean): HTMLElement => {
+      const wrap = el('div', cur ? 'qz-cur' : 'qz-next');
+      const b = el('div', 'qz-pill');
+      if (item.ring !== null) {
         const ring = el('span', 'p-ring');
         ring.innerHTML = RING_SVG;
-        d.prepend(ring);
-        item.append(d);
-        this.currentGlyphHtml = glyph;
-        this.actionLine.append(item);
-        this.currentActionText = text;
-      } else {
-        // Rien en cours : VIDE (retour — pas de libellé d'inactivité).
-        this.currentActionText = '';
+        const fill = ring.querySelector<SVGElement>('.ring-fill');
+        if (fill) fill.style.strokeDashoffset = String(RING_C * (1 - item.ring));
+        b.append(ring);
       }
+      const g = el('span', 'p-glyph');
+      g.innerHTML = item.glyph;
+      b.append(g);
+      wrap.append(b);
+      if (cur) wrap.append(el('span', 'qz-label', item.court));
+      return wrap;
+    };
 
-      // Conversation : même capsule. PLUS de « +N » superposé (doublon
-      // avec la pastille de file) — les discussions en attente ont leur
-      // pastille dans la file, comme toutes les autres actions.
-      if (sim.social) {
-        const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
-        const autre = state.sims.find((s) => s.id === sim.social!.autreId);
-        const libelle = `${act?.label ?? 'Discuter'}${autre ? ` · ${autre.nom}` : ''}`;
-        const enAttente = sim.queue.filter((q) => 'social' in q).length;
-        const item = capsule('p-social');
-        // Conversation : tap = la liste (la ✕ de la liste met fin).
-        const d = disque(GLYPHS[act?.icon ?? 'chat'] ?? '', `En conversation : ${libelle}`, () =>
-          this.onFileTap?.(),
-        );
-        item.append(d);
-        this.actionLine.append(item);
-      }
-
-      // File : UNE capsules pour objet, déplacement et discussion.
-      // Repliée : disque + ✕ (tap glyphe = info, ✕ = retirer), max 2 puis
-      // « +N ». Dépliée : libellé complet + « N en file », défilé.
-      if (sim.queue.length > 0) {
-        const list = el('div', 'queue-list');
-        const limite = 3; // barre = glyphes : max3 pastilles + « +N » (TS4)
-        const descs: { titre: string; onX: () => void }[] = [];
-        for (const q of sim.queue) {
-          let glyph: string;
-          let titre: string;
-          let ariaX: string;
-          let onX: () => void;
-          if ('move' in q) {
-            glyph = GLYPHS.deplacement ?? '';
-            titre = 'Aller ici';
-            ariaX = 'Retirer le déplacement';
-            onX = () => this.onRemoveQueuedMove?.(q.move.x, q.move.z);
-          } else if ('social' in q) {
-            const action = SOCIAL_ACTIONS.find((a) => a.id === q.social.actionId);
-            const cible = state.sims.find((s) => s.id === q.social.targetId);
-            glyph = GLYPHS[action?.icon ?? 'chat'] ?? '';
-            titre = `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`;
-            ariaX = `Retirer : ${titre}`;
-            onX = () => this.onRemoveQueuedSocial?.(q.social.actionId, q.social.targetId);
-          } else {
-            const placed = findPlaced(state.objects, q.objectId);
-            const type = placed ? findObjectType(placed.typeId) : null;
-            const action = type?.actions.find((a) => a.id === q.actionId);
-            const g = action?.icon ? GLYPHS[action.icon] : undefined;
-            if (!action || !g) continue;
-            glyph = g;
-            titre = `${type?.label ?? ''} — ${action.label}`;
-            ariaX = `Retirer : ${action.label}`;
-            onX = () => this.onRemoveQueued?.(q.objectId, q.actionId);
-          }
-          descs.push({ titre, onX });
-          if (descs.length > limite) continue;
-          const item = capsule('p-queue');
-          // Tap = la liste complète (retrait via la ✕ de la feuille).
-          item.append(disque(glyph, titre, () => this.onFileTap?.()));
-          list.append(item);
-        }
-        this.queuePop = descs;
-        this.actionLine.append(list);
-        // « +N » (tap = popup de la file complète) + AUTOTRIM : le
-        // compteur doit TOUJOURS rester visible (retour joueur).
-        {
-          let shown = limite;
-          const more =
-            sim.queue.length > shown ? el('span', 'q-more', `+${sim.queue.length - shown}`) : null;
-          if (more) {
-            more.addEventListener('click', () => this.onFileTap?.());
-            this.actionLine.append(more);
-          }
-          // Largeur utile = zone file (le bloc est la seule mesure fiable :
-          // la barre n'est plus une pastille flottante).
-          const dispo = (this.actionLine.parentElement?.clientWidth ?? 0) - 12;
-          // Les capsules les plus récentes sortent une à une : le +N est
-          // mis à jour et reste TOUJOURS visible.
-          while (this.actionLine.scrollWidth > dispo && shown > 0) {
-            list.lastElementChild?.remove();
-            shown -= 1;
-            if (more) more.textContent = `+${sim.queue.length - shown}`;
-          }
-        }
-      }
-
-      // Contrôle d'autonomie : glyphe seul dans la barre (retour
-      // « glyphes seulement ») → popup simple au tap.
-      {
-        const item = capsule('p-auto');
-        const d = document.createElement('button');
-        d.type = 'button';
-        d.className = 'p-disc';
-        d.title = this.lastAutoTexte;
-        d.setAttribute('aria-label', this.lastAutoTexte);
-        d.innerHTML = GLYPHS.fleches ?? '';
-        d.addEventListener('click', () =>
-          this.showActionPop(this.lastAutoTexte, ['Appuer pour changer le niveau'], {
-            onTapCorps: () => this.onAutonomyTap?.(),
-          }),
-        );
-        item.append(d);
-        this.actionLine.append(item);
-      }
+    const total = items.length;
+    this.actionLine.append(pill(items[0]!, true));
+    if (total >= 2) this.actionLine.append(pill(items[1]!, false));
+    let more: HTMLElement | null = null;
+    if (total > 3) {
+      more = el('span', 'q-more', `+${total - 2}`);
+      more.addEventListener('click', () => this.onFileTap?.());
+      this.actionLine.append(more);
+    } else if (total === 3) {
+      this.actionLine.append(pill(items[2]!, false));
     }
-    if (progress !== null) {
-      const ringFill = this.actionLine.querySelector<HTMLElement>('.ring-fill');
-      if (ringFill) ringFill.style.strokeDashoffset = String(RING_C * (1 - progress));
+
+    // AUTOTRIM : le compteur « +N » reste TOUJOURS visible (les capsules
+    // les plus anciennes sortent une à une si la zone est trop étroite).
+    const dispo = (this.actionLine.parentElement?.clientWidth ?? 0) - 12;
+    while (this.actionLine.scrollWidth > dispo && this.actionLine.childElementCount > 1) {
+      const last = this.actionLine.lastElementChild!;
+      if (last === more) break; // jamais retirer le +N lui-même
+      last.remove();
+      if (more) more.textContent = `+${total - (this.actionLine.childElementCount - 1)}`;
     }
   }
 
@@ -810,7 +755,7 @@ export class Hud {
       });
     }
     const descs = this.queueDescs(st);
-    for (const d of descs) lignes.push({ titre: d.titre, glyph: d.glyph, enCours: false, onX: d.onX });
+    for (const d of descs) lignes.push({ titre: d.court, glyph: d.glyph, enCours: false, onX: d.onX });
     if (lignes.length === 0) return;
 
     const host = this.dockClip ?? this.dockBody;
@@ -875,23 +820,32 @@ export class Hud {
     if (etait) this.collapseCard();
   }
 
-  /** Descs (titre/glyphe/retrait) de TOUTE la file — barre + feuille. */
-  private queueDescs(st: GameState): { titre: string; glyph: string; onX: () => void }[] {
+  /** Descs (titre complet / nom court / glyphe / retrait) de TOUTE la
+   *  file — zone repliée + feuille de liste (noms courts : spec étape4). */
+  private queueDescs(st: GameState): {
+    titre: string;
+    court: string;
+    glyph: string;
+    onX: () => void;
+  }[] {
     const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
-    const out: { titre: string; glyph: string; onX: () => void }[] = [];
+    const out: { titre: string; court: string; glyph: string; onX: () => void }[] = [];
     if (!sim) return out;
     for (const q of sim.queue) {
       if ('move' in q) {
         out.push({
           titre: 'Aller ici',
+          court: 'Aller ici',
           glyph: GLYPHS.deplacement ?? '',
           onX: () => this.onRemoveQueuedMove?.(q.move.x, q.move.z),
         });
       } else if ('social' in q) {
         const action = SOCIAL_ACTIONS.find((a) => a.id === q.social.actionId);
         const cible = st.sims.find((s) => s.id === q.social.targetId);
+        const titre = `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`;
         out.push({
-          titre: `${action?.label ?? 'Discuter'}${cible ? ` · ${cible.nom}` : ''}`,
+          titre,
+          court: titre, // la discussion garde sa cible même en nom court
           glyph: GLYPHS[action?.icon ?? 'chat'] ?? '',
           onX: () => this.onRemoveQueuedSocial?.(q.social.actionId, q.social.targetId),
         });
@@ -903,6 +857,7 @@ export class Hud {
         if (!action || !g) continue;
         out.push({
           titre: `${type?.label ?? ''} — ${action.label}`,
+          court: courtLabel(action.label),
           glyph: g,
           onX: () => this.onRemoveQueued?.(q.objectId, q.actionId),
         });
