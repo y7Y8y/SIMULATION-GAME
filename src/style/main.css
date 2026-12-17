@@ -191,19 +191,22 @@ body {
 
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
 .sim-card {
-  width: 100%;
-  padding: 4px 8px 5px;
+  /* Bloc bas unique (spéc) : largeur écran −12 px, rayon 20 px comme la
+     carte de l'horloge, ~96 px replié. */
+  width: calc(100% - 24px);
+  border-radius: var(--radius);
+  padding: 8px 10px 12px;
   /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
      sol et le Sim se met à marcher au lieu de dérouler les besoins). */
   pointer-events: auto;
 }
 
 .sim-grab {
-  width: 24px;
-  height: 3px;
+  width: 40px;
+  height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.22);
-  margin: 0 auto 3px;
+  margin: 0 auto 4px;
   transition: background 0.2s ease;
 }
 
@@ -216,17 +219,41 @@ body {
   background: var(--bad);
 }
 
-.sim-header {
+/* Rangée fixe du bas : [zone portrait (flex1) | filet | zone file136]. */
+.block-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 0;
-  cursor: pointer;
+  gap: 10px;
+  padding: 6px 0 2px;
   -webkit-tap-highlight-color: transparent;
 }
 
-.sim-header:active {
-  opacity: 0.72;
+.z-portrait {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 2px;
+}
+
+.z-file {
+  flex: none;
+  width: 136px;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  border-left: 1px solid rgba(255, 255, 255, 0.14); /* filet blanc 14 % */
+  padding-left: 10px;
+  border-radius: 12px;
+}
+
+/* Vue active du bloc = fond blanc 8 % (spéc étape 5). */
+.z-portrait.active,
+.z-file.active {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* Visage d'humeur (4a) :40 px replié,52 px déplié — bordure =
@@ -289,11 +316,14 @@ body {
   transition: stroke 0.2s ease;
 }
 
-/* Indice replié (4b) : besoin le plus bas + bientôt/urgent. */
+/* Indice replié (4b) : besoin le plus bas + bientôt/urgent — 3e ligne
+   du bloc, une seule ligne + ellipsis (spéc). */
 .sim-hint {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-dim);
-  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sim-hint[data-state='vert'] {
@@ -312,7 +342,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 0 0 auto;
+  flex: 1;
+  min-width: 0;
 }
 
 /* Traits : toujours visibles à droite du nom, tronqués avec … si la
@@ -329,9 +360,14 @@ body {
 }
 
 .sim-name {
-  font-size: 11.5px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.15;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 /* Humeur : carré de couleur + mot — pas de pastille. */
@@ -342,28 +378,18 @@ body {
 }
 
 .mood-word {
-  font-size: 11.5px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-dim);
-  line-height: 1;
+  line-height: 1.1;
   transition: color 0.25s ease;
 }
 
-/* Besoins en anneaux (4c) : repliés = grid0fr, dépliés =1fr (250 ms). */
+/* Besoins en anneaux (vue du déroulé — l'ouverture est portée par
+   .dock-body en fin de fichier, spec étapes). */
 .needs-wrap {
   display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.25s ease;
   margin-top: 6px;
-}
-
-.sim-card.expanded .needs-wrap {
-  grid-template-rows: 1fr;
-}
-
-.needs-wrap > .needs {
-  overflow: hidden;
-  min-height: 0;
 }
 
 /* Grille4 colonnes ×2 lignes (390 px : ≈86 px par cellule). */
@@ -448,7 +474,7 @@ body {
 }
 
 .need-label {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -1334,28 +1360,39 @@ body {
 }
 
 
-/* ——— Dock bas (mockup v60) : un seul bloc — corps + pied ————————————
-   Corps = anneaux (défaut) | liste (.file-sheet) | profil (.profil-vue) ;
-   PIED = portrait+badge | nom/humeur/indice | capsules d'actions. */
+/* ——— Bloc bas déroulable (spéc étapes) ————————————————————————————
+   .dock-body = grille 0fr → 1fr (250 ms, coupée si reduced-motion) ;
+   .dock-clip = fenêtre overflow cachée contenant la vue active
+   (besoins | file | profil-interne jusqu'à l'étape6). */
 .dock-body {
-  display: none;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
 }
 .sim-card.expanded .dock-body {
-  display: block;
+  grid-template-rows: 1fr;
 }
-.dock-body .needs-wrap,
-.dock-body .file-sheet,
-.dock-body .profil-vue {
+@media (prefers-reduced-motion: reduce) {
+  .dock-body {
+    transition: none;
+  }
+}
+.dock-clip {
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+}
+.dock-clip > * {
   display: none;
 }
-.sim-card.mode-liste .dock-body .file-sheet {
-  display: block;
-}
-.sim-card.mode-profil .dock-body .profil-vue {
-  display: block;
-}
-.sim-card.expanded:not(.mode-liste):not(.mode-profil) .dock-body .needs-wrap {
+.sim-card.mode-besoins .dock-clip > .needs-wrap {
   display: grid;
+}
+.sim-card.mode-file .dock-clip > .file-sheet {
+  display: block;
+}
+.sim-card.mode-profil .dock-clip > .profil-vue {
+  display: block;
 }
 .profil-vue {
   padding: 6px 4px 4px;
@@ -1364,32 +1401,5 @@ body {
   flex: none;
   text-align: left;
   white-space: normal;
-  font-size: 11.5px;
-}
-.dock-footer {
-  gap: 8px;
-  cursor: default;
-}
-.sim-header.dock-footer:active {
-  opacity: 1;
-}
-.sim-card.expanded .dock-footer {
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  margin-top: 4px;
-  padding-top: 6px;
-}
-.dock-footer .sim-title {
-  flex: 1;
-  min-width: 0;
-}
-.dock-footer .sim-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.dock-footer .action-pill {
-  margin-left: auto;
-  flex: 0 1 auto;
-  max-width: min(58vw, 236px);
+  font-size: 13px;
 }

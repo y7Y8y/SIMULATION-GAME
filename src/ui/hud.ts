@@ -97,7 +97,6 @@ export class Hud {
   private readonly needRows = new Map<NeedKey, HTMLElement>();
   private readonly needFills = new Map<NeedKey, SVGElement>();
   private readonly actionLine: HTMLElement;
-  private readonly actionPillEl: HTMLElement;
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
@@ -137,6 +136,9 @@ export class Hud {
   private fileSheetSig = '';
   private simCardEl: HTMLElement | null = null;
   private dockBody: HTMLElement | null = null;
+  private dockClip: HTMLElement | null = null;
+  private zPortrait: HTMLElement | null = null;
+  private zFile: HTMLElement | null = null;
   private grabSwiped = false;
   private currentGlyphHtml = '';
   /** Tap sur une pastille de file : retire cette seule action. */
@@ -209,82 +211,44 @@ export class Hud {
     const bottom = el('div', 'hud-bottom');
     const simCard = el('div', 'card sim-card');
     this.simCardEl = simCard;
-    // Poignée : se déroule les besoins au tap — et prend la couleur du
-    // besoin le plus bas (alerte type Sims 4, fiche repliée).
+    // Poignée (40×4, spéc) : prend la couleur du besoin le plus bas.
+    // Tap = dérouler/rouler les besoins ; glissement bas = fermer ;
+    // glissement haut = ouvrir les besoins.
     this.grabEl = el('div', 'sim-grab');
-    // Poignée du dock : tap = ouvrir les anneaux / fermer ; glissement
-    // vers le bas = fermer (retour mockup « glissement sur la poignée »).
     this.grabEl.addEventListener('click', () => {
       if (this.grabSwiped) {
         this.grabSwiped = false;
         return;
       }
-      if (simCard.classList.contains('expanded')) this.collapseCard();
-      else {
-        this.setMode('anneaux');
-        simCard.classList.add('expanded');
-        this.onPanelChange?.();
-      }
+      this.toggleMode('besoins');
     });
     let swipeY: number | null = null;
     this.grabEl.addEventListener('pointerdown', (e) => {
       swipeY = e.clientY;
     });
     this.grabEl.addEventListener('pointermove', (e) => {
-      if (swipeY !== null && e.clientY - swipeY > 40) {
+      if (swipeY === null) return;
+      const dy = e.clientY - swipeY;
+      if (dy > 40) {
         swipeY = null;
         this.grabSwiped = true;
         this.collapseCard();
+      } else if (dy < -40) {
+        swipeY = null;
+        this.grabSwiped = true;
+        this.openMode('besoins');
       }
     });
     this.grabEl.addEventListener('pointerup', () => (swipeY = null));
     this.grabEl.addEventListener('pointercancel', () => (swipeY = null));
-    const header = el('div', 'sim-header dock-footer');
-    // Visage = SEUL indicateur visuel d'humeur (4a) : 40 px replié,
-    // 52 px déplié ; tap = fiche profil (4d), sans déplier la carte.
-    this.faceBtn = document.createElement('button');
-    this.faceBtn.type = 'button';
-    this.faceBtn.className = 'sim-face-btn';
-    this.faceBtn.setAttribute('aria-label', 'Changer de Sim');
-    this.faceEl = el('span', 'sim-face');
-    this.faceCount = el('span', 'sim-count', '');
-    this.faceBtn.append(this.faceEl, this.faceCount);
-    // TS4-style : visage = ouvrir les anneaux (besoins du Sim) ;
-    // le badge « N » = changer de Sim (comme cliquer l'autre portrait).
-    this.faceBtn.addEventListener('click', (e) => {
-      e.stopPropagation(); // le header ne doit pas toggle en sens inverse
-      const st = this.lastState;
-      const badge = (e.target as HTMLElement).closest('.sim-count');
-      if (badge) {
-        if (!st || st.sims.length < 2) return;
-        const i = st.sims.findIndex((s) => s.id === st.focus);
-        const next = st.sims[(i + 1) % st.sims.length]!;
-        this.onSwitchSim?.(next.id);
-        return;
-      }
-      this.setMode('anneaux');
-      simCard.classList.add('expanded');
-      this.onPanelChange?.();
-    });
-    const titleBlock = el('div', 'sim-title');
-    this.nameEl = el('span', 'sim-name', 'Sim');
-    const moodLine = el('div', 'mood-line');
-    this.emotionEl = el('span', 'mood-word', 'Bien');
-    moodLine.append(this.emotionEl);
-    // Nom « Léa › » = fiche profil (traits + anneaux) — tap dédié.
-    this.nameEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.setMode('profil');
-      simCard.classList.add('expanded');
-      this.onPanelChange?.();
-    });
-    titleBlock.append(this.nameEl, moodLine);
-    // Traits = vue PROFIL ouverte par le nom (« Léa › ») — pas au pied.
-    this.traitsEl = el('div', 'sim-traits');
-    const profilVue = el('div', 'profil-vue');
-    profilVue.append(this.traitsEl);
+
+    // Corps déroulable (spéc) : grille 0fr → 1fr,250 ms. Le contenu vit
+    // dans .dock-clip (overflow caché) ; la rangée fixe est en dessous.
     const dockBody = el('div', 'dock-body');
     this.dockBody = dockBody;
+    const dockClip = el('div', 'dock-clip');
+    this.dockClip = dockClip;
+    dockBody.append(dockClip);
 
     // Besoins en anneaux (4c) : repliés via grid-template-rows 0fr.
     const needsWrap = el('div', 'needs-wrap');
@@ -322,39 +286,85 @@ export class Hud {
     }
     needsWrap.append(needs);
 
-    // Pastille d'actions en haut à GAUCHE (même carte/hauteur que
-    // l'horloge) : repliée = action en cours ; tap = dépliée (file +
-    // autonomie). La barre du bas disparaît (refonte étape 3).
-    const actionPill = el('div', 'action-pill card');
-    this.actionPillEl = actionPill;
+    // Rangée fixe du bas (spéc) : [zone portrait flex1 | filet blanc14 %
+    // | zone file ~136 px]. Les taps des zones basculent les vues.
+    const blockRow = el('div', 'block-row');
+    const zPortrait = el('div', 'z-portrait');
+    zPortrait.setAttribute('role', 'button');
+    zPortrait.setAttribute('aria-expanded', 'false');
+    this.zPortrait = zPortrait;
+    const zFile = el('div', 'z-file');
+    zFile.setAttribute('role', 'button');
+    zFile.setAttribute('aria-expanded', 'false');
+    this.zFile = zFile;
+    zPortrait.addEventListener('click', () => this.toggleMode('besoins'));
+    zFile.addEventListener('click', () => this.toggleMode('file'));
+
+    // Visage52 + badge « N » (spéc étape 3 : tap = CHANGER de Sim).
+    this.faceBtn = document.createElement('button');
+    this.faceBtn.type = 'button';
+    this.faceBtn.className = 'sim-face-btn';
+    this.faceBtn.setAttribute('aria-label', 'Changer de Sim');
+    this.faceEl = el('span', 'sim-face');
+    this.faceCount = el('span', 'sim-count', '');
+    this.faceBtn.append(this.faceEl, this.faceCount);
+    this.faceBtn.addEventListener('click', (e) => {
+      e.stopPropagation(); // le tap de la zone ne doit pas basculer la vue
+      const st = this.lastState;
+      const badge = (e.target as HTMLElement).closest('.sim-count');
+      if (badge) {
+        if (!st || st.sims.length < 2) return;
+        const i = st.sims.findIndex((s) => s.id === st.focus);
+        const next = st.sims[(i + 1) % st.sims.length]!;
+        this.onSwitchSim?.(next.id);
+        return;
+      }
+      this.openMode('besoins');
+    });
+
+    // Nom + humeur + indice = 3 lignes ellipsis (spéc étape 3).
+    const titleBlock = el('div', 'sim-title');
+    this.nameEl = el('span', 'sim-name', 'Sim');
+    this.nameEl.setAttribute('role', 'button');
+    this.nameEl.setAttribute('aria-label', 'Ouvrir le profil');
+    const moodLine = el('div', 'mood-line');
+    this.emotionEl = el('span', 'mood-word', 'Bien');
+    moodLine.append(this.emotionEl);
+    // Nom « Léa › » = fiche profil (tap dédié — spec étape 6 : feuille
+    // EXTERNE au bloc ; pour l'instant l'ancien mode interne reste).
+    this.nameEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setMode('profil');
+      simCard.classList.add('expanded');
+      this.onPanelChange?.();
+    });
+    titleBlock.append(this.nameEl, moodLine);
+    // Traits = vue PROFIL ouverte par le nom — retirés de la carte en
+    // étape 3 (la fiche externe les construit à la demande).
+    this.traitsEl = el('div', 'sim-traits');
+    const profilVue = el('div', 'profil-vue');
+    profilVue.append(this.traitsEl);
+    // Indice replié (4b) : 3e ligne du bloc.
+    this.hintEl = el('div', 'sim-hint', 'Tout va bien');
+    titleBlock.append(this.hintEl);
+    zPortrait.append(this.faceBtn, titleBlock);
+
+    // Zone file = la file d'attente (la ligne d'action y vit ; le contenu
+    // est réécrit en étape 4).
     this.actionLine = el('div', 'action-strip');
     this.actionLine.hidden = true;
-    // Ligne « Autonomie » : bas de la pastille dépliée, tap = cycle.
+    zFile.append(this.actionLine);
+    // Ligne « Autonomie » : détachée du bloc (spéc étape 3) — elle sera
+    // réutilisée en dernière ligne du mode file (étape 5). Le nœud reste
+    // en vie (update() y écrit son texte).
     this.autoRow = document.createElement('button');
     this.autoRow.type = 'button';
     this.autoRow.className = 'auto-row';
     this.autoRow.addEventListener('click', () => this.onAutonomyTap?.());
-    actionPill.append(this.actionLine, this.autoRow);
-    // Tap sur le vide de la pastille = déplier/replier ; les boutons
-    // internes (cercle, ✕) gèrent leur propre tap.
-    actionPill.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('button')) return; // disque/✕ : leur propre popup
-      if (t.closest('.q-more')) return; // +N : popup de la file
-      // Fond de pastille → popup simple (mode d'autonomie). Le dépliage
-      // en liste est supprimé : la barre reste glyphes, texte en popup.
-      this.showActionPop(this.lastAutoTexte, ['Appuer pour changer le niveau'], {
-        onTapCorps: () => this.onAutonomyTap?.(),
-      });
-    });
-    // Indice replié (4b) : besoin le plus bas + « bientôt » / « urgent ».
-    // Il vit au PIED avec le nom et l'humeur (mockup : Léa› / Bien / Faim).
-    this.hintEl = el('div', 'sim-hint', 'Tout va bien');
-    titleBlock.append(this.hintEl);
-    // PIED UNIQUE (mockup) : portrait+badge | nom/statuts | capsules.
-    header.append(this.faceBtn, titleBlock, actionPill);
-    dockBody.append(needsWrap, profilVue);
-    simCard.append(this.grabEl, dockBody, header);
+
+    blockRow.append(zPortrait, zFile);
+    dockClip.append(needsWrap, profilVue);
+    simCard.append(this.grabEl, dockBody, blockRow);
     bottom.append(simCard);
     // Spéc étapes — haut : UNIQUEMENT horloge + recentrage (déjà conforme
     // depuis v60 : plus rien à gauche de l'horloge, ni à droite).
@@ -673,7 +683,9 @@ export class Hud {
             more.addEventListener('click', () => this.onFileTap?.());
             this.actionLine.append(more);
           }
-          const dispo = this.actionPillEl.clientWidth - 14; // padding gauche+droite
+          // Largeur utile = zone file (le bloc est la seule mesure fiable :
+          // la barre n'est plus une pastille flottante).
+          const dispo = (this.actionLine.parentElement?.clientWidth ?? 0) - 12;
           // Les capsules les plus récentes sortent une à une : le +N est
           // mis à jour et reste TOUJOURS visible.
           while (this.actionLine.scrollWidth > dispo && shown > 0) {
@@ -768,8 +780,8 @@ export class Hud {
     pop.append(btns);
     host.append(pop);
     this.actionPop = pop;
-    // Pastille au pied du dock : popup au-DESSUS, calée sous son bord droit.
-    const pr = this.actionPillEl.getBoundingClientRect();
+    // Popup ancrée AU-DESSUS de la zone file, calée à son bord.
+    const pr = this.actionLine.getBoundingClientRect();
     pop.style.left = `${Math.max(8, Math.min(pr.left, window.innerWidth - pop.offsetWidth - 12))}px`;
     pop.style.top = `${Math.max(8, pr.top - pop.offsetHeight - 8)}px`;
   }
@@ -818,7 +830,7 @@ export class Hud {
     for (const d of descs) lignes.push({ titre: d.titre, glyph: d.glyph, enCours: false, onX: d.onX });
     if (lignes.length === 0) return;
 
-    const host = this.dockBody;
+    const host = this.dockClip ?? this.dockBody;
     const sheet = el('div', 'file-sheet');
     const poignee = el('div', 'fs-poignee');
     poignee.setAttribute('aria-label', 'Fermer la liste');
@@ -859,9 +871,7 @@ export class Hud {
     host.append(sheet);
     this.fileSheet = sheet;
     this.fileSheetSig = this.sigFeuille();
-    this.setMode('liste');
-    this.simCardEl?.classList.add('expanded');
-    this.onPanelChange?.();
+    this.openMode('file');
   }
 
   /** Signature du contenu de la feuille — rebuild UNIQUEMENT si changé
@@ -876,16 +886,10 @@ export class Hud {
   }
 
   hideFileSheet(): void {
-    const etait = !!this.fileSheet || !!this.simCardEl?.classList.contains('mode-liste');
+    const etait = !!this.fileSheet;
     this.fileSheet?.remove();
     this.fileSheet = null;
-    this.simCardEl?.classList.remove('mode-liste');
-    if (etait && this.simCardEl?.classList.contains('expanded')) {
-      this.simCardEl.classList.remove('expanded');
-      this.onPanelChange?.();
-    } else if (etait) {
-      this.onPanelChange?.();
-    }
+    if (etait) this.collapseCard();
   }
 
   /** Descs (titre/glyphe/retrait) de TOUTE la file — barre + feuille. */
@@ -924,31 +928,63 @@ export class Hud {
     return out;
   }
 
-  /** Mode du corps du dock : anneaux (défaut) | liste | profil. */
-  private setMode(m: 'liste' | 'profil' | 'anneaux'): void {
+  /** Mode du corps du dock : besoins (défaut) | file | profil (interne,
+   *  remplacé par la fiche externe en étape 6). */
+  private setMode(m: 'besoins' | 'file' | 'profil'): void {
     const c = this.simCardEl;
     if (!c) return;
-    c.classList.remove('mode-liste', 'mode-profil');
-    if (m === 'liste') c.classList.add('mode-liste');
-    if (m === 'profil') c.classList.add('mode-profil');
+    c.classList.remove('mode-besoins', 'mode-file', 'mode-profil');
+    c.classList.add(`mode-${m}`);
+    this.syncZones();
   }
 
-  /** Fermer le dock (tap scène / glissement) + caméra qui redescend. */
+  /** Ouvrir une vue du bloc (déroulé + zone active + caméra). */
+  private openMode(m: 'besoins' | 'file' | 'profil'): void {
+    const c = this.simCardEl;
+    if (!c) return;
+    this.setMode(m);
+    c.classList.add('expanded');
+    this.syncZones();
+    this.onPanelChange?.();
+  }
+
+  /** Tap sur une zone : ouvrir sa vue, ou la refermer si elle est déjà
+   *  la vue active (spéc étape 5 — « tap sur zone active »). */
+  private toggleMode(m: 'besoins' | 'file'): void {
+    const c = this.simCardEl;
+    if (!c) return;
+    const active = c.classList.contains('expanded') && c.classList.contains(`mode-${m}`);
+    if (active) this.collapseCard();
+    else this.openMode(m);
+  }
+
+  /** Zones actives = fond blanc 8 % + aria-expanded (spéc étape 5). */
+  private syncZones(): void {
+    const c = this.simCardEl;
+    if (!c) return;
+    const open = c.classList.contains('expanded');
+    const besoins = open && c.classList.contains('mode-besoins');
+    const file = open && c.classList.contains('mode-file');
+    this.zPortrait?.classList.toggle('active', besoins);
+    this.zFile?.classList.toggle('active', file);
+    this.zPortrait?.setAttribute('aria-expanded', String(besoins));
+    this.zFile?.setAttribute('aria-expanded', String(file));
+  }
+
+  /** Fermer le bloc (tap scène / glissement) + caméra qui redescend. */
   collapseCard(): void {
     const c = this.simCardEl;
     if (!c) return;
-    this.dockBody?.querySelector('.file-sheet')?.remove();
     const etait = c.classList.contains('expanded');
-    c.classList.remove('expanded', 'mode-liste', 'mode-profil');
+    this.fileSheet?.remove();
+    this.fileSheet = null;
+    c.classList.remove('expanded', 'mode-besoins', 'mode-file', 'mode-profil');
+    this.syncZones();
     if (etait) this.onPanelChange?.();
   }
 
   isPanelOpen(): boolean {
-    return (
-      !!this.fileSheet ||
-      !!this.actionPop ||
-      !!this.simCardEl?.classList.contains('expanded')
-    );
+    return !!this.actionPop || !!this.simCardEl?.classList.contains('expanded');
   }
 
   // ------------------------------------------------------- carte sociale (R1)
