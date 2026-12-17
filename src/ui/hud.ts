@@ -442,10 +442,10 @@ export class Hud {
       const placed = findPlaced(state.objects, sim.pending.objectId);
       const type = placed ? findObjectType(placed.typeId) : null;
       key = `pen:${sim.pending.objectId}:${sim.pending.actionId}`;
-      text = `${type?.label ?? 'Action'} — en route…`;
+      text = `${type?.label ?? 'Action'} — en route`;
     } else if (sim.path.length > 0) {
       key = 'walk';
-      text = 'Déplacement…';
+      text = 'Déplacement';
     } else {
       // Rien en cours : clé de signature seule — la pastille reste VIDE
       // (retour : aucun libellé d'inactivité).

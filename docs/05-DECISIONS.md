@@ -710,3 +710,29 @@ non rognés (`scrollWidth == clientWidth`), fiche intacte.
 (`_loin` ~160 s) sont remplacés pour ce type de retour par des sondes
 ciblées <60 s (1 geometry, 1 mesure, 1 capture) — protocole appliqué dès
 ce tour.
+
+## D56 — Noms d'actions trop longs : plus de rognage « … » dans la pastille
+**Date :** 2026-12-13 · **Statut :** appliqué (v57)
+
+**Retour joueur** (capture `IMG_6202` : « Télévision — en route… ») : le
+nom de l'action est **coupé dans la carte/pastille**. Deux causes :
+1. le « … » était **écrit dans la source** (`hud.ts` — états « en route »
+   et « Déplacement ») ;
+2. `.p-label` plafonné à `max-width:176px` + ellipsis (choix d'audit
+   antérieur « largeur limitée », contrevenant au retour joueur).
+
+**Correctif** (`src/ui/hud.ts` + `src/style/main.css`) :
+- suppression du « … » source (les2 libellés) ;
+- `.action-pill { max-width: calc(100vw - 168px) }` : la pastille prend
+  la place utile **sans jamais toucher à l'horloge** ;
+- `.action-pill.expanded .p-label` : `min(240px, 100vw−176px)`, retour à
+  la ligne **2 lignes max** (plus de rognage, wrapping propre).
+
+**Vérifications** (sonde `_libelle.mjs` ~25 s, feuille objet réelle) :
+- 430 : « Banc — en route » =134 px non rogné ; « Télévision — en route »
+  =171 px **entier**,1 ligne, `toucheHorloge:false` ;
+- 360 : les2 libellés **intégraux** sur2 lignes (hauteur30 px), pastille
+  à203 < horloge ;
+- captures `libelle-en-route.png`, `libelle-long.png` ; TS ✓ ; build ✓.
+Le recouvrement carte×pastille (D55) reste corrigé — les2 lectures du
+retour « noms coupés par les cartes » sont couvertes.
