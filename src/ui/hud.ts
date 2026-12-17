@@ -100,7 +100,6 @@ export class Hud {
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
-  private readonly traitsEl: HTMLElement;
   private readonly faceBtn: HTMLButtonElement;
   private readonly faceCount: HTMLElement;
   /** Dernier Sim focalisé : toute bascule rejoue le bloc Sim complet. */
@@ -109,6 +108,9 @@ export class Hud {
   private socialBackdrop: HTMLElement | null = null;
   private socialOpts: SocialCardOpts | null = null;
   private socialTab = 'amical';
+  /** Fiche profil EXTERNE (spéc étape6) : feuille hors du bloc. */
+  private profilCard: HTMLElement | null = null;
+  private profilBackdrop: HTMLElement | null = null;
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
@@ -310,16 +312,13 @@ export class Hud {
     this.faceBtn.append(this.faceEl, this.faceCount);
     this.faceBtn.addEventListener('click', (e) => {
       e.stopPropagation(); // le tap de la zone ne doit pas basculer la vue
+      // Spéc étape3 : visage = CHANGER de Sim (rétrogradation v60) ; le
+      // badge en coin garde la même action (« changer », resté visible).
       const st = this.lastState;
-      const badge = (e.target as HTMLElement).closest('.sim-count');
-      if (badge) {
-        if (!st || st.sims.length < 2) return;
-        const i = st.sims.findIndex((s) => s.id === st.focus);
-        const next = st.sims[(i + 1) % st.sims.length]!;
-        this.onSwitchSim?.(next.id);
-        return;
-      }
-      this.openMode('besoins');
+      if (!st || st.sims.length < 2) return;
+      const i = st.sims.findIndex((s) => s.id === st.focus);
+      const next = st.sims[(i + 1) % st.sims.length]!;
+      this.onSwitchSim?.(next.id);
     });
 
     // Nom + humeur + indice = 3 lignes ellipsis (spéc étape 3).
@@ -330,20 +329,13 @@ export class Hud {
     const moodLine = el('div', 'mood-line');
     this.emotionEl = el('span', 'mood-word', 'Bien');
     moodLine.append(this.emotionEl);
-    // Nom « Léa › » = fiche profil (tap dédié — spec étape 6 : feuille
-    // EXTERNE au bloc ; pour l'instant l'ancien mode interne reste).
+    // Nom « Léa › » = fiche profil EXTERNE (spéc étape6) : feuille
+    // indépendante au-dessus du bloc (jamais de mode interne).
     this.nameEl.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.setMode('profil');
-      simCard.classList.add('expanded');
-      this.onPanelChange?.();
+      this.showProfil();
     });
     titleBlock.append(this.nameEl, moodLine);
-    // Traits = vue PROFIL ouverte par le nom — retirés de la carte en
-    // étape 3 (la fiche externe les construit à la demande).
-    this.traitsEl = el('div', 'sim-traits');
-    const profilVue = el('div', 'profil-vue');
-    profilVue.append(this.traitsEl);
     // Indice replié (4b) : 3e ligne du bloc.
     this.hintEl = el('div', 'sim-hint', 'Tout va bien');
     titleBlock.append(this.hintEl);
@@ -363,7 +355,7 @@ export class Hud {
     this.autoRow.addEventListener('click', () => this.onAutonomyTap?.());
 
     blockRow.append(zPortrait, zFile);
-    dockClip.append(needsWrap, profilVue);
+    dockClip.append(needsWrap);
     simCard.append(this.grabEl, dockBody, blockRow);
     bottom.append(simCard);
     // Spéc étapes — haut : UNIQUEMENT horloge + recentrage (déjà conforme
@@ -399,7 +391,6 @@ export class Hud {
       this.lastEmotion = '';
       this.lastNeeds.clear();
       this.lastGrabState = '';
-      this.traitsEl.textContent = '';
     }
     const sim = state.sims.find((s) => s.id === state.focus) ?? state.sims[0];
 
@@ -424,7 +415,8 @@ export class Hud {
     const initial = sim.nom.charAt(0).toUpperCase();
     if (initial !== this.lastInitial) {
       this.lastInitial = initial;
-      this.nameEl.textContent = `${sim.nom} ›`;
+      // Nom + chevron « › » discret (--text-dim) — tap = fiche profil.
+      this.nameEl.innerHTML = `${sim.nom} <span class="name-chev">›</span>`;
     }
     if (sim.emotion !== this.lastEmotion) {
       this.lastEmotion = sim.emotion;
@@ -438,17 +430,8 @@ export class Hud {
     // Badge du foyer = nombre de Sims (mockup « 2 » = il y en a un autre).
     this.faceCount.textContent = state.sims.length > 1 ? `${state.sims.length}` : '';
     this.faceBtn.setAttribute('aria-label', `Changer de Sim (actuellement ${sim.nom})`);
-    if (this.traitsEl.textContent === '') {
-      // Garantie de place :3 traits maximum + « +N » (jamais de mesure,
-      // jamais de débordement —12 traits = « a, b, c +9 » ; le titre
-      // (info-bulle desktop) porte la liste complète).
-      const t = sim.traits;
-      this.traitsEl.textContent =
-        t.length > 3
-          ? `${t.slice(0, 3).map(traitLabel).join(', ')} +${t.length - 3}`
-          : t.map(traitLabel).join(', ');
-      this.traitsEl.title = t.map(traitLabel).join(', ');
-    }
+    // Les traits ne vivent plus dans la carte (spéc étape3) : la fiche
+    // profil externe (tap sur le nom) les construit à la demande.
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
     this.lastAutoTexte = autoTexte;
     if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
@@ -928,20 +911,21 @@ export class Hud {
     return out;
   }
 
-  /** Mode du corps du dock : besoins (défaut) | file | profil (interne,
-   *  remplacé par la fiche externe en étape 6). */
-  private setMode(m: 'besoins' | 'file' | 'profil'): void {
+  /** Mode du corps du dock : besoins (défaut) | file. La fiche profil
+   *  est EXTERNE au bloc (spéc étape6 — feuille dédiée). */
+  private setMode(m: 'besoins' | 'file'): void {
     const c = this.simCardEl;
     if (!c) return;
-    c.classList.remove('mode-besoins', 'mode-file', 'mode-profil');
+    c.classList.remove('mode-besoins', 'mode-file');
     c.classList.add(`mode-${m}`);
     this.syncZones();
   }
 
   /** Ouvrir une vue du bloc (déroulé + zone active + caméra). */
-  private openMode(m: 'besoins' | 'file' | 'profil'): void {
+  private openMode(m: 'besoins' | 'file'): void {
     const c = this.simCardEl;
     if (!c) return;
+    this.hideProfil(); // vues exclusives : le bloc chasse la fiche
     this.setMode(m);
     c.classList.add('expanded');
     this.syncZones();
@@ -978,9 +962,65 @@ export class Hud {
     const etait = c.classList.contains('expanded');
     this.fileSheet?.remove();
     this.fileSheet = null;
-    c.classList.remove('expanded', 'mode-besoins', 'mode-file', 'mode-profil');
+    c.classList.remove('expanded', 'mode-besoins', 'mode-file');
     this.syncZones();
     if (etait) this.onPanelChange?.();
+  }
+
+  // ------------------------------------------- fiche profil EXTERNE (6)
+
+  /** Tap sur le nom → feuille indépendante au-dessus du bloc (traits via
+   *  traitLabel, humeur en couleur). Si le bloc est déroulé, il se
+   *  referme d'abord (spéc étape6). Aucun timer : fermeture = tap à côté
+   *  ou sur la croix. */
+  showProfil(): void {
+    const st = this.lastState;
+    if (!st) return;
+    this.collapseCard();
+    const host = this.objectSheet.parentElement ?? document.body;
+    if (!this.profilBackdrop) {
+      this.profilBackdrop = el('div', 'profil-backdrop');
+      this.profilBackdrop.addEventListener('click', () => this.hideProfil());
+      host.append(this.profilBackdrop);
+    }
+    if (!this.profilCard) {
+      this.profilCard = el('div', 'profil-card');
+      host.append(this.profilCard);
+    }
+    const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
+    if (!sim) return;
+    const card = this.profilCard;
+    card.innerHTML = '';
+    const head = el('div', 'pf-head');
+    const face = el('span', 'pf-face');
+    face.innerHTML = faceSvg(sim.emotion);
+    face.style.setProperty('--face-color', EMOTION_COLORS[sim.emotion]);
+    const idb = el('div', 'pf-id');
+    idb.append(el('span', 'pf-nom', sim.nom));
+    const mood = el('span', 'pf-mood', EMOTION_LABELS[sim.emotion]);
+    mood.style.color = EMOTION_COLORS[sim.emotion];
+    idb.append(mood);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'pf-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.hideProfil());
+    head.append(face, idb, close);
+    card.append(head);
+    // Traits complets (traitLabel) — la carte n'en porte plus (étape3).
+    card.append(el('div', 'pf-traits', sim.traits.map(traitLabel).join(' · ')));
+  }
+
+  hideProfil(): void {
+    this.profilCard?.remove();
+    this.profilBackdrop?.remove();
+    this.profilCard = null;
+    this.profilBackdrop = null;
+  }
+
+  isProfilOpen(): boolean {
+    return !!this.profilCard;
   }
 
   isPanelOpen(): boolean {
