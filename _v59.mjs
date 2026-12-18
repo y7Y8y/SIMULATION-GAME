@@ -72,6 +72,22 @@ r.S5_traits = ((await page.locator('.pf-traits').innerText().catch(() => '')) ??
 await page.locator('.profil-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
 await page.waitForTimeout(400);
 r.S5_backdrop_ferme = (await page.locator('.profil-card').count()) === 0;
+// réouverture + fermeture par la croix de la fiche
+await page.locator('.sim-name').tap();
+await page.waitForTimeout(400);
+await page.locator('.pf-close').tap().catch(() => {});
+await page.waitForTimeout(350);
+r.S5_croix_ferme = (await page.locator('.profil-card').count()) === 0;
+// bloc déroulé + tap nom → le bloc se referme D'ABORD (spéc étape6)
+await page.locator('.z-portrait').tap();
+await page.waitForTimeout(450);
+await page.locator('.sim-name').tap();
+await page.waitForTimeout(450);
+r.S5_bloc_dabord =
+  (await page.locator('.profil-card').isVisible().catch(() => false)) &&
+  (await page.locator('.sim-card.expanded').count()) === 0;
+await page.locator('.profil-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
+await page.waitForTimeout(300);
 
 // 6 · badge = changer de Sim (2 sims au départ)
 const nom0 = await page.locator('.sim-name').innerText();
@@ -108,6 +124,7 @@ const ok =
   r.S3_ferme && r.S3_cam_down &&
   r.S4_visage_switch && r.S4_visage_n_ouvre_pas && r.S4_zone_besoins && r.S4_cam_up && r.S4_scene_replie &&
   r.S5_nom_fiche && r.S5_hors_bloc && r.S5_traits && r.S5_backdrop_ferme &&
+  r.S5_croix_ferme && r.S5_bloc_dabord &&
   r.S6_badge_switch === true &&
   r.S7_pills.cur === 38 &&
   (r.S7_pills.next === -1 || r.S7_pills.next === 30) &&
