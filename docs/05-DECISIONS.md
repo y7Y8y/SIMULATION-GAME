@@ -974,3 +974,39 @@ verts —1er run flaky timing, reconfirmé) ; **`_verify` PASS**
 (V1×430/390/360 `blocH:94`, V2, V3 `8/0 coupées`). Captures **390×844** :
 `disp-1-replie.png`, `disp-2-besoins.png`, `disp-3-file.png`,
 `disp-4-souhaits.png`.
+
+## D64 — R2-2 : boutique de récompenses (points → traits ou objets) — v62
+**Date :** 2026-12-13 · **Statut :** livré (1 commit, règles du bloc R2).
+
+**Ce qui existe maintenant** (roadmap §5, « Récompenses ») :
+- **Catalogue** `src/sim/rewards.ts` (données F3, noms à nous — F7) :
+  **3 objets** (Plante verte25 · Réverbère30 · Banc de jardin40 — typeIds
+  DÉJÀ dessinés, zéro nouveau mesh) + **2 traits récompense** (Esprit zen75,
+  Étoile montante75 — flag `reward: true` **exclus du tirage initial**,
+  humeurs permanentes bien+2 / confiant+2).
+- **Commande `buyReward`** (apply, atomique) : gardes points → possession →
+  emplacement (marchable centre+usage, libre hors empreinte) ; trait =
+  push + moodlet permanent ; objet = `state.objects` + **`nav` rebâtie**.
+  **Pas de nouvelle donnée sauvegardée** (traits/objets existent déjà) →
+  aucune migration nécessaire.
+- **Feuille boutique externe** (patron profil : backdrop + bloc refermé
+  d'abord) — entrée **« Boutique › »** dans l'en-tête du mode souhaits ;
+  lignes = glyphe + label + desc11 px + coût doré ; états **Acquis /** 
+  achetable / trop cher (`aria-disabled`); signature dans `Hud.update`
+  (points + traits + objets) = rafraîchissement à l'achat.
+- **`onBuyReward`** → GameApp applique + toast « … acheté · −N pts ».
+- **Fix tactile** : `.shop-card`/`.shop-backdrop` ajoutés à
+  `UI_SELECTOR` (camera.ts) — sans elles, le `preventDefault` au
+  touchstart **annulait le click des lignes DIV** (les `<button>`
+  passaient ; diagnostiqué par instrumentation d'événements : touchstart
+  reçu, click jamais synthétisé).
+
+**Vérifications** : TS ✓ ; **137/137** (nouveau `tests/rewards.test.ts` :
+catalogue, emplacements marchables/libres, traits jamais tirés, achat
+trait/objet/reprise/points insuffisants, roundtrip+nav — couvre
+`apply buyReward`) ; build ✓ ; **probe `_shop.mjs` → SHOP PASS**
+(feuille5 lignes, bloc refermé, plante achetable/zen inhibé, achat
+25→0 pts, toast, « Acquis », fermeture, pageerrors aucunes) ;
+**DISP PASS** (les4 captures de disposition toujours conformes avec le
+bouton en en-tête) ; **`_v59` PASS · `_tapfix` PASS · `_verify` PASS**
+(V1×3, V2, V3 `8/0`) ; capture `r2-2-boutique.png` (390×844).

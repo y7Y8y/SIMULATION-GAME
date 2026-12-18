@@ -18,6 +18,9 @@ export interface TraitDef {
   humeur?: { emotion: Emotion; intensity: number };
   /** Bonus d'intensité de moodlet sur ces actions (sa humeur monte +1). */
   moodBonus?: Record<string, number>;
+  /** true = trait RÉCOMPENSE (R2-2 boutique) : acheté en points de
+   *  satisfaction, jamais tiré à la création. */
+  reward?: boolean;
 }
 
 export const TRAITS: Record<string, TraitDef> = {
@@ -78,6 +81,20 @@ export const TRAITS: Record<string, TraitDef> = {
     seuil: { vessie: 65 },
     humeur: { emotion: 'tendu', intensity: 1 },
   },
+  // — Traits RÉCOMPENSE (R2-2 boutique) : jamais dans le tirage initial. —
+  zen: {
+    id: 'zen',
+    label: 'Esprit zen',
+    reward: true,
+    decay: { social: 0.9 },
+    humeur: { emotion: 'bien', intensity: 2 },
+  },
+  etoile: {
+    id: 'etoile',
+    label: 'Étoile montante',
+    reward: true,
+    humeur: { emotion: 'confiant', intensity: 2 },
+  },
 };
 
 export const TRAIT_IDS: readonly string[] = Object.keys(TRAITS);
@@ -89,7 +106,8 @@ export function traitLabel(id: string): string {
 /** Trois traits distincts, tirés de façon déterministe par la graine
  *  (le CAS du joueur viendra en M3). */
 export function pickTraits(seed: number): string[] {
-  const pool = [...TRAIT_IDS];
+  // Traits récompense (R2-2) exclus du tirage : ils s'achètent en boutique.
+  const pool = TRAIT_IDS.filter((id) => !TRAITS[id]?.reward);
   let s = (Math.abs(Math.trunc(seed)) * 9301 + 49297) % 233280;
   for (let i = pool.length - 1; i > 0; i--) {
     s = (s * 9301 + 49297) % 233280;

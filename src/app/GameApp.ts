@@ -11,6 +11,7 @@ import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
 import { SOCIAL_ACTIONS, getRelation, palier } from '../sim/relations';
+import { REWARDS } from '../sim/rewards';
 import { saveAutosave } from '../save/db';
 import { detectQuality } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
@@ -163,6 +164,24 @@ export class GameApp {
     };
     this.hud.onCenterSim = () => {
       this.cameraCtl.centerOnSim();
+      this.requestRender();
+    };
+    // R2-2 · boutique : l'achat passe par apply (toutes les gardes sont
+    // dedans), le toast confirme ; la feuille se rafraîchit via sa
+    // signature dans Hud.update.
+    this.hud.onBuyReward = (rewardId) => {
+      const sim = this.focusSim;
+      apply(this.state, { type: 'buyReward', simId: sim.id, rewardId });
+      const r = REWARDS.find((x) => x.id === rewardId);
+      if (r) {
+        this.showToast(
+          r.kind === 'trait'
+            ? `${r.label} débloqué · −${r.cout} pts`
+            : `${r.label} acheté · −${r.cout} pts`,
+          2600,
+        );
+      }
+      this.hud.update(this.state);
       this.requestRender();
     };
     this.hud.update(this.state);

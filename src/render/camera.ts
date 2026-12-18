@@ -393,8 +393,10 @@ export class OrbitCamera {
 // ces DIVs avaient leur click ANNULE par preventDefault au touchstart —
 // le joueur ne pouvait ni déplier la barre ni ouvrir la fiche au doigt
 // (retour 16/12 : « pourquoi +2 +3, on ne voit pas les tâches »).
+// + .shop-card/.shop-backdrop (R2-2 : lignes de la boutique = DIVs, leur
+// tap doit ouvrir l'achat et refermer la feuille au doigt).
 const UI_SELECTOR =
-  'button, a, input, textarea, select, .block-row, .object-sheet, .file-sheet, .sim-grab, .need-row, .social-backdrop, .profil-backdrop, .profil-card';
+  'button, a, input, textarea, select, .block-row, .object-sheet, .file-sheet, .sim-grab, .need-row, .social-backdrop, .profil-backdrop, .profil-card, .shop-backdrop, .shop-card';
 function isUiTarget(target: EventTarget | null): boolean {
   const el = target as Element | null | undefined;
   if (!el || typeof el.closest !== 'function') return false;

@@ -14,6 +14,7 @@ import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { GLYPHS, NEED_ICON } from './glyphs';
 import { EMOTION_COLORS, EMOTION_LABELS, faceSvg } from './emotionStyle';
 import { CATEGORIES, SOCIAL_ACTIONS, actionDebloquee } from '../sim/relations';
+import { REWARDS, rewardOwned } from '../sim/rewards';
 import type { Emotion } from '../sim/mood';
 
 /** Clé de signature dédiée à la ligne d'indice (4b) dans lastNeeds. */
@@ -127,6 +128,11 @@ export class Hud {
   /** Fiche profil EXTERNE (spéc étape6) : feuille hors du bloc. */
   private profilCard: HTMLElement | null = null;
   private profilBackdrop: HTMLElement | null = null;
+  /** R2-2 · boutique de récompenses (feuille externe, comme le profil). */
+  private boutiqueCard: HTMLElement | null = null;
+  private boutiqueBackdrop: HTMLElement | null = null;
+  private boutiqueSig = '';
+  private shopBtn!: HTMLButtonElement;
 
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
@@ -137,6 +143,8 @@ export class Hud {
   onPanelChange: (() => void) | null = null;
   /** Tap sur la ligne « Autonomie » : cycle basse → moyenne → haute. */
   onAutonomyTap: (() => void) | null = null;
+  /** R2-2 : achat demandé (GameApp applique `buyReward` + toast). */
+  onBuyReward: ((rewardId: string) => void) | null = null;
   /** Libellé courant (liste des actions — plus de toasts, spec). */
   currentActionText = '';
   /** Nom court de l'action courante (colonne de la feuille de liste). */
@@ -429,10 +437,17 @@ export class Hud {
     // sans forme de bouton) + total des points en en-tête.
     const wishesPane = el('div', 'wishes-pane');
     const wishesHead = el('div', 'wishes-head');
+    const ptsGroup = el('span', 'hp-pts');
     const headGlyph = el('span', 'pts-glyph');
     headGlyph.innerHTML = GLYPHS.etoile ?? '';
     this.wishHeadNum = el('b', '', '0');
-    wishesHead.append(headGlyph, this.wishHeadNum, el('span', '', ' points'));
+    ptsGroup.append(headGlyph, this.wishHeadNum, el('span', '', ' points'));
+    // R2-2 : entrée de la boutique (feuille externe, comme le profil).
+    this.shopBtn = el('button', 'shop-btn', 'Boutique ›');
+    this.shopBtn.type = 'button';
+    this.shopBtn.setAttribute('aria-label', 'Ouvrir la boutique de récompenses');
+    this.shopBtn.addEventListener('click', () => this.showBoutique());
+    wishesHead.append(ptsGroup, this.shopBtn);
     this.wishRowsEl = el('div', 'wish-rows');
     this.wishRowsEl.setAttribute('role', 'list');
     wishesPane.append(wishesHead, this.wishRowsEl);
@@ -575,6 +590,12 @@ export class Hud {
         row.append(g, el('span', 'wish-row-label', w.label));
         this.wishRowsEl.append(row);
       }
+    }
+
+    // R2-2 · boutique ouverte : rebuild SEULEMENT si la signature change
+    // (points, traits ou objets bougés — même pattern que la feuille file).
+    if (this.boutiqueCard && this.sigBoutique() !== this.boutiqueSig) {
+      this.renderBoutique();
     }
 
     this.renderActionLine(state);
@@ -1009,6 +1030,89 @@ export class Hud {
     this.profilBackdrop?.remove();
     this.profilCard = null;
     this.profilBackdrop = null;
+  }
+
+  // ------------------------------------------------- boutique (R2-2)
+
+  /** Signature de la feuille boutique (points + traits + objets du lot). */
+  private sigBoutique(): string {
+    const st = this.lastState;
+    if (!st) return '';
+    const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
+    if (!sim) return '';
+    return `${sim.satisfaction}|${sim.traits.join(',')}|${st.objects.length}`;
+  }
+
+  /** Ouvrir la boutique : le bloc se referme d'abord (règle des feuilles
+   *  externes), puis la feuille se pose au-dessus de la scène. */
+  showBoutique(): void {
+    const st = this.lastState;
+    if (!st) return;
+    this.collapseCard();
+    const host = this.objectSheet.parentElement ?? document.body;
+    if (!this.boutiqueBackdrop) {
+      this.boutiqueBackdrop = el('div', 'shop-backdrop');
+      this.boutiqueBackdrop.addEventListener('click', () => this.hideBoutique());
+      host.append(this.boutiqueBackdrop);
+    }
+    if (!this.boutiqueCard) {
+      this.boutiqueCard = el('div', 'shop-card');
+      host.append(this.boutiqueCard);
+    }
+    this.renderBoutique();
+  }
+
+  hideBoutique(): void {
+    this.boutiqueCard?.remove();
+    this.boutiqueBackdrop?.remove();
+    this.boutiqueCard = null;
+    this.boutiqueBackdrop = null;
+  }
+
+  /** Contenu : en-tête (titre + points + ✕) + une ligne par récompense —
+   *  acquise (« Acquis »), achetable (coût doré), ou trop chère (inactif). */
+  private renderBoutique(): void {
+    const st = this.lastState;
+    const card = this.boutiqueCard;
+    if (!st || !card) return;
+    this.boutiqueSig = this.sigBoutique();
+    const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
+    if (!sim) return;
+    card.innerHTML = '';
+    const head = el('div', 'sh-head');
+    head.append(el('span', 'sh-title', 'Boutique'));
+    const pts = el('span', 'sh-pts');
+    const g = el('span', 'pts-glyph');
+    g.innerHTML = GLYPHS.etoile ?? '';
+    pts.append(g, el('b', '', String(sim.satisfaction)));
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'sh-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.hideBoutique());
+    head.append(pts, close);
+    card.append(head);
+    const list = el('div', 'sh-list');
+    list.setAttribute('role', 'list');
+    for (const r of REWARDS) {
+      const owned = rewardOwned(r, sim.traits, st.objects);
+      const ok = !owned && sim.satisfaction >= r.cout;
+      const row = el('div', 'sh-row');
+      row.setAttribute('role', 'button');
+      row.setAttribute('aria-disabled', String(!ok));
+      row.setAttribute('aria-label', `${r.label} — ${r.desc} — ${owned ? 'acquis' : `${r.cout} points`}`);
+      const gl = el('span', 'sh-glyph');
+      gl.innerHTML = GLYPHS[r.icon] ?? '';
+      const txt = el('div', 'sh-text');
+      txt.append(el('span', 'sh-label', r.label), el('span', 'sh-desc', r.desc));
+      const cost = el('span', 'sh-cost', owned ? 'Acquis' : `${r.cout} pts`);
+      if (!owned && !ok) cost.classList.add('dim');
+      row.append(gl, txt, cost);
+      if (ok) row.addEventListener('click', () => this.onBuyReward?.(r.id));
+      list.append(row);
+    }
+    card.append(list);
   }
 
   isProfilOpen(): boolean {

@@ -571,6 +571,162 @@ body {
   white-space: nowrap;
 }
 
+/* R2-2 · en-tête souhaits : total à gauche, entrée « Boutique » à droite. */
+.wishes-head {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.hp-pts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shop-btn {
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffd76a;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shop-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* R2-2 · feuille boutique (externe — même patron que la fiche profil). */
+.shop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto; /* #hud est pe:none : les enfants le réactivent */
+}
+
+.shop-card {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 130px;
+  z-index: 59;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: grid;
+  gap: 10px;
+}
+
+.sh-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sh-title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sh-pts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd76a;
+}
+
+.sh-pts .pts-glyph svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sh-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 15px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.sh-list {
+  display: grid;
+  gap: 8px;
+}
+
+.sh-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+
+.sh-row[aria-disabled='false'] {
+  cursor: pointer;
+}
+
+.sh-row[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+.sh-glyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-dim);
+}
+
+.sh-glyph svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sh-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.sh-label {
+  font-size: 15px;
+}
+
+.sh-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sh-cost {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd76a;
+}
+
+.sh-cost.dim {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
 /* Bulle de valeur au tap : « Faim ·30 % » pendant2 s. */
 .need-bubble {
   position: absolute;
