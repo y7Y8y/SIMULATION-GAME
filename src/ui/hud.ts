@@ -1038,6 +1038,24 @@ export class Hud {
     return !!this.actionPop || !!this.simCardEl?.classList.contains('expanded');
   }
 
+  /** Hauteur OUVERTE du bloc (px) — mesurée sur le contenu naturel du
+   *  clip (scrollHeight, même à0fr) + rangée fixe + poignée/paddings.
+   *  Sert au décalage caméra (spéc étape7 : ~la moitié de cette hauteur). */
+  blockOpenHeight(): number {
+    const clip = this.dockClip;
+    const row = this.simCardEl?.querySelector('.block-row');
+    if (!clip || !row) return 0;
+    const content = clip.scrollHeight;
+    return Math.round(content + row.getBoundingClientRect().height + 28);
+  }
+
+  /** Décalage caméra demandé (px) :0 replié, ~½ hauteur ouverte ouvert. */
+  blockLift(): number {
+    const c = this.simCardEl;
+    if (!c?.classList.contains('expanded')) return 0;
+    return Math.round(this.blockOpenHeight() / 2);
+  }
+
   /** Tap sur la scène avec le bloc déroulé : fermer SEULEMENT (spéc
    *  étape5 — l'événement n'est jamais transmis : ni déplacement, ni
    *  ouverture d'objet). true = le tap a été consommé par la fermeture. */

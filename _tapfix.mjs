@@ -152,7 +152,7 @@ for (let i = 0; i < 3 && (await page.locator('.sim-card.expanded').count()) > 0;
 L('· T5 état:', JSON.stringify({
   carte: await page.locator('.social-card').count(),
   backdrop: await page.locator('.social-backdrop').count(),
-  sceneUp: await page.locator('#game-canvas.scene-up').count(),
+  viewLift: await page.evaluate(() => document.getElementById('game-canvas')?.dataset.viewLift ?? '?'),
   ficheExp: await page.locator('.sim-card.expanded').count(),
   feuille: await page.locator('.object-sheet:not([hidden])').count(),
   pop: await page.locator('.action-pop').count(),

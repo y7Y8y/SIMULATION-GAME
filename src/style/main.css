@@ -1190,13 +1190,8 @@ body {
 .action-pop .ap-btn:active {
   background: rgba(255, 255, 255, 0.14);
 }
-/* ——— Caméra : la maison remonte pendant qu'un bloc est ouvert ————— */
-#game-canvas {
-  transition: transform 0.45s ease;
-}
-#game-canvas.scene-up {
-  transform: translateY(-13vh);
-}
+/* ——— Caméra : le décalage du bloc est porté par OrbitCamera
+   (setViewOffset après lissage, spé étape7) — plus de transform CSS. */
 
 /* ——— Feuille de liste (mockup v59) ————————————————————————————————
    Pleine largeur au-dessus de la fiche : TOUTES les actions, ✕ grise

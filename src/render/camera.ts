@@ -33,6 +33,11 @@ export class OrbitCamera {
   private hasFocus = false;
   /** Suivi actif — coupé dès que le joueur déplace la vue à la main. */
   followSim = false;
+  /** Décalage vertical de la vue (px, spé étapes) : lissé dans update(),
+   *  appliqué dans apply() via camera.setViewOffset — le raycast et les
+   *  projections (carte sociale) suivent via la matrice inversée. */
+  private viewLift = 0;
+  private viewLiftTarget = 0;
 
   /** Clic simple (sans glisser) → coordonnées NDC [-1,1]. */
   private tapInfo: { x: number; y: number; t: number } | null = null;
@@ -85,6 +90,11 @@ export class OrbitCamera {
 
   /** Recentrer sur le Sim (bouton 🎯 ou tap sur le Sim) : la caméra revient
    *  à lui et tourne/zoome autour, jusqu'à ce que le joueur prenne la main. */
+  /** Demande un décalage vertical (0 = neutre). Appelé par le HUD. */
+  setViewLift(px: number): void {
+    this.viewLiftTarget = px;
+  }
+
   centerOnSim(): void {
     this.followSim = true;
   }
@@ -327,6 +337,15 @@ export class OrbitCamera {
       this.apply();
       this.emit();
     }
+    // Lissage du décalage vertical (~250 ms) AVANT l'application finale
+    // (spéc étape7 : caméra remonte après le lissage de update()).
+    if (Math.abs(this.viewLift - this.viewLiftTarget) > 0.5) {
+      this.viewLift += (this.viewLiftTarget - this.viewLift) * Math.min(1, dtSeconds * 8);
+      moving = true;
+    } else if (this.viewLift !== this.viewLiftTarget) {
+      this.viewLift = this.viewLiftTarget;
+      moving = true;
+    }
     // Réapplique CHAQUE frame : toute mutation de la cible (pan au doigt,
     // suivi…) doit être visible quelle que soit la voie qui l'a faite.
     this.apply();
@@ -341,6 +360,17 @@ export class OrbitCamera {
       this.target.z + this.distance * sinP * Math.sin(this.azimuth),
     );
     this.camera.lookAt(this.target);
+    // Décalage vertical (bloc déroulé) : recadrage de la fenêtre de
+    // rendu — la scène remonte, tout le reste (raycast, projections)
+    // suit automatiquement via projectionMatrixInverse. Chemin neutre
+    // sans lift = aucune mesure (les tests unitaires n'ont ni window).
+    if (this.viewLift > 0.5) {
+      const w = this.dom.clientWidth || 1;
+      const h = this.dom.clientHeight || 1;
+      this.camera.setViewOffset(w, h, 0, Math.round(this.viewLift), w, h);
+    } else if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+    }
   }
 
   dispose(): void {

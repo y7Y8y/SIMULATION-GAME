@@ -174,8 +174,15 @@ export class GameApp {
   /** Tap sur la scène : objet interactif → feuille d'actions ; sol → déplacement. */
   /** La scène remonte pendant qu'un bloc est ouvert, revient à la fermeture. */
   private syncScenePan(): void {
+    // Spéc étape7 : plus de transform CSS — la caméra se décale via
+    // OrbitCamera.setViewLift (setViewOffset après lissage de update()).
     const canvas = document.getElementById('game-canvas');
-    if (canvas) canvas.classList.toggle('scene-up', this.hud.isPanelOpen());
+    const lift = this.hud.blockLift();
+    if (canvas) {
+      canvas.classList.remove('scene-up'); // nettoyage d'un résidu
+      canvas.dataset.viewLift = String(lift); // traçable côté QA
+    }
+    this.cameraCtl.setViewLift(lift);
   }
 
   private handleTap(nx: number, ny: number): void {

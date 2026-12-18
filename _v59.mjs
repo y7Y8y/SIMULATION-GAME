@@ -28,7 +28,7 @@ await page.locator('.z-file').tap();
 await page.waitForTimeout(600);
 r.S1_feuille = await page.locator('.file-sheet').isVisible().catch(() => false);
 r.S1_lignes = await page.locator('.file-sheet .fs-ligne').count();
-r.S1_cam_up = await page.locator('#game-canvas.scene-up').count() === 1;
+r.S1_cam_up = (await page.evaluate(() => Number(document.getElementById('game-canvas')?.dataset.viewLift ?? 0))) > 0;
 r.S1_zone_active = await page.locator('.z-file.active').count() === 1;
 
 // 2 · ✕ grise retire (la feuille reste ouverte, rebuilt)
@@ -45,7 +45,7 @@ r.S2_feuille_reste = n1 > 0 ? sheet1 === 1 : sheet1 === 0;
 await page.touchscreen.tap(30, 140);
 await page.waitForTimeout(700);
 r.S3_ferme = (await page.locator('.file-sheet').count()) === 0;
-r.S3_cam_down = (await page.locator('#game-canvas.scene-up').count()) === 0;
+r.S3_cam_down = (await page.evaluate(() => Number(document.getElementById('game-canvas')?.dataset.viewLift ?? 0))) === 0;
 
 // 4 · visage = CHANGER de Sim (rétrogradation v60) — n'ouvre RIEN ;
 //     la zone portrait ouvre les besoins, la scène referme.
@@ -58,7 +58,7 @@ r.S4_visage_n_ouvre_pas = (await page.locator('.sim-card.expanded').count()) ===
 await page.locator('.z-portrait').tap();
 await page.waitForTimeout(500);
 r.S4_zone_besoins = (await page.locator('.sim-card.expanded.mode-besoins').count()) === 1;
-r.S4_cam_up = await page.locator('#game-canvas.scene-up').count() === 1;
+r.S4_cam_up = (await page.evaluate(() => Number(document.getElementById('game-canvas')?.dataset.viewLift ?? 0))) > 0;
 await page.touchscreen.tap(30, 140);
 await page.waitForTimeout(600);
 r.S4_scene_replie = (await page.locator('.sim-card.expanded').count()) === 0;
