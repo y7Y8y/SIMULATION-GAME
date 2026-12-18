@@ -122,6 +122,8 @@ export class Hud {
   private socialBackdrop: HTMLElement | null = null;
   private socialOpts: SocialCardOpts | null = null;
   private socialTab = 'amical';
+  /** Dernier point d'appui (voir garde du tap « nom »). */
+  private lastPointer: { x: number; y: number } | null = null;
   /** Fiche profil EXTERNE (spéc étape6) : feuille hors du bloc. */
   private profilCard: HTMLElement | null = null;
   private profilBackdrop: HTMLElement | null = null;
@@ -140,8 +142,10 @@ export class Hud {
   onQueuedTap: ((libelle: string) => void) | null = null;
   /** Tap sur la ligne « Autonomie » : cycle basse → moyenne → haute. */
   onAutonomyTap: (() => void) | null = null;
-  /** Libellé courant (toast au tap sur le cercle). */
+  /** Libellé courant (liste des actions — plus de toasts, spec). */
   currentActionText = '';
+  /** Nom court de l'action courante (colonne de la feuille de liste). */
+  currentCourt = '';
   /** Popup simple d'info d'action (retour « clique sur l'icône »). */
   private actionPop: HTMLElement | null = null;
   /** Dernier texte d'autonomie affiché (popup du fond de pastille). */
@@ -191,6 +195,16 @@ export class Hud {
     root.innerHTML = '';
     this.root = root;
 
+    // Dernier point d'appui : Chromium agrandit les zones de texte au
+    // toucher (un appui sur l'humeur déclenche le nom). On compare le
+    // point RÉEL à la boîte du nom avant d'ouvrir la fiche profil.
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        this.lastPointer = { x: e.clientX, y: e.clientY };
+      },
+      true,
+    );
     // La carte sociale doit rester DANS l'écran : re-clamp à chaque
     // redimensionnement (barre d'adresse qui rétrécit, rotation…).
     window.addEventListener('resize', () => this.clampSocialCard());
@@ -241,6 +255,14 @@ export class Hud {
     let swipeY: number | null = null;
     this.grabEl.addEventListener('pointerdown', (e) => {
       swipeY = e.clientY;
+      // Capture explicite : sans elle, un glissement souris quitte la
+      // poignée (4 px) et les pointermove ne lui arrivent plus (le doigt
+      // a une capture implicite, la souris non).
+      try {
+        this.grabEl.setPointerCapture(e.pointerId);
+      } catch {
+        /* capture indisponible : le glissement reste utilisable au doigt */
+      }
     });
     this.grabEl.addEventListener('pointermove', (e) => {
       if (swipeY === null) return;
@@ -314,7 +336,17 @@ export class Hud {
     zFile.setAttribute('aria-expanded', 'false');
     this.zFile = zFile;
     zPortrait.addEventListener('click', () => this.toggleMode('besoins'));
-    zFile.addEventListener('click', () => this.toggleMode('file'));
+    // Zone file : tap dans le vide = ouvrir la liste, ou refermer si la
+    // zone est déjà active (spéc étape5). Un tap venu des pastilles/+N
+    // (bulle) ouvre TOUJOURS — jamais il ne referme ce qu'il vient d'ouvrir.
+    zFile.addEventListener('click', (e) => {
+      const dansStrip = !!(e.target as HTMLElement).closest('.action-strip');
+      const c = this.simCardEl;
+      const meme = c?.classList.contains('expanded') && c?.classList.contains('mode-file');
+      if (dansStrip) this.showFileSheet();
+      else if (meme) this.collapseCard();
+      else this.showFileSheet();
+    });
 
     // Visage52 + badge « N » (spéc étape 3 : tap = CHANGER de Sim).
     this.faceBtn = document.createElement('button');
@@ -346,6 +378,14 @@ export class Hud {
     // Nom « Léa › » = fiche profil EXTERNE (spéc étape6) : feuille
     // indépendante au-dessus du bloc (jamais de mode interne).
     this.nameEl.addEventListener('click', (e) => {
+      // Garde tactile : si l'appui RÉEL était hors de la boîte du nom
+      // (agrandissement de zone de texte par Chromium), on laisse faire
+      // la bulle → la zone portrait ouvre les besoins.
+      const p = this.lastPointer;
+      if (p) {
+        const hit = document.elementFromPoint(p.x, p.y);
+        if (hit && !hit.closest('.sim-name')) return;
+      }
       e.stopPropagation();
       this.showProfil();
     });
@@ -531,7 +571,7 @@ export class Hud {
     }
     this.actionLine.hidden = false;
 
-    type Item = { glyph: string; titre: string; court: string; ring: number | null };
+    type Item = { glyph: string; titre: string; court: string; ring: number | null; kind: string };
     const items: Item[] = [];
 
     // —1re pastille : l'action en cours (objet en cours → en route →
@@ -551,8 +591,10 @@ export class Hud {
           : `${type?.label ?? 'Action'} — en route`,
         court: courtLabel(action?.label ?? type?.label ?? 'Action'),
         ring: enCours && sim.current ? 1 - sim.current.remaining / sim.current.total : null,
+        kind: 'obj',
       });
       this.currentActionText = items[0]!.titre;
+      this.currentCourt = items[0]!.court;
       this.currentGlyphHtml = items[0]!.glyph;
     } else if (walking) {
       items.push({
@@ -560,8 +602,10 @@ export class Hud {
         titre: 'Déplacement',
         court: 'Déplacement',
         ring: null,
+        kind: 'walk',
       });
       this.currentActionText = 'Déplacement';
+      this.currentCourt = 'Déplacement';
       this.currentGlyphHtml = items[0]!.glyph;
     } else if (sim.social) {
       const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
@@ -572,17 +616,20 @@ export class Hud {
         titre,
         court: titre,
         ring: sim.social.total > 0 ? 1 - sim.social.remaining / sim.social.total : null,
+        kind: 'soc',
       });
       this.currentActionText = '';
+      this.currentCourt = '';
       this.currentGlyphHtml = items[0]!.glyph;
     } else {
       this.currentActionText = '';
+      this.currentCourt = '';
       this.currentGlyphHtml = '';
     }
 
     // — file : les prochaines actions (noms courts : spec étape4).
     for (const d of this.queueDescs(state)) {
-      items.push({ glyph: d.glyph, titre: d.titre, court: d.court, ring: null });
+      items.push({ glyph: d.glyph, titre: d.titre, court: d.court, ring: null, kind: 'queue' });
     }
 
     // — clé de signature (spéc : les toasts « en cours » ont disparu ;
@@ -610,6 +657,7 @@ export class Hud {
 
     const pill = (item: Item, cur: boolean): HTMLElement => {
       const wrap = el('div', cur ? 'qz-cur' : 'qz-next');
+      wrap.dataset.kind = item.kind;
       const b = el('div', 'qz-pill');
       if (item.ring !== null) {
         const ring = el('span', 'p-ring');
@@ -727,15 +775,18 @@ export class Hud {
    * vers le bas pour fermer. Jamais d'auto-fermeture (retour). */
   showFileSheet(): void {
     const st = this.lastState;
-    if (!this.dockBody) return;
+    if (!this.dockClip) return;
     this.hideActionPop();
-    this.hideFileSheet();
+    // Rebuild sur place : pas de collapse intermédiaire (la caméra ne
+    // doit pas redescendre/remonter à chaque refresh de contenu).
+    this.fileSheet?.remove();
+    this.fileSheet = null;
     if (!st) return;
     const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
     if (!sim) return;
     const lignes: { titre: string; glyph: string; enCours: boolean; onX: () => void }[] = [];
     // Conversation ACTIVE (ni sim.current ni la file) : sa propre ligne,
-    // ✕ = cancelSocial (l'ancienne ✕ de la capsule de la barre).
+    // ✕ = cancelSocial.
     if (sim.social) {
       const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
       const autre = st.sims.find((x) => x.id === sim.social!.autreId);
@@ -748,7 +799,8 @@ export class Hud {
     }
     if (this.currentActionText) {
       lignes.push({
-        titre: this.currentActionText,
+        // Nom court en colonne (spéc étape4/5).
+        titre: this.currentCourt || this.currentActionText,
         glyph: this.currentGlyphHtml,
         enCours: true,
         onX: () => this.onCancelCurrent?.(),
@@ -756,17 +808,32 @@ export class Hud {
     }
     const descs = this.queueDescs(st);
     for (const d of descs) lignes.push({ titre: d.court, glyph: d.glyph, enCours: false, onX: d.onX });
-    if (lignes.length === 0) return;
 
-    const host = this.dockClip ?? this.dockBody;
+    const host = this.dockClip;
     const sheet = el('div', 'file-sheet');
-    const poignee = el('div', 'fs-poignee');
-    poignee.setAttribute('aria-label', 'Fermer la liste');
-    sheet.append(poignee);
+    let firstRingDone = false;
     for (const l of lignes) {
       const row = el('div', 'fs-ligne');
       const disc = el('span', 'fs-disc');
       disc.innerHTML = l.glyph;
+      //1re ligne « en cours » = anneau de progression (spéc étape5).
+      if (l.enCours && !firstRingDone) {
+        firstRingDone = true;
+        const ring = el('span', 'p-ring');
+        ring.innerHTML = RING_SVG;
+        const refNow = sim.current;
+        const socialRing = !refNow && !sim.pending && sim.path.length === 0 && sim.social;
+        const prog = refNow
+          ? 1 - refNow.remaining / refNow.total
+          : socialRing
+            ? 1 - sim.social!.remaining / sim.social!.total
+            : null;
+        if (prog !== null) {
+          const fill = ring.querySelector<SVGElement>('.ring-fill');
+          if (fill) fill.style.strokeDashoffset = String(RING_C * (1 - prog));
+        }
+        disc.append(ring);
+      }
       row.append(disc);
       row.append(el('span', 'fs-lib', l.titre));
       if (l.enCours) row.append(el('span', 'fs-cours', 'en cours'));
@@ -782,20 +849,9 @@ export class Hud {
       row.append(xb);
       sheet.append(row);
     }
-    // Glissement vers le bas sur la poignée = fermer.
-    let startY: number | null = null;
-    poignee.addEventListener('pointerdown', (e) => {
-      startY = e.clientY;
-      poignee.setPointerCapture(e.pointerId);
-    });
-    poignee.addEventListener('pointermove', (e) => {
-      if (startY !== null && e.clientY - startY > 48) {
-        startY = null;
-        this.hideFileSheet();
-      }
-    });
-    poignee.addEventListener('pointerup', () => (startY = null));
-    poignee.addEventListener('pointercancel', () => (startY = null));
+    // Dernière ligne du mode file = « Autonomie · niveau » (spéc
+    // étape5) : tap = cycle basse → moyenne → haute, directement.
+    sheet.append(this.autoRow);
     host.append(sheet);
     this.fileSheet = sheet;
     this.fileSheetSig = this.sigFeuille();
@@ -982,6 +1038,18 @@ export class Hud {
     return !!this.actionPop || !!this.simCardEl?.classList.contains('expanded');
   }
 
+  /** Tap sur la scène avec le bloc déroulé : fermer SEULEMENT (spéc
+   *  étape5 — l'événement n'est jamais transmis : ni déplacement, ni
+   *  ouverture d'objet). true = le tap a été consommé par la fermeture. */
+  closeBlockIfOpen(): boolean {
+    const c = this.simCardEl;
+    if (c?.classList.contains('expanded')) {
+      this.collapseCard();
+      return true;
+    }
+    return false;
+  }
+
   // ------------------------------------------------------- carte sociale (R1)
 
   /** Petite carte ancrée au Sim : visage, barres lisibles, onglets par
@@ -1146,6 +1214,8 @@ export class Hud {
   // ------------------------------------------------------- feuille objet
 
   showObjectSheet(name: string, actions: ActionChoice[], onPick: (actionId: string) => void): void {
+    // Spéc étape5 : ouverture de la feuille d'objet = le bloc se referme.
+    this.collapseCard();
     this.objectSheetName.textContent = name;
     this.objectSheetList.innerHTML = '';
     for (const action of actions) {

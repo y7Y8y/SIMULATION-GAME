@@ -14,9 +14,37 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
 await page.waitForTimeout(1600);
 const r = {};
-const auto0 = (await page.locator('.p-auto .p-disc').getAttribute('aria-label').catch(() => '')) ?? '';
+// Autonomie : lue sur la LIGNE du mode file (spéc étape5 — plus de
+// glyphe dans la zone repliée). On ouvre la liste une fois pour lire.
+const lireAuto = async (pg) => {
+  await pg.locator('.z-file').tap().catch(() => {});
+  await pg.waitForTimeout(350);
+  const t = ((await pg.locator('.auto-row').innerText().catch(() => '')) ?? '').trim();
+  await pg.locator('.sim-grab').dragTo
+    ? null
+    : null;
+  // fermer : glissement sur la poignée (capture) + repli tap scène
+  const h = await pg.locator('.sim-grab').boundingBox();
+  if (h) {
+    await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await pg.mouse.down();
+    await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + 70, { steps: 5 });
+    await pg.mouse.up();
+    await pg.waitForTimeout(320);
+  }
+  if ((await pg.locator('.file-sheet').count()) > 0) {
+    await pg.touchscreen.tap(30, 140); // repli : tap scène = fermer
+    await pg.waitForTimeout(300);
+  }
+  return t;
+};
+const auto0 = await lireAuto(page);
 const nom0 = (await page.locator('.sim-name').innerText().catch(() => '')) ?? '';
 L('· état initial:', JSON.stringify({ auto0, nom0 }));
+L('· apres lireAuto:', JSON.stringify(await page.evaluate(() => ({
+  feuille: document.querySelectorAll('.file-sheet').length,
+  exp: document.querySelector('.sim-card')?.className,
+}))));
 
 // file de 2 pour avoir un +N
 await page.screenshot({ path: `${OUT}/_loc.png` });
@@ -29,13 +57,16 @@ for (let i = 0; i < 4; i++) {
     await page.mouse.click(box.x + box.width * loc.purple[0], box.y + box.height * loc.purple[1]);
     await page.waitForTimeout(300);
   }
+  const vis = await page.locator('.social-card').isVisible().catch(() => false);
   const b = page.locator('.social-card button.sc-action:not(.locked)', { hasText: 'Discuter' });
-  if ((await b.count()) > 0) await b.first().click();
+  const bc = await b.count();
+  if (bc > 0) await b.first().click();
+  L('· pick', i, JSON.stringify({ vis, bc }));
   await page.waitForTimeout(320);
 }
 L('· état file:', JSON.stringify(await page.evaluate(() => ({
   more: document.querySelector('.q-more')?.textContent ?? null,
-  caps: document.querySelectorAll('.action-strip .p-queue').length,
+  caps: document.querySelectorAll('.action-strip .qz-next').length,
 }))));
 if (await page.locator('.social-card').isVisible().catch(() => false)) { await page.locator('.sc-close').click().catch(() => {}); }
 await page.waitForTimeout(2600); // toast expiré
@@ -46,48 +77,58 @@ await page.locator('.q-more').tap();
 await page.waitForTimeout(400);
 r.T1_tap_plusN_popup = await page.locator('.file-sheet').isVisible().catch(() => false);
 r.T1_items = await page.locator('.file-sheet .fs-ligne').count();
-r.T1_sans_depliage = (await page.locator('.action-pill.expanded').count()) === 0;
+r.T1_sans_depliage =
+  (await page.locator('.sim-card.mode-file.expanded').count()) === 1 &&
+  (await page.locator('.sim-card.mode-besoins').count()) === 0;
 // Fermeture = tap sur la scène (retour) : coin haut, hors Sims.
 await page.touchscreen.tap(30, 140);
 await page.waitForTimeout(350);
 r.T1_ferme_scene = (await page.locator('.file-sheet').count()) === 0;
 await page.locator('.sheet-close').tap().catch(() => {});
 
-// T2 : tap tactile sur le glyphe Autonomie → popup autonomie
+// T2 : ligne « Autonomie · niveau » en DERNIÈRE position du mode file —
+// tap = cycle direct (spéc étape5 : plus de popup).
 await page.waitForTimeout(150);
-await page.locator('.p-auto').tap();
-await page.waitForTimeout(350);
-r.T2_popup_autonomie = await page
-  .locator('.action-pop .ap-titre')
-  .innerText()
-  .then((t) => t.includes('Autonomie'))
-  .catch(() => false);
-// tap sur le corps de la popup = changer le niveau (aucun bouton Annuler)
-await page.locator('.action-pop .ap-titre').tap().catch(() => {});
+await page.locator('.z-file').tap();
+await page.waitForTimeout(400);
+r.T2_liste_ouverte = await page.locator('.file-sheet').isVisible().catch(() => false);
+r.T2_derniere_ligne = await page.evaluate(() => {
+  const sheet = document.querySelector('.file-sheet');
+  return !!sheet && sheet.lastElementChild?.classList.contains('auto-row');
+});
+const tAuto = ((await page.locator('.auto-row').innerText().catch(() => '')) ?? '').trim();
+await page.locator('.auto-row').tap().catch(() => {});
+await page.waitForTimeout(300);
+const tAuto2 = ((await page.locator('.auto-row').innerText().catch(() => '')) ?? '').trim();
+r.T2_popup_autonomie = r.T2_liste_ouverte && r.T2_derniere_ligne && tAuto2 !== tAuto && tAuto2.includes('Autonomie');
+// tap dans la liste (hors ligne autonomie) = rien ne casse, pas de popup
+await page.locator('.file-sheet').tap({ position: { x: 10, y: 10 } }).catch(() => {});
 await page.waitForTimeout(300);
 r.T2_corps_change = (await page.locator('.action-pop').count()) === 0;
-// RESTAURATION :2 cycles pour revenir au niveau initial (mod3) — sans
-// ça, l'autonomie haute fait dériver les Sims hors champ (T5/T6).
-for (let i = 0; i < 2; i++) {
-  await page.locator('.p-auto').tap().catch(() => {});
-  await page.waitForTimeout(300);
-  await page.locator('.action-pop .ap-titre').tap().catch(() => {});
-  await page.waitForTimeout(300);
-}
-// VÉRIFICATION réelle : l'étiquette doit être revenue à l'initiale (mod3).
-let lbl = (await page.locator('.p-auto .p-disc').getAttribute('aria-label').catch(() => '')) ?? '';
+// RESTAURATION : cycles jusqu'au niveau initial (mod3) — sans ça,
+// l'autonomie haute fait dériver les Sims hors champ (T5/T6).
+let lbl = tAuto2;
 for (let g = 0; g < 3 && lbl !== auto0; g++) {
-  await page.locator('.p-auto').tap().catch(() => {});
+  await page.locator('.auto-row').tap().catch(() => {});
   await page.waitForTimeout(300);
-  await page.locator('.action-pop .ap-titre').tap().catch(() => {});
-  await page.waitForTimeout(300);
-  lbl = (await page.locator('.p-auto .p-disc').getAttribute('aria-label').catch(() => '')) ?? '';
+  lbl = ((await page.locator('.auto-row').innerText().catch(() => '')) ?? '').trim();
 }
 L('· autonomie restauree:', JSON.stringify({ auto0, apres: lbl }));
-r.T2_niveau_restored = lbl === auto0 && (await page.locator('.action-pop').count()) === 0;
-await page.locator('.action-pop .ap-btn', { hasText: 'Fermer' }).tap().catch(() => {});
+r.T2_niveau_restored = lbl === auto0;
+await page.locator('.file-sheet').tap({ position: { x: 10, y: 10 } }).catch(() => {});
 await page.waitForTimeout(250);
-r.T2_ferme = (await page.locator('.action-pop').count()) === 0 || r.T2_corps_change;
+// Fermer la liste (glissement poignée) avant T3.
+{
+  const h = await page.locator('.sim-grab').boundingBox();
+  if (h) {
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + 70, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+  }
+}
+r.T2_ferme = (await page.locator('.file-sheet').count()) === 0;
 
 // T3 : tap tactile sur la poignée → fiche dépliée
 await page.locator('.sim-grab').tap();

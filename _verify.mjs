@@ -46,36 +46,47 @@ const ouvrirCarte = async (page) => {
 };
 
 const fileReelle = (page) => page.evaluate(() => {
-  const caps = document.querySelectorAll('.action-strip .p-queue').length;
+  // Zone file repliée : pastilles suivantes + « +N » = longueur de file ;
+  // la pastille courante (qz-cur) n'en fait pas partie.
+  const nexts = document.querySelectorAll('.action-strip .qz-next').length;
   const more = document.querySelector('.action-strip .q-more');
-  const n = caps + (more ? parseInt((more.textContent || '0').replace('+', ''), 10) || 0 : 0);
-  const chip = document.querySelectorAll('.action-strip .p-social').length;
-  return { n, caps, more: more?.textContent ?? null, chip };
+  const moreN = more ? parseInt((more.textContent || '0').replace('+', ''), 10) || 0 : 0;
+  const n = nexts + moreN;
+  const cur = document.querySelector('.action-strip .qz-cur');
+  const chip = cur?.dataset?.kind === 'soc' ? 1 : 0;
+  return { n, caps: nexts, more: more?.textContent ?? null, chip };
 });
 
 const measures = (page) => page.evaluate(() => {
   const strip = document.querySelector('.action-strip');
-  const pill = document.querySelector('.action-pill');
+  const card = document.querySelector('.sim-card');
   const right = document.querySelector('.hud-right');
-  const pr = pill.getBoundingClientRect();
+  const zp = document.querySelector('.z-portrait');
+  const zf = document.querySelector('.z-file');
+  const pr = card.getBoundingClientRect();
   const rr = right.getBoundingClientRect();
+  const zpr = zp.getBoundingClientRect();
+  const zfr = zf.getBoundingClientRect();
   const qr = document.querySelector('.action-strip .q-more');
   const qrect = qr?.getBoundingClientRect();
+  const cur = document.querySelector('.action-strip .qz-cur');
   return {
-    // Croisement seulement si les blocs se chevauchent VERTICALEMENT
-    // (capsules au pied, horloge en haut — dock v60).
+    // Croisement seulement si le BLOC et l'horloge se chevauchent
+    // VERTICALEMENT (bloc au pied, horloge en haut — spec étapes).
     chevauchement:
       pr.bottom > rr.top && pr.top < rr.bottom
         ? Math.round(pr.right - rr.left)
         : -999,
+    // Zones côte à côte : jamais de chevauchement horizontal.
+    zonesChevauchement: Math.round(zpr.right - zfr.left), // >0 = chevauché
     debordementPx: strip.scrollWidth - strip.clientWidth,
     plusN: qr?.textContent ?? null,
-    plusN_coupe: qrect ? Math.round(qrect.right - pr.right) : null,
+    plusN_coupe: qrect ? Math.round(qrect.right - zfr.right) : null,
     jourH: Math.round(document.querySelector('.clock-day')?.getBoundingClientRect().height ?? 0),
     timeH: Math.round(document.querySelector('.clock-time')?.getBoundingClientRect().height ?? 0),
-    caps: document.querySelectorAll('.action-strip .p-queue').length,
-    chip: document.querySelectorAll('.action-strip .p-social').length,
-    pSocialX: document.querySelectorAll('.action-strip .p-social .p-x').length,
+    caps: document.querySelectorAll('.action-strip .qz-next').length,
+    chip: cur?.dataset?.kind === 'soc' ? 1 : 0,
+    blocH: Math.round(pr.height),
   };
 });
 
@@ -102,6 +113,7 @@ for (const [w, h, tag] of [[430, 900, '430'], [393, 852, '393'], [360, 640, '360
   L(`V1 ${tag}`, JSON.stringify(m), 'file:', JSON.stringify(f));
   const coupures = [];
   if (m.chevauchement > 0) coupures.push('CHEVAUCHEMENT');
+  if (m.zonesChevauchement > 0) coupures.push('ZONES-CHEVAUCHEMENT');
   if (m.debordementPx > 0) coupures.push('DÉBORD');
   if (m.plusN && m.plusN_coupe > 0) coupures.push('+N COUPÉ');
   if (m.jourH > 18 || m.timeH > 18) coupures.push('HORLOGE WRAP');
@@ -117,8 +129,9 @@ for (const [w, h, tag] of [[430, 900, '430'], [393, 852, '393'], [360, 640, '360
 const helpers = {
   ouvrirListe: async (page) => {
     try {
-      await page.locator('.action-strip .p-social, .action-strip .p-queue').first().click({ timeout: 3000 });
-      await page.waitForTimeout(300);
+      // Tap sur la ZONE file = ouvrir le mode liste (spéc étape5).
+      await page.locator('.z-file').click({ timeout: 3000 });
+      await page.waitForTimeout(350);
       return (await page.locator('.file-sheet').count()) > 0;
     } catch { return false; }
   },
@@ -158,7 +171,7 @@ const helpers = {
   const log = [];
   let f = await fileReelle(page);
   log.push(['init', JSON.stringify(f)]);
-  const x1 = await page.locator('.action-strip .p-social').count();
+  const x1 = (await fileReelle(page)).chip;
   L('V2 · chip initiale présente:', x1 === 1);
   await helpers.annulerTete(page);
   f = await fileReelle(page);
@@ -219,13 +232,21 @@ const helpers = {
   const n0 = nSetup;
   const seq = [];
   for (let i = 0; i < 3; i++) {
-    if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) {
-      L('V2 · carte fermée inopinément, réouverture…');
-      await ouvrirCarte(B.page);
+    // Chaque étape RETENTE jusqu'à ce que la file grandisse (le lieu des
+    // Sims bouge : un pick peut rater la carte — la croissance vient de
+    // l'moteur, jamais du retry).
+    const avant = (await fileReelle(B.page)).n;
+    let apres = avant;
+    for (let k = 0; k < 3 && apres <= avant; k++) {
+      if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) {
+        L('V2 · carte fermée, réouverture…');
+        await ouvrirCarte(B.page);
+      }
+      await pick(B.page, 'Discuter');
+      await B.page.waitForTimeout(420);
+      apres = (await fileReelle(B.page)).n;
     }
-    await pick(B.page, 'Discuter');
-    await B.page.waitForTimeout(420);
-    seq.push((await fileReelle(B.page)).n - n0);
+    seq.push(apres - n0);
   }
   logB.push([`file : n0=${n0}, deltas`, JSON.stringify(seq)]);
   logB.push(['oc1/pk setup', JSON.stringify({ oc1 })]);

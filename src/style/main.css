@@ -394,19 +394,23 @@ body {
 }
 
 .auto-row {
-  display: none;
+  /* Dernière ligne du mode file (spéc étape5) : tap = cycle du niveau. */
+  display: block;
   width: 100%;
-  margin-top: 6px;
-  padding-top: 5px;
+  min-height: 36px;
+  padding: 6px 14px;
   border: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: transparent;
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 400;
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
+}
+.auto-row:active {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* Cellule d'anneau : anneau52 px + glyphe centré + libellé13 px. */
@@ -544,14 +548,6 @@ body {
 
 .cam-focus:active {
   transform: scale(0.94);
-}
-
-/* Feuille d'actions ouverte : la carte du Sim est masquée — plus de
-   superposition carte / feuille / rangée d'action en bas de l'écran. */
-.sheet-open .sim-card {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
 }
 
 /* ---------- Écran de démarrage ---------- */
@@ -1206,16 +1202,18 @@ body {
    Pleine largeur au-dessus de la fiche : TOUTES les actions, ✕ grise
    par ligne, « en cours » en vert, poignée = glisser vers le bas. */
 .file-sheet {
-  /* Corps du dock (mockup) : le bloc bas fait foi, plus de fenêtre fixe. */
-  padding: 4px 0 4px;
-  max-height: 46vh;
+  /* Mode file (spéc étape5) : ~4 lignes visibles + défilement ; la
+     dernière position est la ligne « Autonomie · niveau ». */
+  padding: 2px 0 4px;
+  max-height: 216px; /* 4 ×38 px + ligne autonomie36 + marges */
   overflow-y: auto;
 }
 .fs-ligne {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  min-height: 38px; /* hauteur de ligne (spéc étape5) */
+  padding: 4px 14px;
   font-size: 11.5px;
   color: var(--text);
 }
@@ -1223,9 +1221,10 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 .fs-disc {
+  position: relative; /* l'anneau de progression s'y pose */
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.07);
   display: grid;
@@ -1238,13 +1237,14 @@ body {
 .fs-lib {
   flex: 1;
   min-width: 0;
+  font-size: 15px; /* nom court en15 (spéc étape4) */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fs-cours {
   flex: 0 0 auto;
-  font-size: 9.5px;
+  font-size: 12px; /* avant la ✕ (spéc étape5) */
   color: var(--good);
 }
 .fs-x {
@@ -1300,8 +1300,10 @@ body {
   inset: 0;
   z-index: 58;
   background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto; /* #hud est pe:none : les enfants le réactivent */
 }
 .profil-card {
+  pointer-events: auto;
   position: fixed;
   left: 50%;
   transform: translateX(-50%);

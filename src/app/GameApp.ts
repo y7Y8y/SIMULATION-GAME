@@ -179,20 +179,18 @@ export class GameApp {
   }
 
   private handleTap(nx: number, ny: number): void {
-    // Un panneau ouvert ? Le tap de la scène le referme SANS donner
-    // d'ordre de marche (retour v59 : « un tap sur la scène referme » —
-    // avant, il fermait ET envoyait « Aller ici », le Sim partait).
+    // Spéc étape5 : bloc déroulé → le PREMIER tap sur la scène ne fait
+    // QUE refermer (jamais transmis : ni déplacement, ni ouverture).
+    if (this.hud.closeBlockIfOpen()) return;
+    // Panneaux sociaux/objets : on ferme d'abord, on ne déplace pas
+    // (retour v59 : « un tap sur la scène referme »).
     const panneauOuvert =
-      this.hud.isPanelOpen() ||
       !!document.querySelector('.social-card') ||
       !!document.querySelector('.object-sheet:not([hidden])');
     this.hideToast();
     this.hud.hideObjectSheet();
     this.hud.hideSocialCard();
     this.hud.hideActionPop();
-    // Tap scène = fermer la liste ET replier les anneaux (retour).
-    this.hud.hideFileSheet();
-    this.hud.collapseCard();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
     const targets = [...this.lot.tapTargets(this.cutActive), ...this.simViews.map((v) => v.group)];
