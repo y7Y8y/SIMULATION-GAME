@@ -1,0 +1,26 @@
+{
+  "name": "simulation-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Jeu de simulation de vie 3D — PWA iPhone, hors ligne, budget 0€",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host --port 4173"
+  },
+  "dependencies": {
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

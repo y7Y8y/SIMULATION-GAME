@@ -1,0 +1,1354 @@
+/* Design system — tokens partout, jamais de styles improvisés (docs/03 §8).
+   Orientation principale : PAYSAGE (jeux mobiles type Sims), portrait fonctionnel. */
+
+:root {
+  --bg: #12141a;
+  --surface: rgba(16, 19, 28, 0.78);
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #eef1f7;
+  --text-dim: #9aa3b5;
+  --accent: #5b8cff;
+  --accent-soft: rgba(91, 140, 255, 0.2);
+  --good: #3ecf8e;
+  --warn: #f2b64c;
+  --bad: #f26d6d;
+  --radius: 20px;
+  --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Vignette cinématique légère */
+#app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(8, 10, 16, 0.32) 100%);
+  z-index: 1;
+}
+
+/* ---------- HUD ---------- */
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 12px)
+    calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 12px);
+  z-index: 2;
+}
+
+#hud button {
+  pointer-events: auto;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Colonne droite : horloge (48 px) puis cible (40 px) dessous.
+   flex-shrink:0 + nowrap : la pastille d'action ne doit JAMAIS écraser
+   l'horloge (audit A4 : « JOUR 1 » passait à la ligne). */
+.hud-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.card {
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Horloge */
+.clock-card {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 7px;
+  font-family: var(--font);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clock-card:active {
+  transform: scale(0.98);
+}
+
+/* Pastille de vitesse à droite de l'heure. */
+.speed-pill {
+  margin-left: 2px;
+  padding: 1px 5px;
+  min-width: 32px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.clock-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(242, 182, 76, 0.16);
+  color: #f2b64c;
+}
+
+.clock-icon.night {
+  background: rgba(140, 160, 255, 0.14);
+  color: #9fb0ff;
+}
+
+.clock-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.clock-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.clock-day {
+  font-size: 11.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.clock-time {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
+.sim-card {
+  /* Bloc bas unique (spéc) : largeur écran −12 px, rayon 20 px comme la
+     carte de l'horloge, ~96 px replié. */
+  width: calc(100% - 24px);
+  border-radius: var(--radius);
+  padding: 8px 10px 12px;
+  /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
+     sol et le Sim se met à marcher au lieu de dérouler les besoins). */
+  pointer-events: auto;
+}
+
+.sim-grab {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 auto 4px;
+  transition: background 0.2s ease;
+}
+
+/* Alerte besoin sur la poignée (fiche repliée) — repérable d'un coup d'œil. */
+.sim-grab[data-state='jaune'] {
+  background: var(--warn);
+}
+
+.sim-grab[data-state='rouge'] {
+  background: var(--bad);
+}
+
+/* Rangée fixe du bas : [zone portrait (flex1) | filet | zone file136]. */
+.block-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 2px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.z-portrait {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 2px;
+}
+
+.z-file {
+  flex: none;
+  width: 136px;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  border-left: 1px solid rgba(255, 255, 255, 0.14); /* filet blanc 14 % */
+  padding-left: 10px;
+  border-radius: 12px;
+}
+
+/* Vue active du bloc = fond blanc 8 % (spéc étape 5). */
+.z-portrait.active,
+.z-file.active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Visage d'humeur (4a) :40 px replié,52 px déplié — bordure =
+   couleur de l'émotion (transition0,2 s sur le stroke). */
+/* Portrait = bouton de bascule du foyer (tap = l'autre Sim). */
+.sim-face-btn {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: block;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sim-face {
+  /* Spéc étape3 : visage toujours52 px — tap = CHANGER de Sim. */
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: block;
+}
+
+/* Compteur du foyer « 1/2 » sur le portrait (masqué s'il n'y a qu'un Sim). */
+/* Badge « N » :18 px collé au coin haut droit du visage (jamais par-
+   dessus le visage lui-même). */
+.sim-count {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.sim-count:empty {
+  display: none;
+}
+
+.sim-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.face-ring {
+  transition: stroke 0.2s ease;
+}
+
+/* Indice replié (4b) : besoin le plus bas + bientôt/urgent — 3e ligne
+   du bloc, une seule ligne + ellipsis (spéc). */
+.sim-hint {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sim-hint[data-state='vert'] {
+  color: var(--good);
+}
+
+.sim-hint[data-state='jaune'] {
+  color: var(--warn);
+}
+
+.sim-hint[data-state='rouge'] {
+  color: var(--bad);
+}
+
+.sim-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* (Les traits ont quitté la carte — spec étape3 : fiche profil externe.) */
+
+.sim-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Humeur : carré de couleur + mot — pas de pastille. */
+.name-chev {
+  color: var(--text-dim);
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+.mood-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mood-word {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  line-height: 1.1;
+  transition: color 0.25s ease;
+}
+
+/* Besoins en anneaux (vue du déroulé — l'ouverture est portée par
+   .dock-body en fin de fichier, spec étapes). */
+.needs-wrap {
+  display: grid;
+  margin-top: 6px;
+}
+
+/* Grille4 colonnes ×2 lignes (390 px : ≈86 px par cellule). */
+.needs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 2px;
+}
+
+.auto-row {
+  /* Dernière ligne du mode file (spéc étape5) : tap = cycle du niveau. */
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.auto-row:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Cellule d'anneau : anneau52 px + glyphe centré + libellé13 px. */
+.need-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.need-ring {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+
+.need-ring svg {
+  display: block;
+}
+
+/* Remplissage = stroke-dasharray ; couleur = data-state (needState). */
+.need-fill {
+  stroke: var(--good);
+  /* L'anneau n'anime QUE sa valeur :0,2 s (4c). */
+  transition: stroke-dasharray 0.2s ease, stroke 0.2s ease;
+}
+
+.need-row[data-state='jaune'] .need-fill {
+  stroke: var(--warn);
+}
+
+.need-row[data-state='rouge'] .need-fill {
+  stroke: var(--bad);
+}
+
+.need-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.need-glyph svg {
+  width: 17px;
+  height: 17px;
+}
+
+.need-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* R2 · Souhaits (mode besoins) : bandeau sous la grille d'anneaux —
+   points de satisfaction (étoile) + chips des3 à4 souhaits actifs. */
+.wishes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.wish-pts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd76a;
+}
+
+.wish-pts .wish-glyph {
+  display: inline-flex;
+}
+
+.wish-pts .wish-glyph svg {
+  width: 13px;
+  height: 13px;
+}
+
+.wish-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wish-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.wish-chip .wish-glyph {
+  display: inline-flex;
+  flex: none;
+}
+
+.wish-chip .wish-glyph svg {
+  width: 12px;
+  height: 12px;
+}
+
+.wish-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bulle de valeur au tap : « Faim ·30 % » pendant2 s. */
+.need-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--text);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.need-bubble[hidden] {
+  display: none;
+}
+
+/* Toast d'aide */
+.toast {
+  position: absolute;
+  left: 50%;
+  /* En haut, sous la barre horloge : jamais par-dessus la carte du Sim
+     ni la feuille d'actions en bas. */
+  top: calc(var(--safe-top) + 100px);
+  bottom: auto;
+  transform: translate(-50%, -12px);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 3;
+  max-width: calc(100vw - 40px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Recentrage caméra : rond40 px sous l'horloge (coin haut droit). */
+.cam-focus {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cam-focus:active {
+  transform: scale(0.94);
+}
+
+/* ---------- Écran de démarrage ---------- */
+
+#boot-screen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 35%, #1c2233 0%, var(--bg) 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  z-index: 10;
+  transition: opacity 0.2s ease;
+}
+
+#boot-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-logo {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #e8ecf6;
+}
+
+@keyframes boot-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+.boot-status {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+/* ---------- Adaptations ---------- */
+
+/* Portrait : carte du Sim pleine largeur */
+
+
+/* Petit écran (iPhone en paysage : hauteur ~390 px) */
+@media (max-height: 430px) {
+  .clock-time {
+    font-size: 13px;
+  }
+  .sim-card {
+    padding: 4px 8px 5px;
+  }
+  .sim-header {
+    margin-bottom: 4px;
+  }
+}
+
+/* ---------- Ligne d'action (M1) : progression + annulation ---------- */
+/* Pastille d'actions haut gauche — même carte que l'horloge.
+   Repliée : action en cours (+ file max2 et « +N »), vide sinon.
+   Dépliée (tap) : file complète + autonomie, max224 px, transition250 ms. */
+/* ——— Zone file du bloc : pastilles rondes (spéc étape4) ————————————
+   1re = action en cours (38 px + anneau de progression + nom court11 px
+   dessous), suivantes =30 px, la3e = « +N » au-delà de3 actions. Aucun
+   ✕ ici : le retrait vit dans la liste (mode file). */
+.action-strip {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.action-strip[hidden] {
+  display: none;
+}
+
+.ring-fill {
+  transition: stroke-dashoffset 0.2s linear;
+}
+
+.qz-cur {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.qz-next {
+  display: flex;
+  align-items: center;
+  padding-top: 4px; /* centré sur la pastille38 de la1re colonne */
+}
+
+.qz-pill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  flex: 0 0 auto;
+}
+
+.qz-cur .qz-pill {
+  width: 38px;
+  height: 38px;
+}
+
+.p-glyph {
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+
+.qz-pill .p-glyph svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* Anneau de progression : sous le glyphe, dans la pastille. */
+.p-ring {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.p-ring svg {
+  width: 100%;
+  height: 100%;
+}
+
+.qz-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  max-width: 66px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.qz-idle {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  align-self: center;
+}
+
+
+/* Compteur « +N » :3e pastille ronde (tap = ouvrir la liste). */
+.q-more {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+/* Jauges de relation en tête de la feuille sociale (R1) : deux barres
+   −100..100, teintes distinctes, valeurs signées. */
+.rel-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 2px 6px;
+}
+
+.rel-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rel-label {
+  width: 56px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.rel-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+/* Zéro au centre : à0 la barre est VIDE (retour : plus « à moitié pleine »). */
+.rel-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.rel-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.rel-fill[data-axe='amitie'] {
+  background: #4fd6c0;
+}
+
+.rel-fill[data-axe='romance'] {
+  background: #f25fa8;
+}
+
+.rel-val {
+  width: 34px;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+/* ── Carte sociale ancrée au Sim (retour : petite carte, scène visible) ── */
+.social-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: transparent;
+}
+
+.social-card {
+  position: fixed;
+  z-index: 5;
+  width: 188px;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transform: translate(-50%, calc(-100% - 14px));
+  pointer-events: auto;
+}
+
+.social-card.below {
+  transform: translate(-50%, 14px);
+}
+
+.sc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.sc-face {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.sc-id {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-nom {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sc-palier {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.sc-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px;
+  pointer-events: auto;
+}
+
+.sc-tabs {
+  display: flex;
+  gap: 5px;
+  margin: 6px 0;
+}
+
+.sc-tab {
+  width: 36px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sc-tab.on {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.sc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-action {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: left;
+}
+
+.sc-action.locked {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sc-ic {
+  display: grid;
+  place-items: center;
+}
+
+/* +/− du dernier geste : clignote sur la barre puis disparaît. */
+.rel-delta {
+  font-size: 11.5px;
+  color: var(--text);
+  animation: sc-pop 1.6s ease forwards;
+}
+
+@keyframes sc-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Feuille d'actions d'un objet (M1) ---------- */
+.object-sheet {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 72px);
+  transform: translateX(-50%);
+  width: min(340px, calc(100vw - 28px));
+  background: rgba(16, 19, 28, 0.94);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  z-index: 5;
+  /* Le panneau absorbe ses taps (ne pas laisser un tap de menu traverser
+     jusqu'au sol et déplacer le Sim). */
+  pointer-events: auto;
+  animation: sheet-up 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.object-sheet[hidden] {
+  display: none;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.object-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.object-name {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.sheet-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.object-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+.object-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.object-action:active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.oa-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.oa-icon {
+  font-size: 13px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.oa-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oa-dur {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+/* Galerie de visages (test4a) : /?faces */
+.face-gallery {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--bg);
+  padding: 20px;
+  z-index: 20;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+
+.face-gallery h1 {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.face-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.face-demo {
+  width: 64px;
+  height: 64px;
+}
+
+.face-demo svg {
+  width: 100%;
+  height: 100%;
+}
+
+.face-cell-label {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* (La popup d'info d'action a été supprimée — spé étape8 : la liste
+   des actions la remplace, l'autonomie cycle au tap de sa ligne.) */
+/* ——— Caméra : le décalage du bloc est porté par OrbitCamera
+   (setViewOffset après lissage, spé étape7) — plus de transform CSS. */
+
+/* ——— Feuille de liste (mockup v59) ————————————————————————————————
+   Pleine largeur au-dessus de la fiche : TOUTES les actions, ✕ grise
+   par ligne, « en cours » en vert, poignée = glisser vers le bas. */
+.file-sheet {
+  /* Mode file (spéc étape5) : ~4 lignes visibles + défilement ; la
+     dernière position est la ligne « Autonomie · niveau ». */
+  padding: 2px 0 4px;
+  max-height: 216px; /* 4 ×38 px + ligne autonomie36 + marges */
+  overflow-y: auto;
+}
+.fs-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px; /* hauteur de ligne (spéc étape5) */
+  padding: 4px 14px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+.fs-ligne + .fs-ligne {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.fs-disc {
+  position: relative; /* l'anneau de progression s'y pose */
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  display: grid;
+  place-items: center;
+}
+.fs-disc svg {
+  width: 13px;
+  height: 13px;
+}
+.fs-lib {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px; /* nom court en15 (spéc étape4) */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fs-cours {
+  flex: 0 0 auto;
+  font-size: 12px; /* avant la ✕ (spéc étape5) */
+  color: var(--good);
+}
+.fs-x {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #9aa4b2; /* ✕ grise (retour : retrait = la feuille uniquement) */
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 6px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.fs-x:active {
+  color: var(--text);
+}
+
+
+/* ——— Bloc bas déroulable (spéc étapes) ————————————————————————————
+   .dock-body = grille 0fr → 1fr (250 ms, coupée si reduced-motion) ;
+   .dock-clip = fenêtre overflow cachée contenant la vue active
+   (besoins | file | profil-interne jusqu'à l'étape6). */
+.dock-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.sim-card.expanded .dock-body {
+  grid-template-rows: 1fr;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-body {
+    transition: none;
+  }
+}
+.dock-clip {
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+}
+.dock-clip > * {
+  display: none;
+}
+.sim-card.mode-besoins .dock-clip > .needs-wrap {
+  display: grid;
+}
+.sim-card.mode-file .dock-clip > .file-sheet {
+  display: block;
+}
+/* ——— Fiche profil EXTERNE (spéc étape6) : feuille hors du bloc ——— */
+.profil-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto; /* #hud est pe:none : les enfants le réactivent */
+}
+.profil-card {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 130px;
+  z-index: 59;
+  width: min(300px, calc(100vw - 32px));
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.pf-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pf-face {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: block;
+}
+.pf-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pf-id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pf-nom {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-mood {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pf-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.pf-traits {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
