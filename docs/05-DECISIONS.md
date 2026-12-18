@@ -873,3 +873,30 @@ prévue).
 
 **Vérifications** : documentation uniquement (aucun code) — TS ✓ ;
 **120/120** ; build ✓.
+
+## D61 — Roadmap complétée : blocs E1→E11 (tout l'inventaire extensions)
+**Date :** 2026-12-13 · **Statut :** appliqué (docs)
+
+**Retour joueur** : « après les R t'as rien — est-ce que vous vous rendez
+compte de tout ce qui existe dans The Sims 4 avec les extensions et tout ».
+
+**Décision** : la feuille de route couvre désormais **tout l'inventaire**.
+Nouvelle section **§14 · E1→E11** (après R10, avant les Règles — les
+sections Règles/Idées renumérotées15/16), alimentée par `docs/01 §3`
+(21 extensions majeures + réserve GP/SP/Kits) :
+
+- **E1** vie de groupe (clubs, sorties, fêtes) · **E2** carrières actives
+  & aliens · **E3** animaux de compagnie · **E4** ferme & ranch ·
+  **E5** île/nature/écologie · **E6** immobilier & entreprises ·
+  **E7** romance moderne & famille · **E8** fantaisie & mystère ·
+  **E9** aventures & voyages · **E10** dynasties & héritage ·
+  **E11** réserve de contenu (GP/SP/Kits, inventaire ouvert)
+
+**Précisions** : (1) les mécaniques DÉJÀ tissées dans R1→R10 (carrière
+active R4, appartements R6, réputation R8, lycée/uni R7-R9, météo R8,
+mort R7) ne sont pas doublées ; (2) règle F7 rappelée dans chaque bloc —
+mécaniques seulement, jamais les noms ; (3) ordre conseillé mis à jour
+(… F4 à chaque étape, F7 permanent → **E1→E11**).
+
+**Vérifications** : documentation uniquement (aucun code) — TS ✓ ;
+**120/120** ; build ✓.

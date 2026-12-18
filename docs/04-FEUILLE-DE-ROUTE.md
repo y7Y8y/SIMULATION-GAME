@@ -111,7 +111,7 @@ Ces chantiers évitent de réécrire la simulation et la sauvegarde plus tard.
 
 **[Ajout] · Ordre conseillé** : F1+F2 (schéma de sauvegarge, maintenant) → R1 →
 F3/F5 au fil de R1 → R2 (+ journal F6) → R3 → R4 → … (F4 mesuré à chaque étape,
-F7 permanent).
+F7 permanent) → **E1→E11 (extensions, §14)**.
 
 ---
 
@@ -275,9 +275,89 @@ envie de suivre.
 - Galerie de partage (foyers, maisons) si on veut du contenu communautaire.
 - **Fin quand** :30 images/s tenues sur les iPhone ciblés pendant1 h de jeu continu.
 
+## 14. E · Extensions — tout l'inventaire après R10
+
+> **Source** : `docs/01 §3` —21 extensions majeures (2015-2026) + « plusieurs
+> dizaines » de Game/Stuff Packs. **Ordre conseillé : après R10** (Priorité 3 du
+> joueur) — sauf réordonnancement explicite. Les mécaniques DÉJÀ tissées dans
+> R1→R10 ne sont pas reprises ici (carrière active → R4, appartements/festivals →
+> R6, réputation → R8, lycée/uni → R7/R9, météo/saisons → R8, mort/fantômes → R7) :
+> **E = tout le RESTE de l'inventaire**, rien d'oublié. Règle F7 permanente : on
+> reproduit les **mécaniques**, jamais les noms ni les marques — chaque bloc porte
+> notre identité. Chaque E livre un feeling jouable, avec ses propres gates
+> (étape = commit, tests verts, budget F4).
+
+### E1 · Vie de groupe — clubs, sorties, fêtes (Get Together + fêtes)
+- Clubs : groupes avec règles (goûter, sport, sorties) ; un Sim rejoint et y va **seul**.
+- Lieux de sortie : cafés, DJ/danse, soirées — la scène sociale **hors du lot**.
+- Fêtes personnalisables (objectif, invités, décors), au-delà des festivals R6.
+- **Fin quand** : sur7 jours de jeu, un Sim suit sa vie de club sans intervention
+  et on a envie d'y assister.
+
+### E2 · Carrières actives & l'étrange (Get to Work)
+- Jouer la journée : **Médecin, Détective, Scientifique** — scénarios en direct
+  sur un lot public (le Sim disparaît déjà au travail en R4 ; ici on le suit).
+- Commerce de détail : ouvrir une boutique, fixer les prix, gérer les stocks.
+- Les **aliens** (mécanique « étrange » sous notre nom, F7).
+- **Fin quand** : un Sim part travailler et le joueur peut suivre sa journée entière.
+
+### E3 · Animaux de compagnie (Cats & Dogs)
+- Chiens et chats : besoins propres, humeur, jeux, adoption au refuge.
+- Clinique vétérinaire (adossée à la carrière vétérinaire si E2 fait).
+- Lien foyer-animal : l'animal affecte l'humeur du foyer (deuil possible).
+- **Fin quand** : un foyer vit avec un animal autonome (besoins, soins, sa durée de vie).
+
+### E4 · Ferme & ranch (Cottage Living + Horse Ranch)
+- Ferme : légumes, poules, petits animaux ; errands du village ; marché.
+- Chevaux : monte, soins, ranch ; **nectar** (notre boisson à nous, F7).
+- Jardinage saisonnier poussé (le socle saisons/météo est en R8).
+- **Fin quand** : une famille se nourrit de sa ferme et vend au village.
+
+### E5 · Île, nature & écologie (Island Living + Eco Lifestyle)
+- Environnements naturels supplémentaires : île/plage, forêt (lots publics).
+- Empreinte écologique du lot + plans d'action de quartier (vote du voisinage).
+- Fabrication/upcyclage ; emplois saisonniers (plage, nature…).
+- **Fin quand** : quitter le lot d'origine change réellement le jeu (météo, ressources, revenus).
+
+### E6 · Immobilier & entreprises (For Rent + Businesses & Hobbies + commerce)
+- **Locations** : lots locatifs, propriétaires, locataires, loyers (au-delà des
+  appartements City Living déjà prévus en R6).
+- Petites entreprises : atelier et services au quartier (mécaniques « Businesses »
+  et « Hobbies » sous nos noms).
+- **Fin quand** : un Sim perçoit des loyers ou gagne sa vie avec son propre commerce.
+
+### E7 · Romance moderne & famille profonde (Lovestruck + Growing Together)
+- Application de rencontres, frontières et compatibilité romantique, dates organisées.
+- Jalons familiaux, dynamiques parent-enfant, compatibilité sociale, crise du
+  milieu de vie.
+- **Fin quand** : une relation suit une trajectoire lisible (rencontre → couple →
+  famille) sans qu'on la pilote à la main.
+
+### E8 · Fantaisie & mystère (Enchanted by Nature + Game Packs : magie, vampires…)
+- Fées et apothicaire ; pouvoirs et magie ; créatures nocturnes — **sous nos noms** (F7).
+- Quartiers secrets et intrigue (structure « Strangerville ») en aventure.
+- **Fin quand** : un Sim peut vivre une vie « au-delà du réel » qui change sa journée.
+
+### E9 · Aventures & voyages (Adventure Awaits + Jungle Adventure)
+- Séjours et lieux personnalisés, activités de plein air, destinations jouables.
+- Fouilles et ruines : butin = objets + compétences.
+- **Fin quand** : partir en voyage est une vraie partie de jeu (aller, butin, retour).
+
+### E10 · Dynasties & héritage (Royalty & Legacy + Life & Death approfondi)
+- Dynasties et lignée : héritage, statut, décrets, duels — identité médiévale à
+  inventer (F7, jamais les noms de la source).
+- Funérailles, carrière de la Mort, fantômes approfondis (le socle mort est en R7).
+- **Fin quand** : une lignée traverse3 générations avec statut et héritage visibles.
+
+### E11 · Réserve de contenu (Game/Stuff Packs, Kits)
+- Inventaire **ouvert** à l'intégration : meubles, tenues, coiffures, carrières
+  partielles, quartiers secrets (« plusieurs dizaines » de packs — `docs/01 §3`).
+- Tout passe par F3 (données) : une dizaine de lignes par élément ajouté.
+- **Fin quand** : chaque pack retenu est listé ici avec son contenu et son E d'accueil.
+
 ---
 
-## 14. Règles à chaque étape
+## 15. Règles à chaque étape
 
 - Une étape = un commit, `typecheck`, tests et build verts, puis capture sur iPhone.
 - On ne touche jamais à `step()`/`apply()` sans test qui couvre le changement.
@@ -290,7 +370,7 @@ envie de suivre.
 - **[Ajout]** règle plateforme : le jeu reste une **PWA iPhone hors ligne**
   installée — voir la checklist appareil en fin de fichier.
 
-## 15. Idées au fil de l'eau
+## 16. Idées au fil de l'eau
 
 À rempliner au fur et à mesure.
 
