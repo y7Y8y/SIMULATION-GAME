@@ -318,6 +318,9 @@ export class GameApp {
               },
             });
           };
+          // Carte ouverte → la caméra recentre sur les DEUX Sims (spec
+          // mobile) : l'ancre est projetée juste après, sur la bonne vue.
+          this.cameraCtl.centerBetween(acteur, cible);
           ouvrir(null);
           return;
         }

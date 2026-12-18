@@ -14,7 +14,7 @@ import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { GLYPHS, NEED_ICON } from './glyphs';
 import { WISH_POINTS, type Wish } from '../sim/wishes';
 import { EMOTION_COLORS, EMOTION_LABELS, faceSvg } from './emotionStyle';
-import { CATEGORIES, SOCIAL_ACTIONS, actionDebloquee } from '../sim/relations';
+import { CATEGORIES, SOCIAL_ACTIONS, actionDebloquee, categorieDebloquee } from '../sim/relations';
 import { REWARDS, rewardOwned } from '../sim/rewards';
 import type { Emotion } from '../sim/mood';
 
@@ -603,11 +603,9 @@ export class Hud {
         chip.setAttribute('aria-label', `Souhait : ${w.label} · +${WISH_POINTS} points`);
         const g = el('span', 'wish-chip-glyph');
         g.innerHTML = GLYPHS[w.icon] ?? '';
-        chip.append(
-          g,
-          el('span', 'wish-chip-label', w.label),
-          el('span', 'wish-chip-pts', `+${WISH_POINTS}`),
-        );
+        // Replié : pastille égale = icône + points (aucun texte tronqué) ;
+        // le texte complet vit dans la fiche détail (tap).
+        chip.append(g, el('span', 'wish-chip-pts', `+${WISH_POINTS}`));
         chip.addEventListener('click', () => this.showWishDetail(w));
         this.wishesStrip.append(chip);
       }
@@ -687,13 +685,13 @@ export class Hud {
     } else if (walking) {
       items.push({
         glyph: GLYPHS.deplacement ?? '',
-        titre: 'Déplacement',
-        court: 'Déplacement',
+        titre: 'Aller ici',
+        court: 'Aller ici',
         ring: null,
         kind: 'walk',
       });
-      this.currentActionText = 'Déplacement';
-      this.currentCourt = 'Déplacement';
+      this.currentActionText = 'Aller ici';
+      this.currentCourt = 'Aller ici';
       this.currentGlyphHtml = items[0]!.glyph;
     } else if (sim.social) {
       const act = SOCIAL_ACTIONS.find((a) => a.id === sim.social!.actionId);
@@ -758,33 +756,27 @@ export class Hud {
       g.innerHTML = item.glyph;
       b.append(g);
       wrap.append(b);
-      if (cur) wrap.append(el('span', 'qz-label', item.court));
+      // Replié : AUCUN libellé sous les pastilles (spéc mobile) — les noms
+      // vivent dans la liste dépliée (feuille file).
       return wrap;
     };
 
+    // Replié : action en cours (36 px, anneau) + jusqu'à deux pastilles de
+    // 28 px + « +N » si besoin — la zone file reste ≤ 92 px de large.
     const total = items.length;
     this.actionLine.append(pill(items[0]!, true));
     if (total >= 2) this.actionLine.append(pill(items[1]!, false));
-    let more: HTMLElement | null = null;
+    if (total >= 3) this.actionLine.append(pill(items[2]!, false));
     if (total > 3) {
-      more = el('span', 'q-more', `+${total - 2}`);
+      const more = el('span', 'q-more', `+${total - 3}`);
       more.setAttribute('role', 'button');
-      more.setAttribute('aria-label', `Ouvrir la liste des actions (${total - 2} en file)`);
+      more.setAttribute('aria-label', `Ouvrir la liste des actions (${total - 3} en file)`);
       more.addEventListener('click', () => this.onFileTap?.());
       this.actionLine.append(more);
-    } else if (total === 3) {
-      this.actionLine.append(pill(items[2]!, false));
     }
 
-    // AUTOTRIM : le compteur « +N » reste TOUJOURS visible (les capsules
-    // les plus anciennes sortent une à une si la zone est trop étroite).
-    const dispo = (this.actionLine.parentElement?.clientWidth ?? 0) - 12;
-    while (this.actionLine.scrollWidth > dispo && this.actionLine.childElementCount > 1) {
-      const last = this.actionLine.lastElementChild!;
-      if (last === more) break; // jamais retirer le +N lui-même
-      last.remove();
-      if (more) more.textContent = `+${total - (this.actionLine.childElementCount - 1)}`;
-    }
+    // Le « +N » est en badge ABSOLU (CSS) : toujours visible, sans
+    // rognage de pastilles — la zone file reste ≤ 92 px de large.
   }
 
   // ------------------------------------------- feuille de liste (file)
@@ -1335,6 +1327,17 @@ export class Hud {
     this.renderSocialCard();
   }
 
+  /** Bulle au tap : palier requis d'un onglet ou d'une interaction
+   *  verrouillé(e) — le cadenas seul ne dit pas encore le palier. */
+  private scBubble(msg: string): void {
+    const card = this.socialCard;
+    if (!card) return;
+    for (const b of [...card.querySelectorAll('.sc-bub')]) b.remove();
+    const b = el('div', 'sc-bub', msg);
+    card.append(b);
+    window.setTimeout(() => b.remove(), 2200);
+  }
+
   hideSocialCard(): void {
     this.socialOpts = null;
     this.socialCard?.remove();
@@ -1348,6 +1351,8 @@ export class Hud {
     const card = this.socialCard;
     if (!o || !card) return;
     card.innerHTML = '';
+    // Onglet courant verrouillé (relation retombée) → retour à Amical.
+    if (categorieDebloquee(this.socialTab as never, o.rel)) this.socialTab = 'amical';
     // Tête : visage de l'autre Sim (il réagit — émotion du moment) + palier.
     const head = el('div', 'sc-head');
     const face = el('span', 'sc-face');
@@ -1391,17 +1396,29 @@ export class Hud {
       bars.append(row);
     }
     card.append(bars);
-    // Onglets : une icône par famille (TS4 : amical / drôle / romantique /
-    // méchant) — pas de phrase de règles, on découvre en jouant.
+    // Onglets :5 icônes distinctes (Amical, Drôle, Romantique, Méchant,
+    // Farces) — les onglets verrouillés affichent un cadenas ; le palier
+    // requis apparaît dans une bulle au tap.
     const tabs = el('div', 'sc-tabs');
     for (const c of CATEGORIES) {
+      const requis = categorieDebloquee(c.id, o.rel);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = c.id === this.socialTab ? 'sc-tab on' : 'sc-tab';
+      if (requis) b.classList.add('lock');
       b.innerHTML = GLYPHS[c.icon] ?? '';
-      b.title = c.label;
-      b.setAttribute('aria-label', c.label);
+      if (requis) {
+        const lk = el('span', 'sc-tab-lock');
+        lk.innerHTML = GLYPHS.cadenas ?? '';
+        b.append(lk);
+      }
+      b.title = requis ? `${c.label} — se débloque au palier « ${requis} »` : c.label;
+      b.setAttribute('aria-label', b.title);
       b.addEventListener('click', () => {
+        if (requis) {
+          this.scBubble(`${c.label} : palier « ${requis} » requis`);
+          return;
+        }
         this.socialTab = c.id;
         this.renderSocialCard();
       });
@@ -1421,8 +1438,9 @@ export class Hud {
       g.innerHTML = GLYPHS[requis ? 'cadenas' : a.icon] ?? '';
       b.append(g, el('span', '', a.label));
       if (requis) {
-        b.disabled = true;
+        b.setAttribute('aria-disabled', 'true');
         b.title = `Se débloque au palier « ${requis} »`;
+        b.addEventListener('click', () => this.scBubble(`« ${a.label} » : palier « ${requis} » requis`));
       } else {
         b.addEventListener('click', () => o.onPick(a.id));
       }

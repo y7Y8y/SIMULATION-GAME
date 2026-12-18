@@ -45,12 +45,16 @@ r.E1_sans_anneau = (await page.locator('.need-ring, .need-bubble').count()) === 
 await rows.first().tap();
 await page.waitForTimeout(1200);
 r.E1_tap_action = await page.locator('.action-strip:not([hidden])').count() === 1;
-const txt = (await page.locator('.action-strip').innerText().catch(() => '')).trim();
-r.E1_tap_texte = txt.length > 0;
 // Vue repliée : l'indice est toujours là
 await page.screenshot({ path: 'etape1-besoins.png', timeout: 25000 });
-await page.locator('.sim-grab').tap();
-await page.waitForTimeout(500);
+// ADAPTÉ (spec mobile) : plus de libellé SOUS LES PASTILLES en replié — le
+// nom de l'action se lit dans la liste dépliée (feuille file).
+await page.locator('.z-file').tap();
+await page.waitForTimeout(550);
+const noms = await page.locator('.fs-lib').allInnerTexts();
+r.E1_tap_texte = noms.some((t) => t.trim().length > 0);
+await page.touchscreen.tap(20, 120); // tap scène : fermer (spéc étape5)
+await page.waitForTimeout(450);
 r.E1_indice = ((await page.locator('.sim-hint').innerText()) || '').trim().length > 0;
 r.E1_replie = (await page.locator('.sim-card.expanded').count()) === 0;
 await page.screenshot({ path: 'etape1-replie.png', timeout: 25000 });

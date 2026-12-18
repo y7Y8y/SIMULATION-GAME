@@ -99,6 +99,17 @@ export class OrbitCamera {
     this.followSim = true;
   }
 
+  /** Recentrer la vue entre DEUX Sims (carte sociale ouverte) : la caméra
+   *  cadre la paire — matrice appliquée tout de suite pour que l'ancre de
+   *  la carte soit projetée sur la bonne vue. */
+  centerBetween(a: { x: number; z: number }, b: { x: number; z: number }): void {
+    this.followSim = false;
+    this.target.x = (a.x + b.x) / 2;
+    this.target.z = (a.z + b.z) / 2;
+    this.camera.lookAt(this.target);
+    this.camera.updateMatrixWorld(true);
+  }
+
   private onDown = (e: PointerEvent): void => {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) {

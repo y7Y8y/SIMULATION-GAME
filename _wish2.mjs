@@ -20,7 +20,11 @@ r.E2_total = (await page.locator('.wishes-total').innerText()).replace(/\s/g, ''
 // Anciens éléments supprimés
 r.E2_sans_puce = (await page.locator('.pts-chip').count()) === 0;
 r.E2_sans_pane = (await page.locator('.wishes-pane, .wish-row').count()) === 0;
-const labels0 = await page.locator('.wish-chip-label').allInnerTexts();
+// ADAPTÉ (spec mobile) : les pastilles n'affichent plus de texte — le nom
+// du souhait vit dans l'aria-label (le détail affiche le texte complet).
+const chipLabels = () =>
+  page.locator('.wish-chip').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+const labels0 = await chipLabels();
 r.E2_pts = (await page.locator('.wish-chip-pts').first().innerText()).trim() === '+25';
 await page.screenshot({ path: 'etape2-souhaits.png', timeout: 25000 });
 
@@ -40,7 +44,7 @@ await page.locator('.wish-pass').tap();
 await page.waitForTimeout(500);
 r.E2_ferme = (await page.locator('.wish-detail').count()) === 0;
 r.E2_toujours3 = await page.locator('.wish-chip').count() === 3;
-const labels1 = await page.locator('.wish-chip-label').allInnerTexts();
+const labels1 = await chipLabels();
 r.E2_remplace = labels1.length === 3 && !labels1.includes(labels0[0]);
 r.E2_total_txt = await page.locator('.wishes-total').innerText();
 const totalApres = Number(r.E2_total_txt.replace(/\D/g, ''));

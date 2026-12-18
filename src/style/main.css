@@ -254,13 +254,13 @@ body {
 
 .z-file {
   flex: none;
-  width: 136px;
+  width: 92px; /* spec : la zone file ne dépasse pas92 px */
   min-width: 0;
   display: flex;
   justify-content: center; /* pastilles centrées dans la zone (retour) */
   align-items: center;
   border-left: 1px solid rgba(255, 255, 255, 0.14); /* filet blanc 14 % */
-  padding-left: 10px;
+  padding-left: 0;
   border-radius: 12px;
 }
 
@@ -279,7 +279,7 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px; /* écart spec mobile */
   flex: 0 0 auto;
   pointer-events: auto;
 }
@@ -297,14 +297,16 @@ body {
 }
 
 .fam-face {
-  width: 44px;
-  height: 44px;
+  width: 34px; /* membres :34 px */
+  height: 34px;
   border-radius: 50%;
   display: block;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16);
 }
 
 .fam-portrait.active .fam-face {
+  width: 52px; /* Sim actif :52 px */
+  height: 52px;
   box-shadow: 0 0 0 2.5px #ffd76a; /* Sim actif surligné */
 }
 
@@ -334,9 +336,7 @@ body {
 .sim-hint {
   font-size: 13px;
   color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap; /* une ligne, sans retour — jamais de « … » */
 }
 
 .sim-hint[data-state='vert'] {
@@ -356,8 +356,7 @@ body {
   flex-direction: column;
   gap: 2px;
   flex: 1;
-  min-width: 0;
-  padding-right: 52px; /* espace pour le chip « ★ N » (coin haut droit) */
+  min-width: 130px; /* nom + humeur + indice : au moins130 px (spec) */
 }
 
 /* (Les traits ont quitté la carte — spec étape3 : panneau Simology externe.) */
@@ -367,9 +366,7 @@ body {
   font-weight: 600;
   line-height: 1.15;
   color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap; /* une ligne, sans retour — jamais de « … » */
   cursor: pointer;
 }
 
@@ -391,6 +388,7 @@ body {
   font-weight: 600;
   color: var(--text-dim);
   line-height: 1.1;
+  white-space: nowrap; /* le mot d'humeur : une seule ligne */
   transition: color 0.25s ease;
 }
 
@@ -544,6 +542,7 @@ body {
 .wish-chip {
   display: flex;
   align-items: center;
+  justify-content: center; /* pastille égale : icône + points */
   gap: 4px;
   flex: 1;
   min-width: 0;
@@ -571,14 +570,6 @@ body {
 .wish-chip-glyph svg {
   width: 12px;
   height: 12px;
-}
-
-.wish-chip-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .wish-chip-pts {
@@ -1008,12 +999,14 @@ body {
    dessous), suivantes =30 px, la3e = « +N » au-delà de3 actions. Aucun
    ✕ ici : le retrait vit dans la liste (mode file). */
 .action-strip {
+  position: relative;
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  justify-content: center; /* pastilles + nom court centrés (retour) */
-  gap: 6px;
+  justify-content: center; /* pastilles centrées (retour) */
+  gap: 0; /*36 +28 +28 =92 px exactement */
   min-width: 0;
+  max-width: 100%;
 }
 
 .action-strip[hidden] {
@@ -1042,8 +1035,8 @@ body {
   position: relative;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px; /* pastilles suivantes :28 px */
+  height: 28px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.12);
   color: var(--text);
@@ -1051,8 +1044,8 @@ body {
 }
 
 .qz-cur .qz-pill {
-  width: 38px;
-  height: 38px;
+  width: 36px; /* action en cours :36 px + anneau */
+  height: 36px;
 }
 
 .p-glyph {
@@ -1081,34 +1074,29 @@ body {
   height: 100%;
 }
 
-.qz-label {
-  font-size: 11px;
-  color: var(--text-dim);
-  max-width: 66px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-}
-
 .qz-idle {
   font-size: 13px;
   color: var(--text-dim);
-  white-space: nowrap;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal; /* « Alexandre décide » :2 lignes si besoin, jamais coupé */
   align-self: center;
 }
 
 
-/* Compteur « +N » :3e pastille ronde (tap = ouvrir la liste). */
+/* Compteur « +N » : badge ABSolu en bas-droite de la zone (toujours
+ * visible, n'ajoute pas de largeur — la zone reste ≤92 px). */
 .q-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  margin-top: 4px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  font-size: 11px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 10px;
   color: var(--text-dim);
   white-space: nowrap;
   user-select: none;
@@ -1251,12 +1239,13 @@ body {
 
 .sc-tabs {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   margin: 6px 0;
 }
 
 .sc-tab {
-  width: 36px;
+  position: relative;
+  width: 30px; /*5 onglets distincts tiennent dans la carte */
   height: 28px;
   display: grid;
   place-items: center;
@@ -1274,6 +1263,66 @@ body {
   border-color: rgba(255, 255, 255, 0.35);
 }
 
+/* Onglet verrouillé : cadenas en coin. */
+.sc-tab.lock {
+  opacity: 0.5;
+}
+
+.sc-tab-lock {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-dim);
+}
+
+.sc-tab-lock svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* Pointeur : relie la carte au Sim touché (triangle vers le bas ; variante
+ * .below = triangle vers le haut). */
+.social-card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--border);
+  pointer-events: none;
+}
+
+.social-card.below::after {
+  bottom: auto;
+  top: -12px;
+  border-top-color: transparent;
+  border-bottom-color: var(--border);
+}
+
+/* Bulle au tap : palier requis d'un élément verrouillé. */
+.sc-bub {
+  position: absolute;
+  left: 50%;
+  bottom: -34px;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(20, 22, 26, 0.94);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .sc-actions {
   display: flex;
   flex-direction: column;
@@ -1285,6 +1334,7 @@ body {
   align-items: center;
   gap: 7px;
   height: 32px;
+  white-space: nowrap; /* libellé entier sur une ligne — jamais de « … » */
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 8px;

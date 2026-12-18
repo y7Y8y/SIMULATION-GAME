@@ -160,12 +160,21 @@ describe('R1 · relations', () => {
     expect(socialDelta(dispute, [], 'ennuyeux', ['nerveux'], 'ennuyeux').amitie).toBe(-18); // ×1.3
   });
 
-  it('catégories : les5 actions rangées en4 familles,3 max par onglet', () => {
-    expect(CATEGORIES.map((c) => c.id)).toEqual(['amical', 'drole', 'romantique', 'mechant']);
+  // ADAPTÉ (spec mobile carte sociale) : l'ancienne spec «5 actions en4
+  // familles,3 max » devient «5 onglets (Amical, Drôle, Romantique,
+  // Méchant, Farces),3 interactions ouvertes +1 en cadenas par onglet ».
+  it('catégories :20 actions rangées en5 familles,3 ouvertes + 1 cadenas par onglet', () => {
+    expect(CATEGORIES.map((c) => c.id)).toEqual([
+      'amical',
+      'drole',
+      'romantique',
+      'mechant',
+      'farces',
+    ]);
     for (const c of CATEGORIES) {
       const n = SOCIAL_ACTIONS.filter((a) => a.categorie === c.id).length;
-      expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(3);
+      expect(n).toBeGreaterThanOrEqual(3);
+      expect(n).toBeLessThanOrEqual(4);
     }
     expect(SOCIAL_ACTIONS.every((a) => CATEGORIES.some((c) => c.id === a.categorie))).toBe(true);
   });

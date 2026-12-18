@@ -143,8 +143,9 @@ const ok =
   r.S5_nom_fiche && r.S5_hors_bloc && r.S5_traits && r.S5_backdrop_ferme &&
   r.S5_croix_ferme && r.S5_bloc_dabord &&
   r.S6_compteur_supprime && r.S6_portraits && r.S6_pastille &&
-  r.S7_pills.cur === 38 &&
-  (r.S7_pills.next === -1 || r.S7_pills.next === 30) &&
+  // Spec mobile : pastille en cours36 px, suivantes28 px (ancien38/30).
+  r.S7_pills.cur === 36 &&
+  (r.S7_pills.next === -1 || r.S7_pills.next === 28) &&
   r.S7_pills.ring > 0 &&
   r.S7_pills.grab === 40;
 console.log('V59 →', ok ? 'PASS' : 'FAIL');

@@ -35,15 +35,29 @@ export function palier(r: Relationship | undefined): Palier {
   return 'connaissance';
 }
 
-/** Familles d'interactions (TS4 : amical / drôle / romantique / méchant). */
-export type SocialCategorie = 'amical' | 'drole' | 'romantique' | 'mechant';
+/** Familles d'interactions — carte sociale :5 onglets d'icônes distinctes
+ *  dans l'ordre du cahier (Amical, Drôle, Romantique, Méchant, Farces). */
+export type SocialCategorie = 'amical' | 'drole' | 'romantique' | 'mechant' | 'farces';
 
 export const CATEGORIES: readonly { id: SocialCategorie; label: string; icon: string }[] = [
   { id: 'amical', label: 'Amical', icon: 'chat' },
   { id: 'drole', label: 'Drôle', icon: 'rire' },
   { id: 'romantique', label: 'Romantique', icon: 'coeur' },
-  { id: 'mechant', label: 'Méchant', icon: 'fleches' },
+  { id: 'mechant', label: 'Méchant', icon: 'rage' },
+  { id: 'farces', label: 'Farces', icon: 'farce' },
 ];
+
+/** Onglet verrouillé tant que la relation n'atteint pas le palier indiqué
+ *  (Romantique = ami, Farces = connaissance) — retour : palier requis. */
+export function categorieDebloquee(
+  cat: SocialCategorie,
+  rel: Relationship | undefined,
+): string | null {
+  const r = rel ?? { amitie: 0, romance: 0 };
+  if (cat === 'romantique') return r.amitie >= 30 || r.romance >= 30 ? null : 'ami';
+  if (cat === 'farces') return r.amitie >= 10 || r.romance >= 10 ? null : 'connaissance';
+  return null;
+}
 
 /** Interaction sociale : durée en minutes de jeu, effets sur la paire. */
 export interface SocialAction {
@@ -59,12 +73,35 @@ export interface SocialAction {
   mood: { emotion: Emotion; intensity: number };
 }
 
+/**20 interactions : chaque onglet débloqué offre3 gestes ouverts +1 en
+ *  cadenas (palier requis affiché dans une bulle au tap). Libellés maison —
+ *  jamais de nom TS4 (F7). */
 export const SOCIAL_ACTIONS: SocialAction[] = [
+  // — Amical (ouvert) —
   { id: 'discuter', label: 'Discuter', icon: 'chat', categorie: 'amical', duree: 25, amitie: 6, romance: 0, mood: { emotion: 'bien', intensity: 2 } },
+  { id: 'encourager', label: 'Encourager', icon: 'etoile', categorie: 'amical', duree: 15, amitie: 8, romance: 0, mood: { emotion: 'confiant', intensity: 2 } },
+  { id: 'serrerLaMain', label: 'Serrer la main', icon: 'social', categorie: 'amical', duree: 5, amitie: 4, romance: 0, mood: { emotion: 'bien', intensity: 1 } },
   { id: 'complimenter', label: 'Complimenter', icon: 'etoile', categorie: 'amical', duree: 15, amitie: 10, romance: 4, mood: { emotion: 'confiant', intensity: 3 } },
+  // — Drôle (ouvert) —
   { id: 'plaisanter', label: 'Plaisanter', icon: 'rire', categorie: 'drole', duree: 20, amitie: 8, romance: 2, mood: { emotion: 'joueux', intensity: 3 } },
+  { id: 'raconterBlague', label: 'Raconter une blague', icon: 'rire', categorie: 'drole', duree: 15, amitie: 7, romance: 1, mood: { emotion: 'joueux', intensity: 3 } },
+  { id: 'imiterAmi', label: 'Imiter un ami', icon: 'chat', categorie: 'drole', duree: 10, amitie: 6, romance: 0, mood: { emotion: 'joueux', intensity: 2 } },
+  { id: 'danserRidicule', label: 'Danser ridicule', icon: 'rire', categorie: 'drole', duree: 15, amitie: 9, romance: 2, mood: { emotion: 'joueux', intensity: 3 } },
+  // — Romantique (onglet « ami ») —
   { id: 'caliner', label: 'Câliner', icon: 'coeur', categorie: 'romantique', duree: 15, amitie: 5, romance: 12, mood: { emotion: 'content', intensity: 4 } },
-  { id: 'seDisputer', label: 'Se disputer', icon: 'fleches', categorie: 'mechant', duree: 20, amitie: -14, romance: -6, mood: { emotion: 'colere', intensity: 4 } },
+  { id: 'motDoux', label: 'Dire un mot doux', icon: 'coeur', categorie: 'romantique', duree: 10, amitie: 4, romance: 9, mood: { emotion: 'content', intensity: 3 } },
+  { id: 'clinDoeil', label: 'Faire un clin d\'œil', icon: 'etoile', categorie: 'romantique', duree: 5, amitie: 2, romance: 7, mood: { emotion: 'seducteur', intensity: 2 } },
+  { id: 'embrasser', label: 'Embrasser', icon: 'coeur', categorie: 'romantique', duree: 10, amitie: 6, romance: 16, mood: { emotion: 'content', intensity: 4 } },
+  // — Méchant (ouvert) —
+  { id: 'seDisputer', label: 'Se disputer', icon: 'rage', categorie: 'mechant', duree: 20, amitie: -14, romance: -6, mood: { emotion: 'colere', intensity: 4 } },
+  { id: 'insulter', label: 'Insulter', icon: 'rage', categorie: 'mechant', duree: 10, amitie: -12, romance: -4, mood: { emotion: 'colere', intensity: 3 } },
+  { id: 'derision', label: 'Tourner en dérision', icon: 'rire', categorie: 'mechant', duree: 15, amitie: -9, romance: -3, mood: { emotion: 'gene', intensity: 2 } },
+  { id: 'menacer', label: 'Menacer', icon: 'rage', categorie: 'mechant', duree: 10, amitie: -16, romance: -6, mood: { emotion: 'colere', intensity: 4 } },
+  // — Farces (onglet « connaissance ») —
+  { id: 'petter', label: 'Péter', icon: 'farce', categorie: 'farces', duree: 5, amitie: 2, romance: 0, mood: { emotion: 'joueux', intensity: 2 } },
+  { id: 'effrayer', label: 'Effrayer', icon: 'farce', categorie: 'farces', duree: 5, amitie: -4, romance: -1, mood: { emotion: 'joueux', intensity: 2 } },
+  { id: 'tirerLaChaise', label: 'Tirer la chaise', icon: 'farce', categorie: 'farces', duree: 5, amitie: -5, romance: 0, mood: { emotion: 'joueux', intensity: 2 } },
+  { id: 'poissonChaise', label: 'Poisson sur la chaise', icon: 'farce', categorie: 'farces', duree: 10, amitie: -6, romance: -1, mood: { emotion: 'joueux', intensity: 3 } },
 ];
 
 /** Émotions positives : un Sim joyeux rehausse ceux qu'il approche. */
@@ -90,12 +127,16 @@ const POSITIVES: ReadonlySet<Emotion> = new Set<Emotion>([
 /** Déblocage par palier (§1 : « les relations débloquent de nouvelles
  *  interactions »). Retourne null = ouvert, sinon le palier requis. */
 export function actionDebloquee(actionId: string, rel: Relationship | undefined): string | null {
+  const r = rel ?? { amitie: 0, romance: 0 };
   if (actionId === 'complimenter') return palier(rel) === 'inconnu' ? 'connaissance' : null;
-  if (actionId === 'caliner') {
-    const r = rel ?? { amitie: 0, romance: 0 };
+  if (actionId === 'caliner') return r.amitie >= 30 || r.romance >= 30 ? null : 'ami';
+  if (actionId === 'danserRidicule' || actionId === 'menacer' || actionId === 'poissonChaise') {
     return r.amitie >= 30 || r.romance >= 30 ? null : 'ami';
   }
-  return null; // discuter, plaisanter, se disputer : toujours ouverts
+  if (actionId === 'embrasser') {
+    return r.amitie >= 60 || r.romance >= 70 ? null : 'ami proche';
+  }
+  return null; // ouvertes par défaut (3 par onglet débloqué)
 }
 
 /** Émotions négatives : la cible de mauvaise humeur encaisse moins bien. */

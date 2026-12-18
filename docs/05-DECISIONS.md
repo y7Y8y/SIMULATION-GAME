@@ -1289,3 +1289,60 @@ vide) · `etape6-foyer.png` (2 portraits, pastilles, sans compteur) ·
 2=3 souhaits ✓ (`5e8e93b`) · 3=boutique Potions&Traits ✓ (`71fa21e`) ·
 4=Simology + audit ✓ (`7e2f212`) · 5=4 vitesses ✓ (`f0d7db8`) ·
 6=foyer ✓ (`cbd7528`) · 7=rapport ✓ (ce commit).
+
+## D72 — 13/12/2026 — Corrections interface mobile (cahier, sans scène3D)
+
+**Principe** : aucun texte tronqué avec « … » — si un texte ne tient pas,
+on supprime le texte ou on réorganise (vérifié à360/390/430 avec
+« Alexandre » + « Hygiène · urgent » : **zéro overflow**, audit automatisé
+`_mobile.mjs` : scrollWidth ≤ clientWidth sur tous les sélecteurs de texte).
+
+1. **Portraits** : actif **52 px**, autres **34 px**, écart **6 px** ;
+   nom/humeur/indice à droite, **min-width130 px** (`.sim-title`,
+   padding résiduel « ★ » supprimé) ; anneau + pastille d'humeur conservés ;
+   tap = changer de Sim (inchangé).
+2. **File repliée** : `.z-file` **92 px** ; pastille en cours **36 px +
+   anneau**, jusqu'à **2 pastilles de28 px**, **« +N »** en badge absolu
+   (n'ajoute pas de largeur) ; **aucun libellé en replié** (`.qz-label`
+   supprimé) — les noms vivent dans la feuille dépliée (`.fs-lib`).
+   AUTOTRIM supprimé (inutile avec le badge absolu).
+3. **Noms d'actions** : « Déplacement » → **« Aller ici »** (action en
+   cours + file) ; noms courts Douche/Encas/Toilettes/Dormir/S'asseoir
+   (table `NOMS_COURTS` + libellés déjà courts).
+4. **Souhaits repliés** :3 pastilles **égales**, **icône + « +25 » sans
+   texte** (libellé retiré du chip, toujours dans l'aria-label + fiche
+   détail au tap avec « Passer ») ; total « ★25 » à gauche. **Points** :
+   `WISH_POINTS =25` **identique pour tous les souhaits** (donnée moteur —
+   signalé, pas inventé).
+5. **Carte sociale** : **5 onglets distincts** (Amical, Drôle, Romantique,
+   **Méchant — glyphe `rage` qui remplace « <> »**, **Farces — glyphe
+   `farce`**) ; **20 interactions** (5→20 :3 ouvertes +1 en cadenas par
+   onglet) ; onglets verrouillés = cadenas (Romantique → palier « ami »,
+   Farces → « connaissance », `categorieDebloquee`) ; tap sur un élément
+   verrouillé = **bulle du palier requis** (`.sc-bub`, + title) ;
+   **pointeur** carte→Sim (`.social-card::after`) ; **caméra recentrée sur
+   les deux Sims** à l'ouverture (`camera.centerBetween`, matrices
+   appliquées avant projection de l'ancre).
+6. **Humeur** : mot d'humeur **et** indice = une ligne chacun, **nowrap,
+   sans ellipsis** (`.sim-name`/`.mood-word`/`.sim-hint` purgés de
+   `text-overflow`).
+
+**Tests/adaptations (jamais affaiblis — spec remplacée)** :
+- `tests/social.test.ts` : «5 actions en4 familles,3 max » → **«20
+  actions en5 familles,3 ouvertes +1 cadenas par onglet »** (ordre des5
+  onglets imposé par la spec mobile).
+- `_v59` S7 : tailles pastilles **38/30 →36/28** (nouvelle spec).
+- `_wish2` `E2_remplace` : lisait `.wish-chip-label` (supprimé) → lit
+  l'**aria-label** des chips (sémantique conservée : le souhait passé est
+  bien remplacé).
+- `_needtap` `E1_tap_texte` : le replié n'a plus de libellé → le nom de
+  l'action est vérifié dans la **liste dépliée** (`.fs-lib`).
+
+**Captures** : `spec8-1-replie` (bloc replié2 Sims) · `spec8-2-besoins` ·
+`spec8-3-file` · **`mob-carte-sociale.png`** (carte ouverte :5 onglets,
+cadenas Romantique, pointeur, caméra paire) · **`mob-360.png`** (360 px,
+« Alexandre » + « Hygiène · urgent ») — + rejeux spec8-4/5, etape1-6.
+
+**Gates** : tsc0 · **144/144** · BUILD0 · HTTP200 · probes `_mobile`
+**PASS** · `_spec8` EXIT0 · `_v59` PASS · `_tapfix` PASS · `_verify`
+EXIT0 · `_wish2` PASS · `_needtap` PASS · `_shop2` PASS · `_vitesse` PASS.
