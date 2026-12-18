@@ -1189,3 +1189,32 @@ valide) = **144/144**.
 backdrop/croix, bloc d'abord) · `_spec8` → EXIT0 (5 états, simology:1) ·
 `_wish2` PASS · `_needtap` PASS · `_shop2` PASS · captures
 `etape4-simology.png` + spec8 re-capturés (390×844).
+
+## D69 — 13/12/2026 — Cahier TS4 · Étape5 : les4 boutons de vitesse
+
+**Décisions** (cahier §18 étape5, aucune nouvelle commande — `setSpeed`
+existe depuis R2) :
+- **Le cycle horloge (un bouton = avance d'un cran) disparaît** : la
+  carte horloge devient un conteneur (`div`) et, **à droite de l'heure**,
+  **4 boutons directs** : **Pause · ×1 · ×2 · ×3** (`role=group`).
+- **Le bouton actif est surligné** (fond or `#ffd76a`, texte sombre) +
+  `aria-pressed` ; un seul actif à tout moment. Le tap appelle
+  `onSpeedChange(i)` → `apply({type:'setSpeed'})` (commande existante,
+  **aucune nouvelle**).
+- Chaque bouton est un `<button>` (passe `UI_SELECTOR` caméra) ;
+  `.speed-pill` (ancienne pastille cyclique) et le `:active` de la carte
+  supprimés côté CSS.
+- **Adaptations probes** : `_verify.mjs` (« tap horloge jusqu'à Pause » →
+  tap direct sur le bouton Pause ; lecture `.speed-btn.active`) ;
+  `_vitesse.mjs` = probe dédié (4 libellés, ordre, position à droite de
+  l'heure, surlignage ×2 puis Pause, aria-pressed, pageerrors[]).
+- **Capture** : double `page.screenshot` conservée (l'environnement rend
+  parfois une couche périmée — cf. D67 ; la re-capture est correcte).
+
+**Tests** : inchangés (**144/144** — `clock.test` couvre déjà `setSpeed`).
+
+**Vérifications** : tsc 0 · **144/144** · build ✓ · `_vitesse.mjs` →
+**VITESSE PASS** (4 boutons, libellés, à droite de l'heure, actif unique
+surligné, ×2 puis Pause, aria-pressed, pageerrors[]) · `_v59` PASS ·
+`_verify` **EXIT0** (V1×3, V2, V3…) · capture `etape5-vitesse.png`
+(390×844 : ×2 doré).

@@ -64,7 +64,8 @@ const NEED_LABELS: Record<NeedKey, string> = {
   energie: 'Énergie',
 };
 
-/** Pastille de vitesse : le cycle Pause → ×1 → ×2 → ×3 → Pause. */
+/** Étape5 : les4 boutons de vitesse (cahier §18) — pause, ×1, ×2, ×3,
+ *  à droite de l'heure, bouton actif surligné. */
 const SPEED_LABELS: readonly string[] = ['Pause', '×1', '×2', '×3'];
 
 const SUN_SVG =
@@ -112,7 +113,7 @@ export class Hud {
   private readonly dayEl: HTMLElement;
   private readonly timeEl: HTMLElement;
   private readonly clockIcon: HTMLElement;
-  private readonly speedPillEl: HTMLElement;
+  private speedBtns: HTMLButtonElement[] = [];
   private readonly emotionEl: HTMLElement;
   private readonly faceEl: HTMLElement;
   private readonly autoRow: HTMLButtonElement;
@@ -230,23 +231,30 @@ export class Hud {
     window.addEventListener('resize', () => this.clampSocialCard());
 
     const top = el('div', 'hud-top');
-    const clock = document.createElement('button');
-    clock.type = 'button';
-    clock.className = 'clock-card card';
-    clock.setAttribute('aria-label', 'Vitesse du jeu — toucher pour changer');
+    // Étape5 : l'horloge n'est plus un bouton cyclique — à droite de
+    // l'heure,4 boutons (Pause, ×1, ×2, ×3) ; le tap vise setSpeed.
+    const clock = el('div', 'clock-card card');
     this.clockIcon = el('span', 'clock-icon');
     this.clockIcon.innerHTML = SUN_SVG;
     const clockText = el('div', 'clock-text');
     this.dayEl = el('span', 'clock-day', 'Jour 1');
     this.timeEl = el('span', 'clock-time', '08:00');
     clockText.append(this.dayEl, this.timeEl);
-    this.speedPillEl = el('span', 'speed-pill', SPEED_LABELS[1]);
-    clock.append(this.clockIcon, clockText, this.speedPillEl);
-    // Horloge = un SEUL bouton : tap = cycle des vitesses (setSpeed).
-    clock.addEventListener('click', () => {
-      const cur = this.lastSpeed < 0 ? 1 : this.lastSpeed;
-      this.onSpeedChange?.(((cur + 1) % 4) as 0 | 1 | 2 | 3);
+    const speedGroup = el('div', 'speed-group');
+    speedGroup.setAttribute('role', 'group');
+    speedGroup.setAttribute('aria-label', 'Vitesse du jeu');
+    this.speedBtns = SPEED_LABELS.map((lab, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'speed-btn';
+      b.textContent = lab;
+      b.setAttribute('aria-label', i === 0 ? 'Pause' : `Vitesse ${i}`);
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => this.onSpeedChange?.(i as 0 | 1 | 2 | 3));
+      return b;
     });
+    speedGroup.append(...this.speedBtns);
+    clock.append(this.clockIcon, clockText, speedGroup);
 
     // Cible de recentrage : sous l'horloge, coin haut droit (40 px).
     const focusBtn = document.createElement('button');
@@ -496,7 +504,12 @@ export class Hud {
     }
     if (state.speed !== this.lastSpeed) {
       this.lastSpeed = state.speed;
-      this.speedPillEl.textContent = SPEED_LABELS[state.speed] ?? 'Pause';
+      // Bouton actif surligné (cahier §18 étape5).
+      for (const [i, b] of this.speedBtns.entries()) {
+        const on = i === state.speed;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
     }
     if (!sim) return;
 

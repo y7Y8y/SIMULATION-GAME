@@ -208,14 +208,10 @@ const helpers = {
   logB.push(['x2 (lignes feuille mesurées)', String(x2)]);
 
   // 1b. JEU EN PAUSE pendant la mesure : l'autonomie ne doit rien ajouter
-  //     à la file (tap horloge jusqu'à « Pause »).
-  for (let g = 0; g < 4; g++) {
-    const v = (await B.page.locator('.speed-pill').innerText().catch(() => '')) ?? '';
-    if (v.includes('Pause')) break;
-    await B.page.locator('.clock-card').tap().catch(() => {});
-    await B.page.waitForTimeout(300);
-  }
-  logB.push(['vitesse', (await B.page.locator('.speed-pill').innerText().catch(() => '')) ?? '?']);
+  //     à la file (étape5 :4 boutons directs — tap sur « Pause »).
+  await B.page.locator('.speed-btn').first().tap().catch(() => {});
+  await B.page.waitForTimeout(300);
+  logB.push(['vitesse', (await B.page.locator('.speed-btn.active').innerText().catch(() => '')) ?? '?']);
 
   // 2. setup : current + 1 en file (n0 = 1) puis 3 picks → +1, +2, +3
   if (!(await B.page.locator('.social-card').isVisible().catch(() => false))) oc1 = await ouvrirCarte(B.page);
