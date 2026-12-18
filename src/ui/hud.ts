@@ -169,6 +169,10 @@ export class Hud {
 
   /** Dernier état vu — pour re-rendre au tap sur la pastille (et4d). */
   private lastState: GameState | null = null;
+  /** R2 · bandeau souhaits (mode besoins) : points + chips actives. */
+  private wishPtsNum!: HTMLElement;
+  private wishListEl!: HTMLElement;
+  private lastWishSig = '';
 
   // Cache des valeurs affichées (DOM write seulement si changement)
   private lastDay = -1;
@@ -314,7 +318,19 @@ export class Hud {
       needs.append(row);
       this.needRows.set(key, row);
     }
-    needsWrap.append(needs);
+    // R2 · Souhaits (mode besoins) : bandeau sous la grille — points de
+    // satisfaction (étoile) + chips des3 à4 souhaits actifs.
+    const wishes = el('div', 'wishes');
+    wishes.setAttribute('role', 'list');
+    wishes.setAttribute('aria-label', 'Souhaits');
+    const wishPts = el('span', 'wish-pts');
+    const wishPtsGlyph = el('span', 'wish-glyph');
+    wishPtsGlyph.innerHTML = GLYPHS.etoile ?? '';
+    this.wishPtsNum = el('b', '', '0');
+    wishPts.append(wishPtsGlyph, this.wishPtsNum);
+    this.wishListEl = el('div', 'wish-list');
+    wishes.append(wishPts, this.wishListEl);
+    needsWrap.append(needs, wishes);
 
     // Rangée fixe du bas (spéc) : [zone portrait flex1 | filet blanc14 %
     // | zone file ~136 px]. Les taps des zones basculent les vues.
@@ -521,6 +537,24 @@ export class Hud {
     if (grabState !== this.lastGrabState) {
       this.lastGrabState = grabState;
       this.grabEl.dataset.state = grabState;
+    }
+
+    // R2 · Souhaits : signature complète (points + ids/libellés) dans le
+    // cache d'update — rebuild seulement si ça change (règle projet).
+    const wishSig = `${sim.satisfaction}|${sim.wishes.map((w) => `${w.id}:${w.label}`).join('|')}`;
+    if (wishSig !== this.lastWishSig) {
+      this.lastWishSig = wishSig;
+      this.wishPtsNum.textContent = String(sim.satisfaction);
+      this.wishListEl.innerHTML = '';
+      for (const w of sim.wishes) {
+        const chip = el('div', 'wish-chip');
+        chip.setAttribute('role', 'listitem');
+        chip.setAttribute('aria-label', `Souhait : ${w.label}`);
+        const g = el('span', 'wish-glyph');
+        g.innerHTML = GLYPHS[w.icon] ?? '';
+        chip.append(g, el('span', 'wish-label', w.label));
+        this.wishListEl.append(chip);
+      }
     }
 
     this.renderActionLine(state);

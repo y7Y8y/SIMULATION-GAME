@@ -900,3 +900,39 @@ mécaniques seulement, jamais les noms ; (3) ordre conseillé mis à jour
 
 **Vérifications** : documentation uniquement (aucun code) — TS ✓ ;
 **120/120** ; build ✓.
+
+## D62 — R2-1 : souhaits (3 à4) + points de satisfaction — v62
+**Date :** 2026-12-13 · **Statut :** livré (première étape de R2, après
+levée explicite de l'interdiction `src/sim/*` prononcée par le joueur :
+« Oui »).
+
+**Ce qui existe maintenant** (roadmap §5, première brique) :
+- **État** (`SimState`) : `wishes` (3 à4 actifs) + `satisfaction` (points),
+  sauvegardés ; **migration** dans `deserializeState` : les vieilles
+  sauvegarde sans souhaits en régénèrent, les points absents valent0
+  (pas d'incrément de `SAVE_VERSION` — donnée optionnelle reconstruite).
+- **`src/sim/wishes.ts` (nouveau, purs et testables)** : génération
+  déterministe (aucun `Math.random`) selon **traits** (TRAIT_BOOST),
+  **humeur** (emotionBoost), **objets présents** (un souhait d'action exige
+  l'objet sur le lot), **relations** (social nommé « Discuter avec X »,
+  pondéré par l'amitie, plaisanter/câliner selon paliers) + filet « besoin
+  <85 % » jamais vide ; jitter horaire (2 h) pour varier sans RNG.
+  `grantWish` : retrait → `+WISH_POINTS` (25) → replacement (le souhait
+  réalisé ne se re-propose pas aussitôt).
+- **Hooks (règle : aucun `step`/`apply` sans test qui le couvre)** :
+  fin d'action dans `tickAction` (kind `action`), `socialInteract` dans
+  `apply` (kind `social`), seuil85 % dans `step` (kind `need`) — gardes
+  `wishes.some(...)` : zéro allocation quand rien ne correspond.
+- **HUD** : bandeau `.wishes` sous la grille du mode besoins — étoile +
+  points + chips11 px (libellé + glyphe), `role=list`, **signature
+  dédiée dans le cache de `Hud.update`** (règle projet).
+- **Retour** : toast « Souhait réalisé · +N » via diff de satisfaction du
+  Sim focalisé dans `frame` (ordre des appels existants inchangé).
+
+**Vérifications** : TS ✓ ; **130/130** (nouveau `tests/wishes.test.ts` :
+génération, seuil, action, social, plafond3-4, migration, roundtrip) ;
+build ✓ ; **probe `_wish.mjs` → WISH PASS** (4 chips, aria, réouverture
+stable, `pts:25` observé en live = boucle autonomie→action→points
+prouvée, pageerrors aucunes) ; **QA non-régression** : `_v59` PASS,
+`_tapfix` PASS, `_verify` PASS (V1×3, V2 deltas[2,3,4], V38/0 coupées) ;
+capture `r2-1-souhaits.png` (390×844).

@@ -473,6 +473,72 @@ body {
   white-space: nowrap;
 }
 
+/* R2 · Souhaits (mode besoins) : bandeau sous la grille d'anneaux —
+   points de satisfaction (étoile) + chips des3 à4 souhaits actifs. */
+.wishes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.wish-pts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd76a;
+}
+
+.wish-pts .wish-glyph {
+  display: inline-flex;
+}
+
+.wish-pts .wish-glyph svg {
+  width: 13px;
+  height: 13px;
+}
+
+.wish-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wish-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.wish-chip .wish-glyph {
+  display: inline-flex;
+  flex: none;
+}
+
+.wish-chip .wish-glyph svg {
+  width: 12px;
+  height: 12px;
+}
+
+.wish-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Bulle de valeur au tap : « Faim ·30 % » pendant2 s. */
 .need-bubble {
   position: absolute;

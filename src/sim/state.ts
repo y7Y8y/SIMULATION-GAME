@@ -22,6 +22,13 @@ import {
 import { buildNav, findPath, nearestWalkable, type NavGrid, type Vec2 } from './nav';
 import { chooseAutoAction } from './autonomy';
 import { pickTraits, TRAITS } from './traits';
+import {
+  WISH_NEED_TARGET,
+  generateWishes,
+  grantWish,
+  type Wish,
+  type WishCtx,
+} from './wishes';
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
 /** v2 = foyer (F1) + âge (F2) — migration v1 dans serialize.ts. */
@@ -133,6 +140,10 @@ export interface SimState {
   current: CurrentAction | null;
   /** File d'attente d'actions. */
   queue: QueueEntry[];
+  /** R2 · Souhaits actifs (3 à4) — générés en début de partie et remplis. */
+  wishes: Wish[];
+  /** R2 · Points de satisfaction (un souhait réalisé = WISH_POINTS). */
+  satisfaction: number;
   /** Grâce joueur : l'autonomie reste suspendue jusqu'à `timeMinutes`
    *  après une annulation/déplacement joueur — sinon elle reprend la main
    *  immédiatement et le joueur « ne peut plus déplacer » son Sim. */
@@ -239,6 +250,8 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       pending: null,
       current: null,
       queue: [],
+      wishes: [],
+      satisfaction: 0,
     };
     // Moodlets de personnalité (permanents) — M2.
     for (const tid of traits) {
@@ -254,10 +267,22 @@ export function createInitialState(seed: number, playerName = 'Alex', nSims = 1)
       makeSim('sim-2', PRENOMS[(seed >>> 3) % PRENOMS.length]!, pickTraits(seed + 977), 3.6, 4),
     );
   }
+  const horloge = initialClock();
+  // R2 · souhaits initiaux : générés une fois le foyer connu (les autres
+  // Sims nourrissent le social) — liste pleine dès la première frame.
+  for (const s of sims) {
+    s.wishes = generateWishes(s, {
+      objects,
+      others: sims
+        .filter((x) => x.id !== s.id)
+        .map((x) => ({ id: x.id, nom: x.nom, amitie: 0, romance: 0 })),
+      clock: horloge,
+    });
+  }
   return {
     version: SAVE_VERSION,
     timeMinutes: 0,
-    clock: initialClock(),
+    clock: horloge,
     speed: 1,
     autonomyLevel: 1,
     sims,
@@ -298,6 +323,18 @@ export function actionFor(objects: readonly PlacedObject[], objectId: string, ac
 // ------------------------------------------------------------------ commandes
 
 /** Point d'entrée unique des mutations externes (UI, IA). */
+/** Contexte R2 des souhaits du Sim : objets du lot, autres Sims + relation,
+ *  horloge (variété déterministe de la génération). */
+function wishCtx(state: GameState, sim: SimState): WishCtx {
+  const others = state.sims
+    .filter((s) => s.id !== sim.id)
+    .map((s) => {
+      const r = state.relationships[pairKey(sim.id, s.id)];
+      return { id: s.id, nom: s.nom, amitie: r?.amitie ?? 0, romance: r?.romance ?? 0 };
+    });
+  return { objects: state.objects, others, clock: state.clock };
+}
+
 export function apply(state: GameState, cmd: Command): void {
   switch (cmd.type) {
     case 'setSpeed':
@@ -381,6 +418,10 @@ export function apply(state: GameState, cmd: Command): void {
       // suite (visage HUD, plumbob et carte sociale changent d'un coup).
       acteur.emotion = refreshMood(acteur.besoins, acteur.moodlets, state.timeMinutes);
       cible.emotion = refreshMood(cible.besoins, cible.moodlets, state.timeMinutes);
+      // R2 · souhait social réalisé (les effets viennent d'être joués).
+      if (acteur.wishes.some((w) => w.kind === 'social')) {
+        grantWish(acteur, (w) => w.kind === 'social', wishCtx(state, acteur));
+      }
       break;
     }
     case 'moveSimTo': {
@@ -582,6 +623,17 @@ export function step(state: GameState, minutes: number): void {
     followPath(state, sim, minutes);
     if (sim.current) tickAction(state, sim, minutes);
     sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    // R2 · souhait de besoin : seuil85 % atteint → réalisé.
+    if (sim.wishes.some((w) => w.kind === 'need')) {
+      grantWish(
+        sim,
+        (w) =>
+          w.kind === 'need' &&
+          w.target in sim.besoins &&
+          sim.besoins[w.target as keyof Needs] >= WISH_NEED_TARGET,
+        wishCtx(state, sim),
+      );
+    }
     // Autonomie fondation : inactif + besoin critique → il enclenche lui-même
     // son action (aucune file en cours = le joueur garde la main sinon ;
     // hold = grâce après annulation joueur, pour ne pas lui reprendre la main).
@@ -772,6 +824,10 @@ function tickAction(state: GameState, sim: SimState, minutes: number): void {
         },
         state.timeMinutes,
       );
+    }
+    // R2 · souhait d'action réalisé (l'action vient de se terminer).
+    if (sim.wishes.some((w) => w.kind === 'action')) {
+      grantWish(sim, (w) => w.kind === 'action' && w.target === found.def.id, wishCtx(state, sim));
     }
     sim.current = null;
     pump(state, sim);

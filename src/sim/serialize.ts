@@ -8,6 +8,7 @@ import {
 } from './state';
 import { buildNav } from './nav';
 import type { PlacedObject } from './objects';
+import { normalizeWishes } from './wishes';
 
 export function serializeState(state: GameState): string {
   return JSON.stringify(state, (key, value) => (key === 'nav' ? undefined : value));
@@ -65,11 +66,12 @@ export function deserializeState(json: string): GameState | null {
     state.autonomyLevel = s.autonomyLevel;
   }
   state.objects = s.objects.map((o) => ({ ...o, use: { ...o.use } }));
-  state.sims = s.sims.map((sim) => {
+  const simsBruts = s.sims; // local : le rétrécissement vit dans la closure
+  state.sims = simsBruts.map((sim) => {
     // Migration v2 → v3 : la file de discussions du Sim devient des entrées
     // de la file commune (converser est une action, comme les autres) ; le
     // champ v2 n'est pas repris (une sauvegarde v3 ne le contient plus).
-    const brut = sim as typeof sim & { socialQueue?: unknown };
+    const brut = sim as typeof sim & { socialQueue?: unknown; wishes?: unknown; satisfaction?: unknown };
     const socV2 = brut.socialQueue;
     delete brut.socialQueue;
     const fileSociale: { social: { actionId: string; targetId: string } }[] = Array.isArray(socV2)
@@ -95,6 +97,24 @@ export function deserializeState(json: string): GameState | null {
         sim.social && typeof sim.social.actionId === 'string' && typeof sim.social.remaining === 'number'
           ? sim.social
           : null,
+      // R2 · migration : les vieilles sauvegarde (sans souhaits) en
+      // régénèrent ; une liste valide est conservée et bornée. Les points
+      // absents valent0.
+      wishes: normalizeWishes(
+        brut.wishes,
+        { besoins: sim.besoins, traits: sim.traits, emotion: sim.emotion },
+        {
+          objects: state.objects,
+          others: simsBruts
+            .filter((x) => x !== sim)
+            .map((x) => ({ id: x.id, nom: x.nom, amitie: 0, romance: 0 })),
+          clock: state.clock,
+        },
+      ),
+      satisfaction:
+        typeof brut.satisfaction === 'number' && Number.isFinite(brut.satisfaction)
+          ? brut.satisfaction
+          : 0,
     };
   });
   // Focus (absent des vieilles sauvegarde → premier Sim).

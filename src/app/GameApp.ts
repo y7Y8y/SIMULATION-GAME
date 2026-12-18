@@ -63,6 +63,9 @@ export class GameApp {
 
   private toast: HTMLElement | null = null;
   private toastTimer = 0;
+  /** R2 · suivi de satisfaction du Sim focalisé (toast de souhait). */
+  private lastSatKey = '';
+  private lastSat = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -377,6 +380,21 @@ export class GameApp {
 
   // ------------------------------------------------------------------ toasts
 
+  /** R2 · retour de souhait : la satisfaction du Sim focalisé a bougé →
+   *  toast. Le changement vient de step() (réalisation automatique). */
+  private wishToast(): void {
+    const sim = this.focusSim;
+    if (this.lastSatKey !== sim.id) {
+      this.lastSatKey = sim.id;
+      this.lastSat = sim.satisfaction;
+      return;
+    }
+    if (sim.satisfaction > this.lastSat) {
+      this.showToast(`Souhait réalisé · +${sim.satisfaction - this.lastSat}`, 2600);
+    }
+    this.lastSat = sim.satisfaction;
+  }
+
   showToast(text: string, durationMs = 4200): void {
     if (!this.toast) {
       this.toast = document.createElement('div');
@@ -439,6 +457,7 @@ export class GameApp {
     const simMinutes = this.acc.tick(dtMs, this.state.speed);
     if (simMinutes > 0) {
       step(this.state, simMinutes);
+      this.wishToast(); // R2 : toast si un souhait vient de se réaliser
       this.hud.update(this.state);
       this.lot.updateLighting(this.state.clock.minuteOfDay); // le soleil tourne → ombres à refaire
       this.lot.advanceTime(simMinutes);
