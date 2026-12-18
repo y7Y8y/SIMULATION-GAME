@@ -23,9 +23,10 @@ export interface Wish {
   target: string;
 }
 
-/** Nombre de souhaits actifs simultanés (3 à4, roadmap §5). */
+/** Nombre de souhaits actifs simultanés : toujours 3 (cahier §2 étape2 —
+ *  le quatrième souhait et le mode dédié ont été supprimés). */
 export const WISH_MIN = 3;
-export const WISH_MAX = 4;
+export const WISH_MAX = 3;
 /** Points de satisfaction accordés par un souhait réalisé. */
 export const WISH_POINTS = 25;
 /** Seuil d'accomplissement d'un souhait de besoin (pour cent). */

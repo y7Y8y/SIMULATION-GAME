@@ -25,6 +25,7 @@ import { buildNav, findPath, nearestWalkable, type NavGrid, type Vec2 } from './
 import { chooseAutoAction } from './autonomy';
 import { pickTraits, TRAITS } from './traits';
 import {
+  WISH_MAX,
   WISH_NEED_TARGET,
   generateWishes,
   grantWish,
@@ -199,7 +200,10 @@ export type Command =
   /** Interaction sociale (R1) : acteur → cible, effet sur la paire. */
   | { type: 'socialInteract'; actorId: string; targetId: string; actionId: string }
   /** R2-2 : acheter une récompense (points → trait ou objet du lot). */
-  | { type: 'buyReward'; simId: string; rewardId: string };
+  | { type: 'buyReward'; simId: string; rewardId: string }
+  /** Étape2 : « Passer » un souhait — remplacement immédiat, gratuit
+   *  (la croix rouge des whims TS4). */
+  | { type: 'passWish'; simId: string; wishId: string };
 
 /** Apport d'environnement des objets à moins de 7 m (contextuel, M2b). */
 const DECOR_SCORE: Record<string, number> = {
@@ -350,6 +354,21 @@ export function apply(state: GameState, cmd: Command): void {
     case 'setFocus':
       if (state.sims.some((s) => s.id === cmd.simId)) state.focus = cmd.simId;
       break;
+    case 'passWish': {
+      const sim = findSim(state, cmd.simId);
+      if (!sim) break;
+      const i = sim.wishes.findIndex((w) => w.id === cmd.wishId);
+      if (i < 0) break;
+      sim.wishes.splice(i, 1);
+      // Remplacement immédiat (croix TS4) : régénère UN souhait hors des ids
+      // déjà présents (y compris celui qu'on vient de passer) — la liste
+      // garde toujours WISH_MAX, points inchangés.
+      const excl = new Set(sim.wishes.map((w) => w.id));
+      excl.add(cmd.wishId);
+      const suite = generateWishes(sim, wishCtx(state, sim), excl);
+      sim.wishes.push(...suite.slice(0, WISH_MAX - sim.wishes.length));
+      break;
+    }
     case 'socialInteract': {
       const acteur = findSim(state, cmd.actorId);
       const cible = findSim(state, cmd.targetId);

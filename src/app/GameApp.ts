@@ -155,6 +155,12 @@ export class GameApp {
     // Étape1 · tap sur un besoin : le Sim va le remplir — l'objet (ou le
     // Sim) le plus proche qui comble ce besoin ; sinon un message court.
     this.hud.onNeedTap = (key) => this.satisfaireBesoin(key);
+    // Étape2 · « Passer » un souhait : remplacement immédiat (croix TS4).
+    this.hud.onPassWish = (wishId) => {
+      apply(this.state, { type: 'passWish', simId: this.focusSim.id, wishId });
+      this.hud.update(this.state);
+      this.requestRender();
+    };
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
     };

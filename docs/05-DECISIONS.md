@@ -1063,3 +1063,41 @@ actions (**+migration v3 → v4** :6 clés, souhait confort retiré) ;
 tap « Faim » → « Manger » en file, indice replié, pageerrors[]) ·
 **`_v59` PASS** · captures `etape1-besoins.png` + `etape1-replie.png`
 (390×844).
+
+## D66 — 13/12/2026 — Cahier TS4 · Étape2 : les souhaits à 3, rangée compacte
+
+**Décisions** (cahier §2 étape2 + TS4 vérifié) :
+- **`WISH_MAX = 4 → 3`** (`WISH_MIN` = 3 : la liste est toujours exactement
+  de3). Le quatrième souhait disparaît avec le mode.
+- **Mode « souhaits » supprimé** : `setMode/openMode/toggleMode` n'acceptent
+  plus que `besoins | file` ; classes `mode-souhaits`, `.wishes-pane`,
+  `.wish-row*`, `.wishes-head`, `.hp-pts`, `.shop-btn` et la puce `.pts-chip`
+  (entrée du mode) **supprimées des deux côtés** (TS + CSS, styles orphelins
+  compris) ; le terme `.wishes-pane` sort du calcul de `blockOpenHeight`.
+- **Rangée compacte `.wishes-strip`** : toujours visible, entre le corps
+  déroulable et la rangée fixe (« près du portrait », TS4 affiche les whims
+  au-dessus du portrait) — **total ★ à gauche** (l'étape3 y branchera le
+  panneau Aspirations) + **3 chips** : icône + texte court (ellipsis) +
+  **+25** doré. Signature d'update inchangée (points + ids/libellés).
+- **Tap sur un souhait → détail + « Passer »** : feuille légère
+  (backdrop + carte centrée, patron profil/boutique) avec libellé complet,
+  « Récompense · +25 points », boutons **Passer** / **Fermer**.
+  « Passer » = la **croix rouge des whims TS4** : remplacement immédiat et
+  gratuit → **nouvelle commande `passWish`** (aucune commande existante ne
+  pouvait le faire) : retire le souhait, régénère UN souhait **hors des ids
+  restants et hors l'id passé** (piqûre : sans cette garde, le même souhait
+  pouvait être re-tiré), points inchangés ; id inconnu = no-op atomique.
+- `.wishes-strip` et `.wish-detail*` ajoutés à `UI_SELECTOR` (tactile DIV).
+- `_wish.mjs` (probe du mode supprimé) **supprimé**, remplacé par
+  `_wish2.mjs` ; `_shop.mjs` sera remplacé en étape3 (l'entrée boutique a
+  quitté l'en-tête du mode).
+
+**Tests** : `wishes.test` s'appuie sur `WISH_MAX` (auto-adapté à3) ;
+**+1 test `passWish`** (remplacement, gratuité, id inconnu) dans
+`actions.test` = **141/141**.
+
+**Vérifications** : tsc 0 · **141/141** · build ✓ · probe `_wish2.mjs` →
+**WISH2 PASS** (strip + total,3 chips +25, puce/pane absents, détail complet,
+Passer remplace sans points, fermeture backdrop, pageerrors[]) ·
+**`_v59` PASS · `_needtap` PASS** · captures `etape2-souhaits.png` +
+`etape2-detail.png` (390×844).

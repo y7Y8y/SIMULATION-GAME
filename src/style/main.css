@@ -496,120 +496,154 @@ body {
   background: var(--bad);
 }
 
-/* R2 · chip de points « ★ N » — coin haut droit de la zone portrait (tap =
-   mode souhaits : même déroulé et mêmes règles que besoins/file). */
-.pts-chip {
-  position: absolute;
-  top: 0;
-  right: 0;
+/* Étape2 · rangée de souhaits : toujours visible entre le corps déroulable
+   et la rangée fixe — total ★ + 3 souhaits (icône + texte court + points). */
+.wishes-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 0;
+  min-width: 0;
+}
+
+.wishes-total {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 7px;
+  flex: none;
+  padding: 3px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   font-size: 11px;
   font-weight: 700;
-  line-height: 1.4;
   color: #ffd76a;
-  -webkit-tap-highlight-color: transparent;
 }
 
-.pts-chip.active {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.pts-glyph {
+.wishes-total-glyph {
   display: inline-flex;
 }
 
-.pts-chip .pts-glyph svg,
-.wishes-head .pts-glyph svg {
+.wishes-total-glyph svg {
   width: 12px;
   height: 12px;
 }
 
-/* R2 · mode souhaits : une ligne par souhait (icône + texte15 px, SANS
-   forme de bouton) + total des points en en-tête. */
-.sim-card.mode-souhaits .dock-clip > .wishes-pane {
-  display: grid;
-}
-
-.wishes-pane {
-  align-content: start;
-  gap: 8px;
-  padding: 8px 4px 12px;
-  min-width: 0;
-}
-
-.wishes-head {
+.wish-chip {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #ffd76a;
-}
-
-.wish-rows {
-  display: grid;
-  gap: 10px;
+  flex: 1;
   min-width: 0;
-}
-
-.wish-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text);
-  min-width: 0;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.wish-row-glyph {
+.wish-chip:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.wish-chip-glyph {
   display: inline-flex;
   flex: none;
   color: var(--text-dim);
 }
 
-.wish-row-glyph svg {
-  width: 16px;
-  height: 16px;
+.wish-chip-glyph svg {
+  width: 12px;
+  height: 12px;
 }
 
-.wish-row-label {
+.wish-chip-label {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* R2-2 · en-tête souhaits : total à gauche, entrée « Boutique » à droite. */
-.wishes-head {
-  justify-content: space-between;
-  width: 100%;
+.wish-chip-pts {
+  flex: none;
+  font-weight: 700;
+  color: #ffd76a;
 }
 
-.hp-pts {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* Détail d'un souhait (tap) : libellé + récompense + « Passer » — la
+   croix rouge des whims TS4 : remplacement immédiat, gratuit. */
+.wish-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 56;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto; /* #hud est pe:none : les enfants le réactivent */
 }
 
-.shop-btn {
+.wish-detail {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 57;
+  width: min(300px, calc(100vw - 40px));
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+
+.wish-detail-glyph svg {
+  width: 26px;
+  height: 26px;
+}
+
+.wish-detail-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wish-detail-pts {
+  font-size: 13px;
+  color: #ffd76a;
+}
+
+.wish-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.wish-pass,
+.wish-close {
   border: 0;
-  background: rgba(255, 255, 255, 0.08);
   border-radius: 8px;
-  padding: 4px 8px;
+  padding: 7px 14px;
   font-family: var(--font);
   font-size: 13px;
   font-weight: 600;
-  color: #ffd76a;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
-.shop-btn:active {
-  background: rgba(255, 255, 255, 0.16);
+.wish-pass {
+  background: #ffd76a;
+  color: #222;
+}
+
+.wish-close {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
 }
 
 /* R2-2 · feuille boutique (externe — même patron que la fiche profil). */

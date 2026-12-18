@@ -207,6 +207,21 @@ describe('sauvegarde (serialisation)', () => {
     expect(back!.sims[0]!.wishes.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('passWish : remplace un souhait sur-le-champ (croix TS4), gratuit', () => {
+    const state = createInitialState(6);
+    const sim = state.sims[0]!;
+    expect(sim.wishes).toHaveLength(3); // toujours3 (cahier §2 étape2)
+    const av = sim.wishes[0]!.id;
+    apply(state, { type: 'passWish', simId: sim.id, wishId: av });
+    expect(sim.wishes).toHaveLength(3);
+    expect(sim.wishes.some((w) => w.id === av)).toBe(false);
+    expect(sim.satisfaction).toBe(0); // « Passer » ne coûte ni ne rapporte
+    // Un id inconnu ne change rien (commande atomique).
+    const avant = JSON.stringify(sim.wishes.map((w) => w.id));
+    apply(state, { type: 'passWish', simId: sim.id, wishId: 'need:inexistant' });
+    expect(JSON.stringify(sim.wishes.map((w) => w.id))).toBe(avant);
+  });
+
   it('un JSON corrompu est refusé sans planter', () => {
     expect(deserializeState('pas du json')).toBeNull();
     expect(deserializeState('{"version":999}')).toBeNull();
