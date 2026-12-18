@@ -842,3 +842,34 @@ pastille en haut à gauche et des panneaux séparés.
 mockups) ; **probe v59 14/14** ; **tapfix PASS** (T1-T6) ;
 **`_verify` V1×3 + V2 + V3 PASS** (V1 : croisement mesuré seulement en
 chevauchement vertical — capsules en bas, horloge en haut).
+
+## D60 — R1 validé par le joueur → R2 débloqué
+**Date :** 2026-12-13 · **Statut :** validation prononcée (« Validé R1 »)
+
+**Décision** : le joueur valide le bloc **R1 · Social vivant** (feuille de
+route §4 — livré D43→D48, v44→v49) : le critère « fin quand » est jugé
+satisfait, sans scénario de validation24 h supplémentaire. La contrainte
+**« R1 avant R2 »** est levée : le bloc **R2 · Souhaits, émotions et
+histoires** (§5) est débloqué.
+
+**Portée R2 proposée** (ordre de découpe) :
+1. **Satisfaction + souhaits** —3 à4 souhaits actifs, générés selon
+   traits, humeur, objets présents et relations ; réalisation → points
+   de satisfaction.
+2. **Boutique de récompenses** — points → traits/objets.
+3. **Aspirations** — objectif de vie + trame de jalons liée à la
+   personnalité.
+4. **Émotions → visages/actions** — variantes (concentré, inspiré,
+   joueux, gêné, en colère) avec animations propres.
+5. **Mémoire** — événements marquants (première dispute, premier
+   baiser…) visibles dans une fiche.
+6. **Événements surprises** — ~1 par jour de jeu (visite, panne,
+   incendie, cadeau, rumeur) ; journal F6 associé.
+
+**Règle signalée** : l'étape1 exige de toucher `src/sim/*` (état
+`wishes`/`satisfaction` + `Command` dédiée) — interdit de fait jusqu'à
+levée explicite de la restriction par le joueur (arrêt et annonce
+prévue).
+
+**Vérifications** : documentation uniquement (aucun code) — TS ✓ ;
+**120/120** ; build ✓.
