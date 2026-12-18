@@ -47,10 +47,10 @@ await page.waitForTimeout(700);
 r.S3_ferme = (await page.locator('.file-sheet').count()) === 0;
 r.S3_cam_down = (await page.evaluate(() => Number(document.getElementById('game-canvas')?.dataset.viewLift ?? 0))) === 0;
 
-// 4 · visage = CHANGER de Sim (rétrogradation v60) — n'ouvre RIEN ;
+// 4 · portrait du foyer = CHANGER de Sim (étape6) — n'ouvre RIEN ;
 //     la zone portrait ouvre les besoins, la scène referme.
 const nomAvant = await page.locator('.sim-name').innerText();
-await page.locator('.sim-face-btn').tap();
+await page.locator('.fam-portrait:not(.active)').first().tap();
 await page.waitForTimeout(500);
 const nomApres = await page.locator('.sim-name').innerText();
 r.S4_visage_switch = nomApres !== nomAvant;
@@ -102,15 +102,12 @@ r.S5_bloc_dabord =
 await page.locator('.simology-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
 await page.waitForTimeout(300);
 
-// 6 · badge = changer de Sim (2 sims au départ)
-const nom0 = await page.locator('.sim-name').innerText();
-const badge = page.locator('.sim-count');
-if ((await badge.count()) > 0 && (await badge.innerText()).trim()) {
-  await badge.tap();
-  await page.waitForTimeout(450);
-  const nom1 = await page.locator('.sim-name').innerText();
-  r.S6_badge_switch = nom1 !== nom0;
-} else r.S6_badge_switch = 'badge absent';
+// 6 · étape6 : le compteur « N » a disparu — un portrait par membre (2)
+//     avec pastille d'humeur ; le changement de Sim est couvert en S4.
+r.S6_compteur_supprime = (await page.locator('.sim-count').count()) === 0;
+r.S6_portraits = (await page.locator('.fam-portrait').count()) === 2;
+r.S6_pastille = (await page.locator('.fam-dot').count()) === 2;
+await page.screenshot({ path: 'etape6-foyer.png', timeout: 25000 });
 
 // 7 · tailles du bloc : pastille courante38, suivante30 (si file) — la
 //     vue besoins est ouverte pour mesurer l'anneau (36 px réels).
@@ -144,7 +141,7 @@ const ok =
   r.S4_visage_switch && r.S4_visage_n_ouvre_pas && r.S4_zone_besoins && r.S4_cam_up && r.S4_scene_replie &&
   r.S5_nom_fiche && r.S5_hors_bloc && r.S5_traits && r.S5_backdrop_ferme &&
   r.S5_croix_ferme && r.S5_bloc_dabord &&
-  r.S6_badge_switch === true &&
+  r.S6_compteur_supprime && r.S6_portraits && r.S6_pastille &&
   r.S7_pills.cur === 38 &&
   (r.S7_pills.next === -1 || r.S7_pills.next === 30) &&
   r.S7_pills.ring > 0 &&

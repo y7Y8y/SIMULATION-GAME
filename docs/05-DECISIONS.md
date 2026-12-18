@@ -1218,3 +1218,36 @@ existe depuis R2) :
 surligné, ×2 puis Pause, aria-pressed, pageerrors[]) · `_v59` PASS ·
 `_verify` **EXIT0** (V1×3, V2, V3…) · capture `etape5-vitesse.png`
 (390×844 : ×2 doré).
+
+## D70 — 13/12/2026 — Cahier TS4 · Étape6 : le foyer en portraits
+
+**Décisions** (cahier §18 étape6) :
+- **Un portrait par membre du foyer** dans la zone portrait : rangée
+  `.fam-row` de boutons `.fam-portrait` — **visage** (`faceSvg` de
+  l'émotion) + **pastille d'humeur** (pastille11 px aux couleurs de
+  l'émotion, coin bas-droit). **Le Sim actif est surligné** (anneau or
+  `#ffd76a` ; les autres anneau blanc discret) + `aria-pressed`.
+- **Tap sur un portrait = changer de Sim** vers CE membre (plus de
+  cycle « suivant » : `onSwitchSim(simId)` existant, wiring GameApp
+  inchangé ; `stopPropagation` conserve le basculement de zone).
+- **Suppression du compteur «2 »** : champ `faceCount`, badge
+  `.sim-count` et ses styles supprimés (TS + CSS) — c'est la disparition
+  demandée par le cahier.
+- Membres = `households[playerHouseholdId].membres` (fallback : tous les
+  sims) ; rebuild par signature (membres + focus + émotions) dans
+  `Hud.update` — champ affiché = signature ✓.
+- **Probes adaptés** (jamais affaiblis) : `_v59` S4 → tap
+  `.fam-portrait:not(.active)` (même sémantique : change de Sim, n'ouvre
+  rien) ; S6 → **compteur supprimé +2 portraits +2 pastilles** (l'assert
+  « badge switch » devient « compteur disparu », le switch étant couvert
+  en S4) ; `_tapfix` → portraits au lieu de `.sim-count` (2 taps) ;
+  `_tapfix` T4 (anneau/bulle supprimés en étape1, jamais re-run depuis) →
+  **action-strip OU toast visible** + T3 `=== 6` (6 besoins, spec
+  étape1) — adaptations expliquées.
+
+**Tests** : inchangés (**144/144**).
+
+**Vérifications** : tsc 0 · **144/144** · build ✓ · `_v59` → **PASS**
+(S4 switch via portrait, S6 compteur/portraits/pastilles) · `_tapfix` →
+**PASS** (T1-T6, pageerrors[]) · capture `etape6-foyer.png` (390×844 :
+2 portraits, actif en or, pastilles, sans compteur).

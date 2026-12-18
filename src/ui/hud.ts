@@ -115,7 +115,9 @@ export class Hud {
   private readonly clockIcon: HTMLElement;
   private speedBtns: HTMLButtonElement[] = [];
   private readonly emotionEl: HTMLElement;
-  private readonly faceEl: HTMLElement;
+  /** Étape6 · Foyer : un portrait par membre (visage + pastille d'humeur). */
+  private famRow!: HTMLElement;
+  private lastFamSig = '';
   private readonly autoRow: HTMLButtonElement;
   private readonly nameEl: HTMLElement;
   private readonly hintEl: HTMLElement;
@@ -126,8 +128,6 @@ export class Hud {
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
   private readonly objectSheetList: HTMLElement;
-  private readonly faceBtn: HTMLButtonElement;
-  private readonly faceCount: HTMLElement;
   /** Dernier Sim focalisé : toute bascule rejoue le bloc Sim complet. */
   private lastFocus = '';
   private socialCard: HTMLElement | null = null;
@@ -373,24 +373,11 @@ export class Hud {
       else this.showFileSheet();
     });
 
-    // Visage52 + badge « N » (spéc étape 3 : tap = CHANGER de Sim).
-    this.faceBtn = document.createElement('button');
-    this.faceBtn.type = 'button';
-    this.faceBtn.className = 'sim-face-btn';
-    this.faceBtn.setAttribute('aria-label', 'Changer de Sim');
-    this.faceEl = el('span', 'sim-face');
-    this.faceCount = el('span', 'sim-count', '');
-    this.faceBtn.append(this.faceEl, this.faceCount);
-    this.faceBtn.addEventListener('click', (e) => {
-      e.stopPropagation(); // le tap de la zone ne doit pas basculer la vue
-      // Spéc étape3 : visage = CHANGER de Sim (rétrogradation v60) ; le
-      // badge en coin garde la même action (« changer », resté visible).
-      const st = this.lastState;
-      if (!st || st.sims.length < 2) return;
-      const i = st.sims.findIndex((s) => s.id === st.focus);
-      const next = st.sims[(i + 1) % st.sims.length]!;
-      this.onSwitchSim?.(next.id);
-    });
+    // Étape6 · Foyer (cahier §18) : un portrait par membre (visage +
+    // pastille d'humeur) à côté du Sim actif — tap = changer de Sim.
+    // Le compteur « N » (badge «2 ») a été supprimé. Les portraits sont
+    // (re)construits dans update() quand membres/focus/humeurs changent.
+    this.famRow = el('div', 'fam-row');
 
     // Nom + humeur + indice = 3 lignes ellipsis (spéc étape 3).
     const titleBlock = el('div', 'sim-title');
@@ -420,7 +407,7 @@ export class Hud {
     titleBlock.append(this.hintEl);
     // Étape2 : la puce ★ du mode « souhaits » a disparu avec le mode —
     // les points vivent dans la rangée de souhaits ( juste en dessous ).
-    zPortrait.append(this.faceBtn, titleBlock);
+    zPortrait.append(this.famRow, titleBlock);
 
     // Zone file = la file d'attente (la ligne d'action y vit ; le contenu
     // est réécrit en étape 4).
@@ -524,13 +511,38 @@ export class Hud {
       const color = EMOTION_COLORS[sim.emotion];
       this.emotionEl.textContent = EMOTION_LABELS[sim.emotion];
       this.emotionEl.style.color = color;
-      // Visage = émotion seule ; bordure transitionne en0,2 s (4a).
-      this.faceEl.innerHTML = faceSvg(sim.emotion);
-      this.faceEl.style.setProperty('--face-color', color);
     }
-    // Badge du foyer = nombre de Sims (mockup « 2 » = il y en a un autre).
-    this.faceCount.textContent = state.sims.length > 1 ? `${state.sims.length}` : '';
-    this.faceBtn.setAttribute('aria-label', `Changer de Sim (actuellement ${sim.nom})`);
+    // Étape6 · Foyer : portraits des membres (visage + pastille d'humeur).
+    const foyer = state.households.find((h) => h.id === state.playerHouseholdId);
+    const memberIds = foyer && foyer.membres.length > 0 ? foyer.membres : state.sims.map((x) => x.id);
+    const membres = memberIds
+      .map((id) => state.sims.find((x) => x.id === id))
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    const famSig = `${memberIds.join(',')}|${state.focus}|${membres.map((x) => `${x.id}:${x.emotion}`).join(',')}`;
+    if (famSig !== this.lastFamSig) {
+      this.lastFamSig = famSig;
+      this.famRow.innerHTML = '';
+      for (const m of membres) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const actif = m.id === state.focus;
+        b.className = actif ? 'fam-portrait active' : 'fam-portrait';
+        b.setAttribute('aria-label', actif ? `Sim actif : ${m.nom}` : `Suivre ${m.nom}`);
+        b.setAttribute('aria-pressed', String(actif));
+        const f = el('span', 'fam-face');
+        f.innerHTML = faceSvg(m.emotion);
+        f.style.setProperty('--face-color', EMOTION_COLORS[m.emotion]);
+        const dot = el('span', 'fam-dot');
+        dot.style.background = EMOTION_COLORS[m.emotion];
+        dot.setAttribute('aria-hidden', 'true');
+        b.append(f, dot);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation(); // le tap de la zone ne doit pas basculer la vue
+          if (!actif) this.onSwitchSim?.(m.id);
+        });
+        this.famRow.append(b);
+      }
+    }
     // Les traits ne vivent plus dans la carte (spéc étape3) : la fiche
     // Simology externe (tap sur le nom) la construit à la demande.
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;

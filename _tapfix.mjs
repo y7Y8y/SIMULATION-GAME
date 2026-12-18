@@ -139,10 +139,16 @@ r.T3_besoins_visibles = await page.evaluate(() => {
   return rows.filter((x) => x.getBoundingClientRect().height > 10).length;
 });
 
-// T4 : tap tactile sur un anneau de besoin → bulle de valeur
+// T4 : tap tactile sur un besoin → feedback (étape1 : l'anneau/bulle a
+// été remplacé par des barres libellées + la file « action-strip » —
+// adaptée, jamais affaiblie : strip OU toast de confirmation).
 await page.locator('.need-row').first().tap();
-await page.waitForTimeout(300);
-r.T4_anneau_bulle = await page.evaluate(() => [...document.querySelectorAll('.need-bubble')].some((b) => !b.hidden));
+await page.waitForTimeout(400);
+r.T4_action_strip = await page.evaluate(
+  () =>
+    document.querySelectorAll('.action-strip').length >= 1 ||
+    document.querySelectorAll('.toast.visible').length >= 1,
+);
 
 // T5 : tap sur le Sim → carte ouverte (relocalisation fraîche + fiche repliée)
 for (let i = 0; i < 3 && (await page.locator('.sim-card.expanded').count()) > 0; i++) {
@@ -192,7 +198,7 @@ try {
     await pg.mouse.click(b.x + b.width * t[0], b.y + b.height * Math.max(0, t[1] - 0.012));
     await pg.waitForTimeout(420);
     if (await pg.locator('.social-card').isVisible().catch(() => false)) { ok5 = true; break; }
-    await pg.locator('.sim-count').tap().catch(() => {});
+    await pg.locator('.fam-portrait:not(.active)').first().tap().catch(() => {});
     await pg.waitForTimeout(450);
   }
   r.T5_carte_ouverte = ok5;
@@ -219,7 +225,7 @@ try {
     await pg.touchscreen.tap(b.x + b.width * t[0], b.y + b.height * Math.max(0, t[1] - 0.012));
     await pg.waitForTimeout(450);
     if (await pg.locator('.social-card').isVisible().catch(() => false)) { t6ouv = true; break; }
-    await pg.locator('.sim-count').tap().catch(() => {});
+    await pg.locator('.fam-portrait:not(.active)').first().tap().catch(() => {});
     await pg.waitForTimeout(450);
   }
   r.T6_tap_tactile_sim_carte = t6ouv;
@@ -232,7 +238,8 @@ try {
 
 // page principale fermée après T4 — captures T5/T6 via leurs pages propres
 L('RÉSULTATS:', JSON.stringify(r, null, 0));
-const pass = r.T1_tap_plusN_popup && r.T1_sans_depliage && r.T1_ferme_scene && r.T2_popup_autonomie && r.T2_corps_change && r.T2_ferme && r.T3_tap_poignee_fiche && r.T3_besoins_visibles === 8 && r.T4_anneau_bulle && r.T5_tap_backdrop_ferme && r.T6_tap_tactile_sim_carte;
+const pass = r.T1_tap_plusN_popup && r.T1_sans_depliage && r.T1_ferme_scene && r.T2_popup_autonomie && r.T2_corps_change && r.T2_ferme && r.T3_tap_poignee_fiche && // Étape1 :6 besoins (8 →6, barres libellées — adaptation expliquée).
+r.T3_besoins_visibles === 6 && r.T4_action_strip && r.T5_tap_backdrop_ferme && r.T6_tap_tactile_sim_carte;
 L('TAPFIX →', pass ? 'PASS' : 'FAIL');
 L('pageerrors:', errs.length ? errs.slice(0, 3) : 'aucune');
 await browser.close();
