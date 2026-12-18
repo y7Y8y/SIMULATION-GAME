@@ -8,6 +8,7 @@ import {
   type SimState,
 } from '../sim/state';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
+import type { NeedKey } from '../sim/needs';
 import { findObjectType, findPlaced, FLOOR_H, HOUSE, isOnFloor } from '../sim/objects';
 import { serializeState } from '../sim/serialize';
 import { SOCIAL_ACTIONS, getRelation, palier } from '../sim/relations';
@@ -151,6 +152,9 @@ export class GameApp {
       this.requestRender();
       this.showToast(`Vous suivez ${nom}`, 1600);
     };
+    // Étape1 · tap sur un besoin : le Sim va le remplir — l'objet (ou le
+    // Sim) le plus proche qui comble ce besoin ; sinon un message court.
+    this.hud.onNeedTap = (key) => this.satisfaireBesoin(key);
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
     };
@@ -412,6 +416,74 @@ export class GameApp {
       this.showToast(`Souhait réalisé · +${sim.satisfaction - this.lastSat}`, 2600);
     }
     this.lastSat = sim.satisfaction;
+  }
+
+  /** Étape1 : tap sur un besoin → l'objet (ou le Sim) le plus proche qui
+   *  comble ce besoin ; sinon un message court. */
+  private satisfaireBesoin(key: NeedKey): void {
+    const sim = this.focusSim;
+    const msgs: Record<NeedKey, string> = {
+      faim: 'Pas de nourriture ici',
+      social: 'Personne à qui parler',
+      vessie: 'Pas de toilettes ici',
+      divertissement: "Rien pour s'amuser ici",
+      hygiene: 'Pas de douche ici',
+      energie: 'Pas de lit ici',
+    };
+    if (key === 'social') {
+      let best: SimState | null = null;
+      let bestD = Infinity;
+      for (const s of this.state.sims) {
+        if (s.id === sim.id) continue;
+        const d = Math.hypot(s.x - sim.x, s.z - sim.z);
+        if (d < bestD) {
+          bestD = d;
+          best = s;
+        }
+      }
+      if (!best) {
+        this.showToast(msgs.social, 2000);
+        return;
+      }
+      apply(this.state, {
+        type: 'socialInteract',
+        actorId: sim.id,
+        targetId: best.id,
+        actionId: 'discuter',
+      });
+      this.hud.update(this.state);
+      this.requestRender();
+      return;
+    }
+    let bestId = '';
+    let bestAct = '';
+    let bestD = Infinity;
+    for (const o of this.state.objects) {
+      const type = findObjectType(o.typeId);
+      let gain = 0;
+      let act = '';
+      for (const a of type.actions) {
+        const g = a.effects[key] ?? 0;
+        if (g > gain) {
+          gain = g;
+          act = a.id;
+        }
+      }
+      if (gain <= 0) continue;
+      const d = Math.hypot(o.x - sim.x, o.z - sim.z);
+      if (d < bestD) {
+        bestD = d;
+        bestId = o.id;
+        bestAct = act;
+      }
+    }
+    if (!bestId) {
+      this.showToast(msgs[key], 2000);
+      return;
+    }
+    apply(this.state, { type: 'enqueueAction', simId: sim.id, objectId: bestId, actionId: bestAct });
+    this.hud.update(this.state);
+    this.requestRender();
   }
 
   showToast(text: string, durationMs = 4200): void {

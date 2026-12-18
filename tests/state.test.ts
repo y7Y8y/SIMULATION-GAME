@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { addMoodlet, dominantEmotion, expireMoodlets, refreshMood, type Moodlet } from '../src/sim/mood';
-import { apply, createInitialState, findSim, step, type GameState } from '../src/sim/state';
+import {
+  addMoodlet,
+  dominantEmotion,
+  expireMoodlets,
+  needsMoodlet,
+  refreshMood,
+  type Moodlet,
+} from '../src/sim/mood';
+import { initialNeeds } from '../src/sim/needs';
+import {
+  apply,
+  createInitialState,
+  findSim,
+  SAVE_VERSION,
+  step,
+  type GameState,
+} from '../src/sim/state';
 import { deserializeState, serializeState } from '../src/sim/serialize';
 
 describe('émotions & moodlets', () => {
@@ -54,8 +69,32 @@ describe('émotions & moodlets', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
     sim.besoins.faim = 5;
-    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes, 50);
     expect(sim.emotion).toBe('malaise');
+  });
+
+  it('malaise = besoins physiques seulement, intensité selon la gravité (étape1)', () => {
+    const n = initialNeeds();
+    n.faim = 12; // rouge (<15) mais pas critique
+    let m = needsMoodlet(n, 0);
+    expect(m?.emotion).toBe('malaise');
+    expect(m?.intensity).toBe(3);
+    n.faim = 5; // rouge profond (<10)
+    m = needsMoodlet(n, 0);
+    expect(m?.intensity).toBe(4);
+    // Jaune (≥15) : pas encore de malaise (« remplis le jaune pour prévenir »).
+    const nJaune = initialNeeds();
+    nJaune.faim = 20;
+    expect(needsMoodlet(nJaune, 0)).toBeUndefined();
+    // Social bas seul → PAS de malaise (TS4 : Uncomfortable vient de faim,
+    // vessie, hygiène, énergie — pas social ni divertissement).
+    const n2 = initialNeeds();
+    n2.social = 4;
+    expect(needsMoodlet(n2, 0)).toBeUndefined();
+    // Hors rouge → le malaise disparaît.
+    const n3 = initialNeeds();
+    n3.vessie = 45;
+    expect(needsMoodlet(n3, 0)).toBeUndefined();
   });
 
   it('tous besoins élevés → content', () => {
@@ -64,7 +103,7 @@ describe('émotions & moodlets', () => {
     for (const k of Object.keys(sim.besoins) as (keyof typeof sim.besoins)[]) {
       sim.besoins[k] = 95;
     }
-    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes, 50);
     expect(sim.emotion).toBe('content');
   });
 });
@@ -83,10 +122,12 @@ describe('GameState : commandes et step', () => {
     }
     // M1.5 : l'autonomie le secourt (manger/wc/douche) → faim jouable ;
     // en revanche le social n'a pas encore d'objet (voisins/conversations = M5) :
-    // il est seul sous le seuil de 25, d'où le malaise (besoin rouge).
+    // il reste seul sous le seuil de 25. Étape1 : le malaise ne vient QUE
+    // des besoins physiques — le social bas ne le déclenche plus (sa
+    // Tristesse viendra avec l'étape émotions, cahier §3).
     expect(sim.besoins.faim).toBeGreaterThan(25);
     expect(sim.besoins.social).toBeLessThan(25);
-    expect(sim.emotion).toBe('malaise');
+    expect(sim.emotion).not.toBe('malaise');
   });
 
   it('setSpeed est la seule voie pour changer la vitesse', () => {
@@ -259,7 +300,7 @@ describe('fondations F1 foyer / F2 âge', () => {
     }
   });
 
-  it('migration v1 → v2 : la vieille sauvegarde s’ouvre sans perte', () => {
+  it('migration v1 : la vieille sauvegarde s’ouvre sans perte (relevée en version courante)', () => {
     const state = createInitialState(9, 'Alex', 2);
     apply(state, { type: 'setFocus', simId: 'sim-2' });
     // Fabrique une sauvegarde v1 : champs F1/F2 et focus absents.
@@ -274,7 +315,7 @@ describe('fondations F1 foyer / F2 âge', () => {
     }
     const back = deserializeState(JSON.stringify(v1));
     expect(back).not.toBeNull();
-    expect(back!.version).toBe(3); // v1 relevé en version courante (file unique)
+    expect(back!.version).toBe(SAVE_VERSION); // v1 relevé en version courante
     expect(back!.focus).toBe('sim-1'); // défaut : premier Sim
     expect(back!.households[0]!.membres).toEqual(['sim-1', 'sim-2']);
     expect(back!.households[0]!.fonds).toBe(20_000);

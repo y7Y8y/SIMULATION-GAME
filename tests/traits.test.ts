@@ -66,28 +66,31 @@ describe('traits (M2)', () => {
     expect(chooseAutoAction(needs, objects, { traits: [], niveau: 2 })?.actionId).toBe('tv');
   });
 
-  it('l’émotion oriente le choix (Tendu → se détendre)', () => {
+  it('l’émotion oriente le choix (Ennuyeux → se divertir)', () => {
     const objects = createInitialState(1).objects;
     const needs = initialNeeds();
-    needs.confort = 10; // sous le seuil confort (15)
-    needs.divertissement = 8; // sous le seuil divertissement (25), plus urgent de base
-    expect(chooseAutoAction(needs, objects, { traits: [] })?.actionId).toBe('tv');
-    // Tendu : se détendre passe devant (poids 10/1.6 = 6.25 < 8).
+    needs.faim = 8; // sous le seuil faim (25)
+    needs.divertissement = 10; // sous le seuil divertissement (25)
+    // Base : la faim est plus urgente (poids 8 < 10) → manger.
+    expect(chooseAutoAction(needs, objects, { traits: [] })?.actionId).toBe('manger');
+    // Ennuyeux : divertissement ×1,5 → 10/1.5 = 6,67 < 8 → la télé passe
+    // devant (le biais Tendu→confort a disparu avec le besoin, étape1).
     expect(
-      chooseAutoAction(needs, objects, { traits: [], emotion: 'tendu' })?.actionId,
-    ).toBe('asseoir');
+      chooseAutoAction(needs, objects, { traits: [], emotion: 'ennuyeux' })?.actionId,
+    ).toBe('tv');
   });
 
-  it('le décor vit : dehors = 30, près de la plante = inspiré', () => {
+  it('le décor vit : dehors = pas d’humeur, près de la plante = inspiré', () => {
     const state = createInitialState(1);
     const sim = findSim(state, 'sim-1')!;
     step(state, 1);
-    expect(sim.besoins.environnement).toBe(30);
+    // Le décor n'est plus un besoin (étape1) : seul le moodlet le traduit.
+    expect(sim.besoins).not.toHaveProperty('environnement');
+    expect(sim.moodlets.some((m) => m.source === 'needs:decor')).toBe(false);
     sim.x = -9;
     sim.z = -4.5;
     sim.moodlets = [];
     step(state, 1);
-    expect(sim.besoins.environnement).toBeGreaterThanOrEqual(80);
     expect(sim.moodlets.some((m) => m.source === 'needs:decor')).toBe(true);
     expect(sim.emotion).toBe('inspire');
   });

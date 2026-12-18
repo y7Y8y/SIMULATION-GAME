@@ -91,10 +91,10 @@ describe('R1 · relations', () => {
     expect(back!.sims[0]!.queue).toEqual([
       { social: { actionId: 'plaisanter', targetId: 'sim-2' } },
     ]);
-    expect(back!.version).toBe(3);
+    expect(back!.version).toBe(4);
   });
 
-  it('migration v2 → v3 : l’ancienne file de discussions rejoint la file commune', () => {
+  it('migration v2 → v4 : l’ancienne file de discussions rejoint la file commune', () => {
     const state = createInitialState(5, 'Alex', 2);
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'discuter' });
     apply(state, { type: 'socialInteract', actorId: 'sim-1', targetId: 'sim-2', actionId: 'plaisanter' });
@@ -108,7 +108,7 @@ describe('R1 · relations', () => {
     v2.sims[0]!.queue = [];
     const back = deserializeState(JSON.stringify(v2));
     expect(back).not.toBeNull();
-    expect(back!.version).toBe(3);
+    expect(back!.version).toBe(4);
     expect(back!.sims[0]!.social?.actionId).toBe('discuter');
     expect(back!.sims[0]!.queue).toEqual([
       { social: { actionId: 'plaisanter', targetId: 'sim-2' } },

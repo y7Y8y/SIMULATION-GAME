@@ -34,7 +34,7 @@ import {
 
 /** Version du format de sauvegarde — toute évolution structurelle l'incrémente. */
 /** v2 = foyer (F1) + âge (F2) — migration v1 dans serialize.ts. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** Vitesse de marche en unités par minute de jeu. */
 export const WALK_UNITS_PER_MINUTE = 1.6;
@@ -420,8 +420,18 @@ export function apply(state: GameState, cmd: Command): void {
       );
       // Réaction visible immédiate : l'émotion des DEUX se recalcule tout de
       // suite (visage HUD, plumbob et carte sociale changent d'un coup).
-      acteur.emotion = refreshMood(acteur.besoins, acteur.moodlets, state.timeMinutes);
-      cible.emotion = refreshMood(cible.besoins, cible.moodlets, state.timeMinutes);
+      acteur.emotion = refreshMood(
+        acteur.besoins,
+        acteur.moodlets,
+        state.timeMinutes,
+        decorScore(state.objects, acteur.x, acteur.z),
+      );
+      cible.emotion = refreshMood(
+        cible.besoins,
+        cible.moodlets,
+        state.timeMinutes,
+        decorScore(state.objects, cible.x, cible.z),
+      );
       // R2 · souhait social réalisé (les effets viennent d'être joués).
       if (acteur.wishes.some((w) => w.kind === 'social')) {
         grantWish(acteur, (w) => w.kind === 'social', wishCtx(state, acteur));
@@ -665,11 +675,16 @@ export function step(state: GameState, minutes: number): void {
   }
   for (const sim of state.sims) {
     decayNeeds(sim.besoins, minutes, sim.traits);
-    // Environnement vivant : base + objets décoratifs à moins de 7 m (M2b).
-    sim.besoins.environnement = decorScore(state.objects, sim.x, sim.z);
     followPath(state, sim, minutes);
     if (sim.current) tickAction(state, sim, minutes);
-    sim.emotion = refreshMood(sim.besoins, sim.moodlets, state.timeMinutes);
+    // Environnement vivant (M2b) : score de décor dérivé, passé à refreshMood
+    // (l'environnement n'est plus un besoin — étape1, cahier §2).
+    sim.emotion = refreshMood(
+      sim.besoins,
+      sim.moodlets,
+      state.timeMinutes,
+      decorScore(state.objects, sim.x, sim.z),
+    );
     // R2 · souhait de besoin : seuil85 % atteint → réalisé.
     if (sim.wishes.some((w) => w.kind === 'need')) {
       grantWish(

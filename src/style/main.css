@@ -11,6 +11,7 @@
   --accent-soft: rgba(91, 140, 255, 0.2);
   --good: #3ecf8e;
   --warn: #f2b64c;
+  --orange: #f2994c;
   --bad: #f26d6d;
   --radius: 20px;
   --radius-sm: 8px;
@@ -397,11 +398,12 @@ body {
   padding-top: 12px;
 }
 
-/* Grille4 colonnes ×2 lignes (390 px : ≈86 px par cellule). */
+/* Grille 2 colonnes × 3 lignes (étape1, cahier §2) : gauche faim/vessie/
+   hygiène, droite social/divertissement/énergie (ordre NEED_KEYS). */
 .needs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px 2px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 14px;
 }
 
 .auto-row {
@@ -424,64 +426,74 @@ body {
   background: rgba(255, 255, 255, 0.06);
 }
 
-/* Cellule d'anneau : anneau52 px + glyphe centré + libellé13 px. */
+/* Cellule de barre (étape1) : ligne icône + libellé, barre dessous. */
 .need-row {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  gap: 5px;
   position: relative;
   cursor: pointer;
   background: none;
   border: 0;
-  padding: 0;
+  padding: 2px 2px 1px;
   color: inherit;
   font: inherit;
+  text-align: left;
 }
 
-.need-ring {
-  position: relative;
-  width: 32px;
-  height: 32px;
-}
-
-.need-ring svg {
-  display: block;
-}
-
-/* Remplissage = stroke-dasharray ; couleur = data-state (needState). */
-.need-fill {
-  stroke: var(--good);
-  /* L'anneau n'anime QUE sa valeur :0,2 s (4c). */
-  transition: stroke-dasharray 0.2s ease, stroke 0.2s ease;
-}
-
-.need-row[data-state='jaune'] .need-fill {
-  stroke: var(--warn);
-}
-
-.need-row[data-state='rouge'] .need-fill {
-  stroke: var(--bad);
+.need-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 
 .need-glyph {
-  position: absolute;
-  inset: 0;
   display: grid;
   place-items: center;
-  color: var(--text);
-  pointer-events: none;
+  color: var(--text-dim);
+  flex: none;
 }
 
 .need-glyph svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
 }
 
 .need-label {
   font-size: 13px;
   color: var(--text-dim);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Barre : piste blanche10 % + remplissage — couleur = data-state,
+  4 bandes du cahier §2 (vert / jaune / orange / rouge). */
+.need-bar {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.need-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--good);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.need-row[data-state='jaune'] .need-bar-fill {
+  background: var(--warn);
+}
+
+.need-row[data-state='orange'] .need-bar-fill {
+  background: var(--orange);
+}
+
+.need-row[data-state='rouge'] .need-bar-fill {
+  background: var(--bad);
 }
 
 /* R2 · chip de points « ★ N » — coin haut droit de la zone portrait (tap =
@@ -728,26 +740,6 @@ body {
 }
 
 /* Bulle de valeur au tap : « Faim ·30 % » pendant2 s. */
-.need-bubble {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 2px 7px;
-  font-size: 11.5px;
-  white-space: nowrap;
-  color: var(--text);
-  z-index: 4;
-  pointer-events: none;
-}
-
-.need-bubble[hidden] {
-  display: none;
-}
-
 /* Toast d'aide */
 .toast {
   position: absolute;

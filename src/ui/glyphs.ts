@@ -32,7 +32,5 @@ export const NEED_ICON: Record<NeedKey, string> = {
   social: 'chat',
   divertissement: 'tv',
   hygiene: 'douche',
-  confort: 'lit',
-  environnement: 'plante',
 };
 

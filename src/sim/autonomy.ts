@@ -14,11 +14,9 @@ export const AUTONOMY_LABELS = ['Basse', 'Moyenne', 'Haute'] as const;
 
 /** Une émotion oriente les choix : on fait plus volontiers ce qui va avec. */
 const EMOTION_BIAS: Partial<Record<Emotion, Partial<Record<NeedKey, number>>>> = {
-  tendu: { confort: 1.6 },
   triste: { divertissement: 1.4 },
   joueux: { divertissement: 1.35 },
   ennuyeux: { divertissement: 1.5 },
-  dynamique: { confort: 0.75 },
 };
 
 export interface AutoRule {
@@ -36,7 +34,7 @@ export const AUTO_RULES: readonly AutoRule[] = [
   { need: 'faim', threshold: 25, typeId: 'frigo', actionId: 'manger' },
   { need: 'hygiene', threshold: 20, typeId: 'douche', actionId: 'seDoucher' },
   { need: 'divertissement', threshold: 25, typeId: 'tv', actionId: 'tv' },
-  { need: 'confort', threshold: 15, typeId: 'canape', actionId: 'asseoir' },
+  // Règle confort retirée (étape1) : le confort n'est plus un besoin.
 ];
 
 export interface AutoChoice {
@@ -98,8 +96,8 @@ export function chooseAutoAction(
   // 1) Candidats : besoin sous son seuil effectif (base + trait − satiété),
   //    du plus bas au plus haut (l'urgence reste reine). Le niveau du
   //    joueur resserre (basse) ou élargit (haute) ces seuils.
-  // L'émotion pèse sur la sélection : Tendu veut se détendre AVANT les
-  // autres besoins, Dynamique s'assoit moins volontiers, etc.
+  // L'émotion pèse sur la sélection : Triste/Ennuyeux veulent se divertir
+  // AVANT les autres besoins, Joueux aussi, etc.
   const candidats: { need: NeedKey; poids: number }[] = [];
   const biaisDe = (need: NeedKey): number =>
     emotion ? (EMOTION_BIAS[emotion]?.[need] ?? 1) : 1;

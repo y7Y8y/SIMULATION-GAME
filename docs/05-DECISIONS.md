@@ -1010,3 +1010,56 @@ trait/objet/reprise/points insuffisants, roundtrip+nav — couvre
 **DISP PASS** (les4 captures de disposition toujours conformes avec le
 bouton en en-tête) ; **`_v59` PASS · `_tapfix` PASS · `_verify` PASS**
 (V1×3, V2, V3 `8/0`) ; capture `r2-2-boutique.png` (390×844).
+
+## D65 — 13/12/2026 — Lot « Cahier de fidélité TS4 » · Étape1 : les 6 besoins
+
+**Décisions** (cahier §2 + recherche TS4 du jour — cahier copié dans
+`docs/07-CAHIER-FIDELITE-TS4.md`) :
+- `NeedKey` = **6 clés** (faim, social, vessie, divertissement, hygiene,
+  energie — ordre = grille 2×3 du cahier : gauche faim/vessie/hygiène,
+  droite social/divertissement/énergie). **Confort/Décor sortent** :
+  effets `confort` supprimés des 5 actions (les moodlets d'action existants
+  Assis→content+1 / Dormir→content+2 / Douche→content+2… **sont** le
+  confort, comme TS4 où le confort vient des meubles, pas d'une barre) ;
+  règle autonomie canapé + biais `tendu`/`dynamique`→confort + seuils et
+  decay confort des traits (`actif`, `paresseux`) retirés.
+- `environnement` n'est plus un besoin : `refreshMood(needs, moodlets, now,
+  decor)` reçoit le score de décor **calculé par le step** (moodlet décor
+  conservé — « Fleur » du cahier §4).
+- **Mal à l'aise** : réservé aux **4 besoins physiques** (TS4 :
+  Uncomfortable = faim/vessie/hygiène/énergie), seuil **rouge <15** —
+  le même « urgent » que l'indice replié (TS4 : « drop to red », le jaune
+  sert à prévenir), intensité 3 (<10 → 4), disparaît en sortant du rouge ;
+  social/divertissement bas → **plus** de malaise (Tristesse/Tension du §3
+  viennent avec l'étape émotions). Vérifié en24 h : le seuil 30 élargissait
+  les fenêtres de malaise (réception sociale ×0,7) et faisait tomber
+  `amitie` à 53 → le test24 h repasse à ≥60 avec le seuil 15.
+- **Barres libellées** : `barState` 4 bandes (vert ≥50 / jaune ≥30 /
+  orange ≥15 / rouge) ; `needState` 3 bandes **inchangée** (indice replié +
+  poignée, tests intacts) ; anneaux et bulles de valeur supprimés avec
+  leurs styles ; `--orange: #f2994c` ajouté. **Tap sur une barre** →
+  `onNeedTap` → `satisfaireBesoin` : objet le plus proche dont une action a
+  `effects[besoin] > 0` (gain max si plusieurs) → `enqueueAction` ; social →
+  Sim le plus proche + `discuter` ; sinon toast court (2 s).
+- **Migration v3 → v4** (`SAVE_VERSION = 4`, v1..v4 acceptés) :
+  `besoins6()` reconstruit les 6 clés (confort/environnement **perdus sans
+  erreur**, valeurs des 6 conservées) ; `normalizeWishes` retire les
+  souhaits qui visaient une clé sortie du cahier (régénérés).
+- **Prix de la boutique (étape 3)** : lecture TS4 — potions d'humeur
+  **200** (moodlet « très » 3 h), Moodlet Solver **500**, traits de
+  récompense **2000-3000** ; un souhait = **25 pts** comme TS4.
+
+**Tests adaptés (spec changée — jamais affaiblis, explication ici)** :
+needs (6 clés + `barState` + moyenne = 6), state (`refreshMood` + decor,
+malaise physique seul avec ses3 cas, « journée » : social bas ne donne plus
+de malaise, migration v1 → `SAVE_VERSION`), traits (biais Ennuyeux remplace
+Tendu→confort, décor observé via le moodlet), social (v2 → v4),
+actions (**+migration v3 → v4** :6 clés, souhait confort retiré) ;
+`_v59` mesure `.need-bar` (remplace `.need-ring`, supprimé par la spec).
+**+3 tests = 140/140.**
+
+**Vérifications** : tsc 0 · **140/140** · build ✓ · probe `_needtap.mjs` →
+**NEEDTAP PASS** (6 libellés dans l'ordre du cahier, grille 2×3, tous verts,
+tap « Faim » → « Manger » en file, indice replié, pageerrors[]) ·
+**`_v59` PASS** · captures `etape1-besoins.png` + `etape1-replie.png`
+(390×844).

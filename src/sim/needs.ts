@@ -1,53 +1,54 @@
-/** Les 8 besoins (docs/01 §2.1) — 6 décroissants + confort + environnement contextuel. */
+/** Les 6 besoins (cahier §2) : faim, vessie, hygiène, social, divertissement,
+ *  énergie. Confort et Décor ont QUITTÉ les besoins (étape1) : le confort est
+ *  une source d'humeur (moodlets d'action), le décor un moodlet d'environnement. */
 
 import { TRAITS } from './traits';
 
+/** Ordre d'affichage = grille2 colonnes ×3 lignes (cahier §2) :
+ *  colonne gauche faim/vessie/hygiène, colonne droite social/divertissement/
+ *  énergie → en grille row-major : L R L R L R. */
 export type NeedKey =
   | 'faim'
-  | 'vessie'
-  | 'energie'
   | 'social'
+  | 'vessie'
   | 'divertissement'
   | 'hygiene'
-  | 'confort'
-  | 'environnement';
+  | 'energie';
 
 export const NEED_KEYS: readonly NeedKey[] = [
   'faim',
-  'vessie',
-  'energie',
   'social',
+  'vessie',
   'divertissement',
   'hygiene',
-  'confort',
-  'environnement',
+  'energie',
 ] as const;
+
+/** Besoins PHYSIQUES : ce sont eux qui donnent « Mal à l'aise » (étape1,
+ *  TS4 : Uncomfortable vient de faim/vessie/hygiène/énergie — pas social
+ *  ni divertissement). */
+export const PHYSICAL_KEYS: readonly NeedKey[] = ['faim', 'vessie', 'hygiene', 'energie'];
 
 export type Needs = Record<NeedKey, number>;
 
-/** Décroissance en points par minute de jeu (100 → 0 sans intervention).
- *  environnement ne décroît pas : il reflète le décor de la pièce (positionnel). */
+/** Décroissance en points par minute de jeu (100 → 0 sans intervention). */
 export const NEED_DECAY_PER_MINUTE: Record<NeedKey, number> = {
   faim: 0.06, // ≈ 28 h
-  vessie: 0.07, // ≈ 24 h
-  energie: 0.055, // ≈ 30 h (le sommeil restaure)
   social: 0.04, // ≈ 42 h
+  vessie: 0.07, // ≈ 24 h
   divertissement: 0.045, // ≈ 37 h
   hygiene: 0.05, // ≈ 33 h
-  confort: 0.02, // lent
-  environnement: 0,
+  energie: 0.055, // ≈ 30 h (le sommeil restaure)
 };
 
 export function initialNeeds(): Needs {
   return {
     faim: 80,
-    vessie: 80,
-    energie: 90,
     social: 70,
+    vessie: 80,
     divertissement: 70,
     hygiene: 80,
-    confort: 60,
-    environnement: 50,
+    energie: 90,
   };
 }
 
@@ -75,10 +76,22 @@ export function addNeed(needs: Needs, key: NeedKey, delta: number): Needs {
   return needs;
 }
 
+/** États de la barre (couleurs étape1) : vert ≥50, jaune ≥30, orange ≥15,
+ *  rouge <15 — les4 bandes du cahier §2 (indépendant de needState, qui
+ *  sert à l'indice replié et à la poignée). */
+export type BarState = 'vert' | 'jaune' | 'orange' | 'rouge';
+
+export function barState(v: number): BarState {
+  if (v >= 50) return 'vert';
+  if (v >= 30) return 'jaune';
+  if (v >= 15) return 'orange';
+  return 'rouge';
+}
+
 export type NeedState = 'vert' | 'jaune' | 'rouge';
 
-/** Seuils d'affichage alignés35 % /15 % (refonte étape6) :
- *  vert ≥35, jaune ≥15, rouge <15 — tests inchangés (50/30/10). */
+/** Seuils de l'indice replié (4b) : vert ≥35, jaune ≥15, rouge <15 —
+ *  tests inchangés (50/30/10). */
 export function needState(v: number): NeedState {
   if (v >= 35) return 'vert';
   if (v >= 15) return 'jaune';
@@ -98,10 +111,9 @@ export function worstNeed(needs: Needs): { key: NeedKey; value: number } {
   return { key, value };
 }
 
-/** Moyenne des 6 besoins décroissants (confort/environnement exclus : contextuels). */
+/** Moyenne des6 besoins (tous décroissants depuis l'étape1). */
 export function coreNeedAverage(needs: Needs): number {
-  const keys: NeedKey[] = ['faim', 'vessie', 'energie', 'social', 'divertissement', 'hygiene'];
   let sum = 0;
-  for (const k of keys) sum += needs[k];
-  return sum / keys.length;
+  for (const k of NEED_KEYS) sum += needs[k];
+  return sum / NEED_KEYS.length;
 }

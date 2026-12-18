@@ -1,12 +1,12 @@
 /** HUD : horloge, vitesses, bloc bas (portrait + file en pastilles
- *  rondes),8 besoins, émotion et feuille de liste.
+ *  rondes),6 besoins en barres, émotion et feuille de liste.
  *  DOM pur — lecture de l'état uniquement (docs/03 §3).
  *  Mises à jour différées : on ne touche au DOM que si une valeur affichée
  *  change. Zéro emoji : glyphes vectoriels dessinés (identité du jeu,
  *  disposition inspirée des Sims 4 — voir docs/05 D18). */
 
 import { formatTime } from '../sim/clock';
-import { NEED_KEYS, needState, type NeedKey } from '../sim/needs';
+import { NEED_KEYS, barState, needState, type NeedKey } from '../sim/needs';
 import type { GameState, SimState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
 import { traitLabel } from '../sim/traits';
@@ -36,13 +36,11 @@ function courtLabel(label: string): string {
 
 const NEED_LABELS: Record<NeedKey, string> = {
   faim: 'Faim',
-  vessie: 'Vessie',
-  energie: 'Énergie',
   social: 'Social',
-  divertissement: 'Jeu',
+  vessie: 'Vessie',
+  divertissement: 'Divertissement',
   hygiene: 'Hygiène',
-  confort: 'Confort',
-  environnement: 'Décor',
+  energie: 'Énergie',
 };
 
 /** Pastille de vitesse : le cycle Pause → ×1 → ×2 → ×3 → Pause. */
@@ -66,15 +64,6 @@ const RING_SVG =
   '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">' +
   '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="3"/>' +
   `<circle class="ring-fill" cx="16" cy="16" r="13" fill="none" stroke="#3ecf8e" stroke-width="3" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 16 16)"/>` +
-  '</svg>';
-
-/** Anneau de besoin (4c) : r = 22 → circonférence 138,2 — remplissage
- *  par stroke-dasharray, piste blanc 12 %, départ en haut (-90°). */
-const NEED_RING_C = 138.2;
-const NEED_RING_SVG =
-  '<svg viewBox="0 0 52 52" width="36" height="36" aria-hidden="true">' +
-  '<circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>' +
-  `<circle class="need-fill" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 ${NEED_RING_C}" transform="rotate(-90 26 26)"/>` +
   '</svg>';
 
 export interface ActionChoice {
@@ -110,7 +99,7 @@ export class Hud {
   private readonly hintEl: HTMLElement;
   private readonly grabEl: HTMLElement;
   private readonly needRows = new Map<NeedKey, HTMLElement>();
-  private readonly needFills = new Map<NeedKey, SVGElement>();
+  private readonly needFills = new Map<NeedKey, HTMLElement>();
   private readonly actionLine: HTMLElement;
   private readonly objectSheet: HTMLElement;
   private readonly objectSheetName: HTMLElement;
@@ -170,6 +159,8 @@ export class Hud {
   onCancelSocial: (() => void) | null = null;
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
+  /** Étape1 : tap sur un besoin → le Sim va le remplir (objet/sim proche). */
+  onNeedTap: ((key: NeedKey) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -294,42 +285,34 @@ export class Hud {
     this.dockClip = dockClip;
     dockBody.append(dockClip);
 
-    // Besoins en anneaux (4c) : repliés via grid-template-rows 0fr.
+    // Besoins en BARRES libellées (étape1, cahier §2) : 2 colonnes × 3 lignes,
+    // tap = le Sim va remplir ce besoin (onNeedTap).
     const needsWrap = el('div', 'needs-wrap');
     const needs = el('div', 'needs');
     for (const key of NEED_KEYS) {
       const row = el('div', 'need-row');
       row.dataset.state = 'vert';
       row.setAttribute('role', 'button');
-      const ring = el('div', 'need-ring');
-      ring.innerHTML = NEED_RING_SVG;
-      const valueCircle = ring.querySelector<SVGElement>('.need-fill');
-      if (valueCircle) this.needFills.set(key, valueCircle);
+      row.setAttribute('aria-label', NEED_LABELS[key]);
+      const head = el('div', 'need-head');
       const glyph = el('span', 'need-glyph');
       glyph.innerHTML = GLYPHS[NEED_ICON[key]] ?? '';
       const label = el('span', 'need-label', NEED_LABELS[key]);
-      // Bulle de valeur au tap : « Faim · 30 % » pendant2 s.
-      const bubble = el('span', 'need-bubble');
-      bubble.hidden = true;
-      let hideTimer = 0;
-      row.addEventListener('click', () => {
-        const st0 = this.lastState;
-        const vu = st0 ? (st0.sims.find((s) => s.id === st0.focus) ?? st0.sims[0]) : undefined;
-        const v = vu?.besoins[key] ?? 0;
-        bubble.textContent = `${NEED_LABELS[key]} · ${Math.round(v)} %`;
-        bubble.hidden = false;
-        window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => {
-          bubble.hidden = true;
-        }, 2000);
-      });
-      ring.append(glyph, bubble);
-      row.append(ring, label);
+      head.append(glyph, label);
+      const bar = el('div', 'need-bar');
+      const fill = el('div', 'need-bar-fill');
+      fill.style.width = '0%';
+      bar.append(fill);
+      row.append(head, bar);
+      // Tap = « le Sim va le remplir » (étape1) : GameApp l'envoie vers
+      // l'objet (ou le Sim) le plus proche qui comble ce besoin.
+      row.addEventListener('click', () => this.onNeedTap?.(key));
       needs.append(row);
       this.needRows.set(key, row);
+      this.needFills.set(key, fill);
     }
-    // R2 · le mode besoins = UNIQUEMENT les8 anneaux (les souhaits ont
-    // quitté la grille : chip en zone portrait + mode dédié, plus bas).
+    // Le mode besoins = UNIQUEMENT les 6 barres (les souhaits vivent dans
+    // leur rangée, la file dans sa zone).
     needsWrap.append(needs);
 
     // Rangée fixe du bas (spéc) : [zone portrait flex1 | filet blanc14 %
@@ -539,15 +522,15 @@ export class Hud {
         worst = v;
         worstKey = key;
       }
-      const st = needState(v);
-      // Signature valeur+état : l'anneau ET la couleur ne bougent que si
-      // la signature change (remplissage = stroke-dasharray,4c).
+      const st = barState(v);
+      // Signature valeur+état : la barre ET sa couleur (4 bandes) ne
+      // bougent que si la signature change (remplissage = largeur).
       const sig = `${Math.round(v)}|${st}`;
       if (this.lastNeeds.get(key) !== sig) {
         this.lastNeeds.set(key, sig);
         const fill = this.needFills.get(key)!;
         const row = this.needRows.get(key)!;
-        fill.style.strokeDasharray = `${((v / 100) * NEED_RING_C).toFixed(1)} ${NEED_RING_C}`;
+        fill.style.width = `${v.toFixed(1)}%`;
         if (row.dataset.state !== st) row.dataset.state = st;
         row.setAttribute('aria-label', `${NEED_LABELS[key]} · ${Math.round(v)} %`);
       }

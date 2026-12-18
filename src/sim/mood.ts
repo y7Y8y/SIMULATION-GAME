@@ -1,7 +1,7 @@
 /** Émotions & moodlets (docs/01 §2.2).
  *  Une humeur = somme des points d'émotion des moodlets actifs ; sinon « bien ». */
 
-import { coreNeedAverage, worstNeed, type Needs } from './needs';
+import { PHYSICAL_KEYS, coreNeedAverage, type NeedKey, type Needs } from './needs';
 
 export type Emotion =
   | 'bien'
@@ -76,11 +76,23 @@ export function dominantEmotion(moodlets: readonly Moodlet[]): Emotion {
   return best;
 }
 
-/** Moodlets dérivés des besoins : un seul moodlet « hygiène de vie » recalculé. */
+/** Moodlets dérivés des besoins : malaise si un besoin PHYSIQUE est bas
+ *  (étape1, TS4 : Uncomfortable = faim/vessie/hygiène/énergie — « drop to
+ *  red », la barre jaune sert à prévenir). Seuil = rouge du cahier §2
+ *  (<15, le même « urgent » que l'indice replié) ; intensité qui monte dans
+ *  le rouge (<10 →4, sinon3) ; le moodlet disparaît dès que le besoin sort
+ *  du rouge. Social/divertissement bas ne donnent pas de malaise (leur
+ *  humeur viendra avec l'étape émotions, cahier §3). */
 export function needsMoodlet(needs: Needs, now: number): Moodlet | undefined {
-  const { key, value } = worstNeed(needs);
-  if (value < 25) {
-    // Un besoin rouge → malaise (intensité selon la gravité).
+  let key: NeedKey = 'faim';
+  let value = Infinity;
+  for (const k of PHYSICAL_KEYS) {
+    if (needs[k] < value) {
+      value = needs[k];
+      key = k;
+    }
+  }
+  if (value < 15) {
     const severity = value < 10 ? 4 : 3;
     return { emotion: 'malaise', intensity: severity, source: `needs:${key}` };
   }
@@ -91,23 +103,25 @@ export function needsMoodlet(needs: Needs, now: number): Moodlet | undefined {
 }
 
 /** Environnement (positionnel) : un décor riche inspire, un coin morne
- *  ou la poubelle à côté ennuie (M2b). */
-export function decorMoodlet(environnement: number): Moodlet | undefined {
-  if (environnement >= 80) return { emotion: 'inspire', intensity: 2, source: 'needs:decor' };
-  if (environnement <= 25) return { emotion: 'ennuyeux', intensity: 2, source: 'needs:decor' };
+ *  ou la poubelle à côté ennuie (M2b). Reçoit le score de décor calculé
+ *  par le step (l'environnement n'est plus un besoin, étape1). */
+export function decorMoodlet(decor: number): Moodlet | undefined {
+  if (decor >= 80) return { emotion: 'inspire', intensity: 2, source: 'needs:decor' };
+  if (decor <= 25) return { emotion: 'ennuyeux', intensity: 2, source: 'needs:decor' };
   return undefined;
 }
 
-/** Recalcule les moodlets dépendants des besoins puis l'émotion dominante. */
-export function refreshMood(needs: Needs, moodlets: Moodlet[], now: number): Emotion {
+/** Recalcule les moodlets dépendants des besoins puis l'émotion dominante.
+ *  `decor` = score de décor de la pièce (dérivé, jamais un besoin). */
+export function refreshMood(needs: Needs, moodlets: Moodlet[], now: number, decor: number): Emotion {
   // Supprime l'ancien moodlet besoin, ré-applique le nouveau.
   for (let i = moodlets.length - 1; i >= 0; i--) {
     if (moodlets[i]!.source.startsWith('needs:')) moodlets.splice(i, 1);
   }
   const derived = needsMoodlet(needs, now);
   if (derived) moodlets.push(derived);
-  const decor = decorMoodlet(needs.environnement);
-  if (decor) moodlets.push(decor);
+  const environnement = decorMoodlet(decor);
+  if (environnement) moodlets.push(environnement);
   // Un besoin rouge écrase les petites joies : le malaise passe devant
   // (un Sim à bout de social n'est pas « Inspiré » parce que sa pièce est jolie).
   const rouge = moodlets.find((m) => m.source.startsWith('needs:') && !POSITIVE.has(m.emotion));

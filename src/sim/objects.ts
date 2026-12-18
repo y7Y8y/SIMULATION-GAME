@@ -92,7 +92,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'dormir', label: 'Dormir', icon: 'lit', durationMin: 420, effects: { energie: 100, confort: 25 } },
+      { id: 'dormir', label: 'Dormir', icon: 'lit', durationMin: 420, effects: { energie: 100 } },
       { id: 'sieste', label: 'Faire une sieste', icon: 'lit', durationMin: 120, effects: { energie: 45 } },
     ],
   },
@@ -104,7 +104,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'seDoucher', label: 'Se doucher', icon: 'douche', durationMin: 25, effects: { hygiene: 90, confort: 8 } },
+      { id: 'seDoucher', label: 'Se doucher', icon: 'douche', durationMin: 25, effects: { hygiene: 90 } },
     ],
   },
   wc: {
@@ -124,7 +124,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'tv', label: 'Regarder la télé', icon: 'tv', durationMin: 90, effects: { divertissement: 65, confort: 5 } },
+      { id: 'tv', label: 'Regarder la télé', icon: 'tv', durationMin: 90, effects: { divertissement: 65 } },
     ],
   },
   canape: {
@@ -135,7 +135,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: true,
     actions: [
-      { id: 'asseoir', label: "S'asseoir", icon: 'chaise', durationMin: 45, effects: { confort: 45, divertissement: 10 } },
+      { id: 'asseoir', label: "S'asseoir", icon: 'chaise', durationMin: 45, effects: { divertissement: 10 } },
     ],
   },
   banc: {
@@ -146,7 +146,7 @@ export const OBJECT_TYPES: Record<string, ObjectType> = {
     solid: true,
     inside: false,
     actions: [
-      { id: 'asseoir', label: "S'asseoir", icon: 'chaise', durationMin: 45, effects: { confort: 40, divertissement: 8 } },
+      { id: 'asseoir', label: "S'asseoir", icon: 'chaise', durationMin: 45, effects: { divertissement: 8 } },
     ],
   },
   // Décor bloquant (pas d'action)

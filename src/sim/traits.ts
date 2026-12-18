@@ -28,7 +28,6 @@ export const TRAITS: Record<string, TraitDef> = {
     id: 'actif',
     label: 'Actif',
     decay: { energie: 1.12 },
-    seuil: { confort: 50 },
     humeur: { emotion: 'dynamique', intensity: 1 },
   },
   gourmand: {
@@ -49,8 +48,6 @@ export const TRAITS: Record<string, TraitDef> = {
   paresseux: {
     id: 'paresseux',
     label: 'Paresseux',
-    decay: { confort: 0.8 },
-    seuil: { confort: 10 },
     biais: { asseoir: 1.4 },
     moodBonus: { asseoir: 1 },
     humeur: { emotion: 'content', intensity: 1 },

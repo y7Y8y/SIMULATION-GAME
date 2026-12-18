@@ -53,7 +53,6 @@ const BESOIN_ACTION: Partial<
   energie: { actionId: 'dormir', label: 'Faire une bonne nuit', icon: 'lit' },
   divertissement: { actionId: 'tv', label: 'Se détendre devant la télé', icon: 'tv' },
   hygiene: { actionId: 'seDoucher', label: 'Se doucher', icon: 'douche' },
-  confort: { actionId: 'asseoir', label: "S'asseoir au calme", icon: 'chaise' },
 };
 
 /** Souhaits de besoin (seuil85 %) — filet toujours éligible. */
@@ -64,8 +63,6 @@ const BESOIN_WISH: Record<NeedKey, { label: string; icon: string }> = {
   social: { label: 'Se sentir connecté', icon: 'chat' },
   divertissement: { label: "S'amuser un peu", icon: 'tv' },
   hygiene: { label: 'Être parfaitement propre', icon: 'douche' },
-  confort: { label: 'Être bien installé', icon: 'lit' },
-  environnement: { label: 'Un intérieur soigné', icon: 'plante' },
 };
 
 /** Libellés des candidats d'action hors « besoin faible » (traits/humeur). */
@@ -247,7 +244,12 @@ export function normalizeWishes(
   ctx: WishCtx,
 ): Wish[] {
   if (Array.isArray(brut)) {
-    const ok = brut.filter(isWish).slice(0, WISH_MAX);
+    const ok = brut
+      .filter(isWish)
+      // Migration étape1 : un souhait de besoin qui vise une clé sortie du
+      // cahier (confort/environnement) est retiré — la régénération le remplace.
+      .filter((w) => w.kind !== 'need' || NEED_KEYS.includes(w.target as NeedKey))
+      .slice(0, WISH_MAX);
     if (ok.length >= WISH_MIN) return ok;
     // Trop court (liste partielle) : on complete proprement.
     const excl = new Set(ok.map((w) => w.id));

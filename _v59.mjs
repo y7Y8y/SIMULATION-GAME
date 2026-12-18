@@ -109,7 +109,8 @@ r.S7_pills = await page.evaluate(() => {
   return {
     cur: Math.round(cur?.getBoundingClientRect().height ?? 0),
     next: nxt ? Math.round(nxt.getBoundingClientRect().height) : -1, // -1 = pas de suivante
-    ring: Math.round(document.querySelector('.need-ring')?.getBoundingClientRect().width ?? 0),
+    // Étape1 : les anneaux de besoin ont été remplacés par des barres.
+    ring: Math.round(document.querySelector('.need-bar')?.getBoundingClientRect().width ?? 0),
     grab: Math.round(document.querySelector('.sim-grab')?.getBoundingClientRect().width ?? 0),
   };
 });

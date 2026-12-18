@@ -3,6 +3,7 @@ import {
   apply,
   createInitialState,
   findSim,
+  SAVE_VERSION,
   step,
 } from '../src/sim/state';
 import { deserializeState, serializeState } from '../src/sim/serialize';
@@ -170,6 +171,40 @@ describe('sauvegarde (serialisation)', () => {
     // Navigation reconstruite et fonctionnelle
     expect(r.nav.isWalkable(-6, -5)).toBe(true);
     expect(r.nav.isWalkable(-6, -7.5)).toBe(false);
+  });
+
+  it('migration v3 → v4 : confort/environnement quittent les besoins sans erreur', () => {
+    const state = createInitialState(3);
+    const json = JSON.parse(serializeState(state)) as {
+      version: number;
+      sims: { besoins: Record<string, number>; wishes: unknown }[];
+    };
+    // Sauvegarde v3 fabriquée à la main : 8 besoins + un souhait qui vise
+    // « confort » (la clé n'existe plus dans le cahier).
+    json.version = 3;
+    json.sims[0]!.besoins.confort = 42;
+    json.sims[0]!.besoins.environnement = 77;
+    json.sims[0]!.wishes = [
+      { id: 'need:confort', label: 'Être bien installé', icon: 'lit', kind: 'need', target: 'confort' },
+    ];
+    const back = deserializeState(JSON.stringify(json));
+    expect(back).not.toBeNull();
+    expect(back!.version).toBe(SAVE_VERSION);
+    const b = back!.sims[0]!.besoins;
+    // Exactement les 6 clés du cahier, ni confort ni environnement.
+    expect(Object.keys(b).sort()).toEqual([
+      'divertissement',
+      'energie',
+      'faim',
+      'hygiene',
+      'social',
+      'vessie',
+    ]);
+    // Les valeurs des 6 clés sont conservées.
+    expect(b.faim).toBe(state.sims[0]!.besoins.faim);
+    // Le souhait qui visait confort a été retiré, la liste régénérée.
+    expect(back!.sims[0]!.wishes.every((w) => w.target !== 'confort')).toBe(true);
+    expect(back!.sims[0]!.wishes.length).toBeGreaterThanOrEqual(3);
   });
 
   it('un JSON corrompu est refusé sans planter', () => {

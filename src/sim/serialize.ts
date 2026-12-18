@@ -9,6 +9,7 @@ import {
 import { buildNav } from './nav';
 import type { PlacedObject } from './objects';
 import { normalizeWishes } from './wishes';
+import { NEED_KEYS, clampNeed, initialNeeds, type Needs } from './needs';
 
 export function serializeState(state: GameState): string {
   return JSON.stringify(state, (key, value) => (key === 'nav' ? undefined : value));
@@ -27,6 +28,19 @@ function isPlacedObject(v: unknown): v is PlacedObject {
   );
 }
 
+/** Migration v3 → v4 (étape1) : les8 anciennes clés perdent confort et
+ *  environnement ; les6 clés du cahier sont garanties (absente ou folle =
+ *  valeur initiale). Une ancienne sauvegarde se charge sans erreur. */
+function besoins6(brut: unknown): Needs {
+  const anc = (typeof brut === 'object' && brut !== null ? brut : {}) as Partial<Needs>;
+  const out = initialNeeds();
+  for (const k of NEED_KEYS) {
+    const v = anc[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = clampNeed(v);
+  }
+  return out;
+}
+
 /** Restaure un état depuis le JSON. Retourne null si le fichier est invalide
  *  (une sauvegarde corrompue ne doit jamais casser le jeu — docs/03 §5). */
 export function deserializeState(json: string): GameState | null {
@@ -38,10 +52,13 @@ export function deserializeState(json: string): GameState | null {
   }
   if (typeof raw !== 'object' || raw === null) return null;
   const s = raw as Partial<GameState>;
-  // Migration : v1 (avant foyer/âge) et v2 (avant file unique) sont acceptés
-  // et relevés en version courante ; toute autre = fichier refusé (jamais de
-  // crash, docs/03 §5).
-  if (s.version !== 1 && s.version !== 2 && s.version !== SAVE_VERSION) return null;
+  // Migration : v1 (avant foyer/âge), v2 (avant file unique) et v3 (8 besoins)
+  // sont acceptés et relevés en version courante ; toute autre = fichier refusé
+  // (jamais de crash, docs/03 §5).
+  const version = s.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > SAVE_VERSION) {
+    return null;
+  }
   if (!Array.isArray(s.sims) || s.sims.length === 0) return null;
   if (!Array.isArray(s.objects) || !s.objects.every(isPlacedObject)) return null;
   if (typeof s.seed !== 'number' || typeof s.timeMinutes !== 'number') return null;
@@ -87,7 +104,7 @@ export function deserializeState(json: string): GameState | null {
     return {
       ...createInitialState(seed).sims[0]!,
       ...sim,
-      besoins: { ...sim.besoins },
+      besoins: besoins6(sim.besoins),
       moodlets: Array.isArray(sim.moodlets) ? sim.moodlets : [],
       path: Array.isArray(sim.path) ? sim.path : [],
       queue: [...(Array.isArray(sim.queue) ? sim.queue : []), ...fileSociale],
