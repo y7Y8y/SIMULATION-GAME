@@ -78,9 +78,10 @@ console.log('DEBUG S5 avant capture:', JSON.stringify(await page.evaluate(() => 
   simology: document.querySelectorAll('.simology-card').length,
   cats: document.querySelectorAll('.sm-cat').length,
 }))));
-// Frame neuve :2 rAF avant capture (l'environnement a déjà rendu une couche
-// périmée sur d'autres captures — voir D67).
-await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))));
+// Capture : attente longue (la couche se met à jour) + DOUBLE capture —
+// on garde la2e (l'environnement rend parfois une couche périmée, D67).
+await page.waitForTimeout(1200);
+await page.screenshot({ path: '_s5-prime.png', timeout: 25000 });
 await page.screenshot({ path: 'etape4-simology.png', timeout: 25000 });
 await page.locator('.simology-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
 await page.waitForTimeout(400);

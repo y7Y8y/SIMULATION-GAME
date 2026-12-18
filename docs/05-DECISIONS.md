@@ -1251,3 +1251,41 @@ surligné, ×2 puis Pause, aria-pressed, pageerrors[]) · `_v59` PASS ·
 (S4 switch via portrait, S6 compteur/portraits/pastilles) · `_tapfix` →
 **PASS** (T1-T6, pageerrors[]) · capture `etape6-foyer.png` (390×844 :
 2 portraits, actif en or, pastilles, sans compteur).
+
+## D71 — 13/12/2026 — Cahier TS4 · Étape7 : rapport émotions/social + livrable
+
+**Rapport SANS CODE** (`docs/09-RAPPORT-EMOTIONS-SOCIAL.md`, cahier §18
+étape7) — **rien n'a été corrigé** :
+- **Émotions** : nos14 vs les15 du cahier →6 représentées (3 conformes :
+  Triste/Content/Tendu,3 proches : Furieux↔En colère, Enjoué↔Joueux,
+  Amoureux↔Séducteur, Inspire↔Inspiré =4 en fait), **9 absentes**
+  (Déprimé, Motivé, Euphorique, Aamusé, Nerveux, Satisfait,
+  Enthousiaste, Stressé…),6 en trop vs la liste ; **6 effets du cahier
+  non branchés** (drague, plaisir, dépression, résistance au stress,
+  amplification Euphorique/Inspire, humeurs Faim→Tendu /
+  Énergie→Déprimé ; Social→Triste et Divertissement→Tendu également
+  absents — seul le malaise physique <15 est branché, spec étape1).
+- **Social** : catégories4/5 (**Farces manquant**),5 interactions (vs
+  dizaines TS4), déblocage fonctionnel mais minimal (2 paliers) —
+  modulation humeur/traits présente (`socialDelta`).
+- **Audit traits** déjà écrit en étape4 (`docs/08-AUDIT-TRAITS-TS4.md`).
+
+**Livraison finale — captures390×844 (rejeux, toutes vérifiées)** :
+`spec8-1-replie.png` (bloc replié) · `spec8-2-besoins.png` (mode besoins
+6 barres2×3) · `etape2-souhaits.png` (rangée de souhaits ★ +3 chips) ·
+`etape4-simology.png` (panneau Simology : âge, catégories, aspiration
+vide) · `etape6-foyer.png` (2 portraits, pastilles, sans compteur) ·
++ `etape3-aspirations/boutique`, `etape5-vitesse`, `etape1-*`, `spec8-3/4/5`.
+- Note capture : les couches périmées de l'environnement (D67) ont
+  touché plusieurs prises → rejeux jusqu'à vérification visuelle de
+  CHAQUE image (pattern : dump DOM avant capture + rejeu).
+
+**Gates finaux** : tsc 0 · **144/144** · **BUILD0** · preview **HTTP200**
+· probes : `_v59` PASS · `_spec8` EXIT0 · `_v59` PASS · `_tapfix` PASS ·
+`_verify` EXIT0 · `_wish2` PASS · `_needtap` PASS · `_shop2` PASS ·
+`_vitesse` PASS.
+
+**Bilan des7 étapes du cahier** :1=6 besoins ✓ (`bc32fe7`) ·
+2=3 souhaits ✓ (`5e8e93b`) · 3=boutique Potions&Traits ✓ (`71fa21e`) ·
+4=Simology + audit ✓ (`7e2f212`) · 5=4 vitesses ✓ (`f0d7db8`) ·
+6=foyer ✓ (`cbd7528`) · 7=rapport ✓ (ce commit).
