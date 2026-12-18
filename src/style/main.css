@@ -255,6 +255,8 @@ body {
 .z-file {
   flex: none;
   width: 92px; /* spec : la zone file ne dépasse pas92 px */
+  align-self: stretch; /* filet sur TOUTE la hauteur : sinon, sur un contenu
+    court (idle), border-radius12 pliait le filet en demi-cercle « ( » */
   min-width: 0;
   display: flex;
   justify-content: center; /* pastilles centrées dans la zone (retour) */
@@ -853,9 +855,7 @@ body {
 .sh-desc {
   font-size: 11px;
   color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal; /* desc complète qui se déplie — jamais de « … » */
 }
 
 .sh-cost {

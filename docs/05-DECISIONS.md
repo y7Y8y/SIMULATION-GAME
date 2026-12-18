@@ -1346,3 +1346,28 @@ cadenas Romantique, pointeur, caméra paire) · **`mob-360.png`** (360 px,
 **Gates** : tsc0 · **144/144** · BUILD0 · HTTP200 · probes `_mobile`
 **PASS** · `_spec8` EXIT0 · `_v59` PASS · `_tapfix` PASS · `_verify`
 EXIT0 · `_wish2` PASS · `_needtap` PASS · `_shop2` PASS · `_vitesse` PASS.
+
+## D73 — 13/12/2026 — Retour joueur : troncatures boutique + filet en demi-cercle
+
+Deux défauts repérés sur la capture joueur (IMG_6236) que l'audit D72 ne
+couvrait pas :
+
+1. **Boutique :4 descriptions tronquées avec « … »** (`.sh-desc` en
+   `nowrap + overflow hidden + text-overflow ellipsis`) — « Humeur
+   Confiant, très forte, pendant… », « …30 % moin… », etc.
+   **Correction** : le texte se **déplie** (1-2 lignes, libellé complet,
+   jamais coupé) — conforme au principe « on réorganise, on ne coupe pas ».
+2. **Zone file : filet en demi-cercle « ( »** à côté de « Alex décide » —
+   le `border-left` + `border-radius:12px` de `.z-file` pliait le filet en
+   arc quand la zone était courte (contenu idle =15 px).
+   **Correction** : `.z-file { align-self: stretch }` — le filet court sur
+   toute la hauteur de la rangée (56 px) : ligne droite à coins arrondis.
+
+**Audit élargi (`_mobile.mjs`)** : les sélecteurs `.sh-desc/.sh-label/
+.sh-cost/.sh-title` entrent dans l'audit, **boutique ouverte** aux3
+largeurs (390→430→360) + contrôle `z-file height ≥40` (anti-arc).
+**MOBILE PASS** : zéro troncature — bloc, carte sociale ET boutique —
+à360/390/430.
+
+**Gates** : tsc0 · **144/144** · BUILD0 · HTTP200 · `_v59` PASS ·
+`_spec8` EXIT0 (pageerrors[]) · `_tapfix` PASS · `_mobile` PASS.
