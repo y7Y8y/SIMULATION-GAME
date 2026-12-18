@@ -936,3 +936,41 @@ stable, `pts:25` observé en live = boucle autonomie→action→points
 prouvée, pageerrors aucunes) ; **QA non-régression** : `_v59` PASS,
 `_tapfix` PASS, `_verify` PASS (V1×3, V2 deltas[2,3,4], V38/0 coupées) ;
 capture `r2-1-souhaits.png` (390×844).
+
+## D63 — Corrections de disposition du bloc bas (retour joueur) — R2-1 UI
+**Date :** 2026-12-13 · **Statut :** livré (1 commit, `src/sim` et la
+scène3D NON touchés — UI seul).
+
+**Les5 corrections** (mêmes règles qu'avant : typecheck + tests + build) :
+1. **Marges** : `.sim-card` passe de `calc(100% −24 px)` (décalé à gauche,
+  24 px de zone morte à droite) à `width:100%` → **12 px des deux côtés**
+   (= padding de `#hud`), bord droit aligné sur la pastille du temps.
+2. **Souhaits** : le bandeau `.wishes` (chips + « ★ points ») quitte le
+   mode besoins (**= uniquement les8 anneaux**). Le « ★ N » devient un
+   **chip `.pts-chip` en coin haut droit de la zone portrait** (tap =
+   stopPropagation puis `toggleMode('souhaits')`). **3e mode « souhaits »**
+   : même déroulé0fr→1fr250 ms, mêmes règles de bascule/fermeture
+   (`openMode/toggleMode/closeBlockIfOpen` étendus, `syncZones` gère le
+   chip aria-expanded). Contenu = **en-tête « ★ N points » + une ligne par
+   souhait (glyphe + texte15 px, sans forme de bouton)** ; signature
+   unique dans le cache de `Hud.update` ; `blockOpenHeight` mesure aussi
+   le pane (levée caméra).
+3. **Espacement** : en mode besoins, `.needs-wrap` → `padding-bottom:12 px`
+   + **filet** (`border-bottom` blanc10 %) ; `.block-row` →
+   `padding-top:12 px` → libellés →12 → filet →12 → rangée du bas.
+4. **Zone file** : `.z-file` et `.action-strip` passent de
+   `justify-content:flex-end` à **`center`** — pastille courantesuivantes
+   centrées, nom court centré dessous, « Alex décide » centré.
+5. **Badge** : `.sim-count` de `−4/−4` à **`−12/−12 px`** — le badge de
+  18 px efface complètement le trait (hair) et la bordure du visage
+   (r ≈26 px ; `−4` ne suffisait pas, calcul géométrique).
+
+**Vérifications** : TS ✓ ; **130/130** ; build ✓ ; **probe `_wish.mjs`
+→ DISP PASS** (marges `12/12`, `anneaux:8`, `stripAncien:0`, `filet:1px`,
+centrage `≤6 px`, mode `mode-souhaits` + `4 lignes` `15px` + total,
+badge `-12/+12`, bascule poignée souhaits→besoins→fermé, pageerrors
+aucunes) ; **`_v59` PASS** (21/21) ; **`_tapfix` PASS** (T1-T6,2 runs
+verts —1er run flaky timing, reconfirmé) ; **`_verify` PASS**
+(V1×430/390/360 `blocH:94`, V2, V3 `8/0 coupées`). Captures **390×844** :
+`disp-1-replie.png`, `disp-2-besoins.png`, `disp-3-file.png`,
+`disp-4-souhaits.png`.

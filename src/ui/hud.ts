@@ -169,9 +169,11 @@ export class Hud {
 
   /** Dernier état vu — pour re-rendre au tap sur la pastille (et4d). */
   private lastState: GameState | null = null;
-  /** R2 · bandeau souhaits (mode besoins) : points + chips actives. */
-  private wishPtsNum!: HTMLElement;
-  private wishListEl!: HTMLElement;
+  /** R2 · souhaits : chip de points (zone portrait) + mode dédié. */
+  private ptsChip!: HTMLElement;
+  private ptsNum!: HTMLElement;
+  private wishHeadNum!: HTMLElement;
+  private wishRowsEl!: HTMLElement;
   private lastWishSig = '';
 
   // Cache des valeurs affichées (DOM write seulement si changement)
@@ -318,19 +320,9 @@ export class Hud {
       needs.append(row);
       this.needRows.set(key, row);
     }
-    // R2 · Souhaits (mode besoins) : bandeau sous la grille — points de
-    // satisfaction (étoile) + chips des3 à4 souhaits actifs.
-    const wishes = el('div', 'wishes');
-    wishes.setAttribute('role', 'list');
-    wishes.setAttribute('aria-label', 'Souhaits');
-    const wishPts = el('span', 'wish-pts');
-    const wishPtsGlyph = el('span', 'wish-glyph');
-    wishPtsGlyph.innerHTML = GLYPHS.etoile ?? '';
-    this.wishPtsNum = el('b', '', '0');
-    wishPts.append(wishPtsGlyph, this.wishPtsNum);
-    this.wishListEl = el('div', 'wish-list');
-    wishes.append(wishPts, this.wishListEl);
-    needsWrap.append(needs, wishes);
+    // R2 · le mode besoins = UNIQUEMENT les8 anneaux (les souhaits ont
+    // quitté la grille : chip en zone portrait + mode dédié, plus bas).
+    needsWrap.append(needs);
 
     // Rangée fixe du bas (spéc) : [zone portrait flex1 | filet blanc14 %
     // | zone file ~136 px]. Les taps des zones basculent les vues.
@@ -401,7 +393,23 @@ export class Hud {
     // Indice replié (4b) : 3e ligne du bloc.
     this.hintEl = el('div', 'sim-hint', 'Tout va bien');
     titleBlock.append(this.hintEl);
-    zPortrait.append(this.faceBtn, titleBlock);
+    // R2 · chip « ★ N » (coin haut droit de la zone portrait) : tap =
+    //3e mode « souhaits » — mêmes règles de bascule/fermeture que les
+    // autres modes (stopPropagation : la zone ne doit pas ouvrir les
+    // besoins en même temps).
+    this.ptsChip = el('div', 'pts-chip');
+    this.ptsChip.setAttribute('role', 'button');
+    this.ptsChip.setAttribute('aria-expanded', 'false');
+    this.ptsChip.setAttribute('aria-label', 'Ouvrir les souhaits');
+    const ptsGlyph = el('span', 'pts-glyph');
+    ptsGlyph.innerHTML = GLYPHS.etoile ?? '';
+    this.ptsNum = el('b', '', '0');
+    this.ptsChip.append(ptsGlyph, this.ptsNum);
+    this.ptsChip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMode('souhaits');
+    });
+    zPortrait.append(this.faceBtn, titleBlock, this.ptsChip);
 
     // Zone file = la file d'attente (la ligne d'action y vit ; le contenu
     // est réécrit en étape 4).
@@ -417,7 +425,18 @@ export class Hud {
     this.autoRow.addEventListener('click', () => this.onAutonomyTap?.());
 
     blockRow.append(zPortrait, zFile);
-    dockClip.append(needsWrap);
+    // R2 · mode « souhaits » : une ligne par souhait (icône + texte15 px,
+    // sans forme de bouton) + total des points en en-tête.
+    const wishesPane = el('div', 'wishes-pane');
+    const wishesHead = el('div', 'wishes-head');
+    const headGlyph = el('span', 'pts-glyph');
+    headGlyph.innerHTML = GLYPHS.etoile ?? '';
+    this.wishHeadNum = el('b', '', '0');
+    wishesHead.append(headGlyph, this.wishHeadNum, el('span', '', ' points'));
+    this.wishRowsEl = el('div', 'wish-rows');
+    this.wishRowsEl.setAttribute('role', 'list');
+    wishesPane.append(wishesHead, this.wishRowsEl);
+    dockClip.append(needsWrap, wishesPane);
     simCard.append(this.grabEl, dockBody, blockRow);
     bottom.append(simCard);
     // Spéc étapes — haut : UNIQUEMENT horloge + recentrage (déjà conforme
@@ -540,20 +559,21 @@ export class Hud {
     }
 
     // R2 · Souhaits : signature complète (points + ids/libellés) dans le
-    // cache d'update — rebuild seulement si ça change (règle projet).
+    // cache d'update — rafraîchit le chip de points ET le mode dédié.
     const wishSig = `${sim.satisfaction}|${sim.wishes.map((w) => `${w.id}:${w.label}`).join('|')}`;
     if (wishSig !== this.lastWishSig) {
       this.lastWishSig = wishSig;
-      this.wishPtsNum.textContent = String(sim.satisfaction);
-      this.wishListEl.innerHTML = '';
+      this.ptsNum.textContent = String(sim.satisfaction);
+      this.wishHeadNum.textContent = String(sim.satisfaction);
+      this.wishRowsEl.innerHTML = '';
       for (const w of sim.wishes) {
-        const chip = el('div', 'wish-chip');
-        chip.setAttribute('role', 'listitem');
-        chip.setAttribute('aria-label', `Souhait : ${w.label}`);
-        const g = el('span', 'wish-glyph');
+        const row = el('div', 'wish-row');
+        row.setAttribute('role', 'listitem');
+        row.setAttribute('aria-label', `Souhait : ${w.label}`);
+        const g = el('span', 'wish-row-glyph');
         g.innerHTML = GLYPHS[w.icon] ?? '';
-        chip.append(g, el('span', 'wish-label', w.label));
-        this.wishListEl.append(chip);
+        row.append(g, el('span', 'wish-row-label', w.label));
+        this.wishRowsEl.append(row);
       }
     }
 
@@ -878,18 +898,18 @@ export class Hud {
     return out;
   }
 
-  /** Mode du corps du dock : besoins (défaut) | file. La fiche profil
-   *  est EXTERNE au bloc (spéc étape6 — feuille dédiée). */
-  private setMode(m: 'besoins' | 'file'): void {
+  /** Mode du corps du dock : besoins (défaut) | file | souhaits. La fiche
+   *  profil est EXTERNE au bloc (spéc étape6 — feuille dédiée). */
+  private setMode(m: 'besoins' | 'file' | 'souhaits'): void {
     const c = this.simCardEl;
     if (!c) return;
-    c.classList.remove('mode-besoins', 'mode-file');
+    c.classList.remove('mode-besoins', 'mode-file', 'mode-souhaits');
     c.classList.add(`mode-${m}`);
     this.syncZones();
   }
 
   /** Ouvrir une vue du bloc (déroulé + zone active + caméra). */
-  private openMode(m: 'besoins' | 'file'): void {
+  private openMode(m: 'besoins' | 'file' | 'souhaits'): void {
     const c = this.simCardEl;
     if (!c) return;
     this.hideProfil(); // vues exclusives : le bloc chasse la fiche
@@ -901,7 +921,7 @@ export class Hud {
 
   /** Tap sur une zone : ouvrir sa vue, ou la refermer si elle est déjà
    *  la vue active (spéc étape 5 — « tap sur zone active »). */
-  private toggleMode(m: 'besoins' | 'file'): void {
+  private toggleMode(m: 'besoins' | 'file' | 'souhaits'): void {
     const c = this.simCardEl;
     if (!c) return;
     const active = c.classList.contains('expanded') && c.classList.contains(`mode-${m}`);
@@ -916,10 +936,14 @@ export class Hud {
     const open = c.classList.contains('expanded');
     const besoins = open && c.classList.contains('mode-besoins');
     const file = open && c.classList.contains('mode-file');
+    const souhaits = open && c.classList.contains('mode-souhaits');
     this.zPortrait?.classList.toggle('active', besoins);
     this.zFile?.classList.toggle('active', file);
     this.zPortrait?.setAttribute('aria-expanded', String(besoins));
     this.zFile?.setAttribute('aria-expanded', String(file));
+    // R2 : le chip « ★ N » est le déclencheur du mode souhaits.
+    this.ptsChip?.classList.toggle('active', souhaits);
+    this.ptsChip?.setAttribute('aria-expanded', String(souhaits));
     this.grabEl?.setAttribute('aria-expanded', String(open));
   }
 
@@ -930,7 +954,7 @@ export class Hud {
     const etait = c.classList.contains('expanded');
     this.fileSheet?.remove();
     this.fileSheet = null;
-    c.classList.remove('expanded', 'mode-besoins', 'mode-file');
+    c.classList.remove('expanded', 'mode-besoins', 'mode-file', 'mode-souhaits');
     this.syncZones();
     if (etait) this.onPanelChange?.();
   }
@@ -1009,6 +1033,7 @@ export class Hud {
       clip.scrollHeight,
       this.fileSheet?.scrollHeight ?? 0,
       clip.querySelector('.needs-wrap')?.scrollHeight ?? 0,
+      clip.querySelector('.wishes-pane')?.scrollHeight ?? 0,
     );
     return Math.round(content + row.getBoundingClientRect().height + 28);
   }

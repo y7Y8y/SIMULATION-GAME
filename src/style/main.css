@@ -191,9 +191,10 @@ body {
 
 /* Carte du Sim — fiche compacte repliée, tap = dérouler les besoins */
 .sim-card {
-  /* Bloc bas unique (spéc) : largeur écran −12 px, rayon 20 px comme la
-     carte de l'horloge, ~96 px replié. */
-  width: calc(100% - 24px);
+  /* Bloc bas unique (spéc) : marge12 px des DEUX côtés = padding de #hud
+     (bord droit aligné sur la pastille du temps, aucune zone réservée),
+     rayon 20 px comme la carte de l'horloge, ~96 px replié. */
+  width: 100%;
   border-radius: var(--radius);
   padding: 8px 10px 12px;
   /* Les taps sur la fiche doivent ARRIVER ICI (sinon ils traversent jusqu'au
@@ -231,6 +232,7 @@ body {
 .z-portrait {
   flex: 1;
   min-width: 0;
+  position: relative; /* ancre du chip « ★ N » (coin haut droit) */
   display: flex;
   align-items: center;
   gap: 10px;
@@ -243,7 +245,7 @@ body {
   width: 136px;
   min-width: 0;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center; /* pastilles centrées dans la zone (retour) */
   align-items: center;
   border-left: 1px solid rgba(255, 255, 255, 0.14); /* filet blanc 14 % */
   padding-left: 10px;
@@ -282,12 +284,12 @@ body {
 }
 
 /* Compteur du foyer « 1/2 » sur le portrait (masqué s'il n'y a qu'un Sim). */
-/* Badge « N » :18 px collé au coin haut droit du visage (jamais par-
-   dessus le visage lui-même). */
+/* Badge « N » :18 px en coin haut droit, décalé12 px vers l'extérieur —
+   hors du trait (hair) et de la bordure du visage (r ≈26 px). */
 .sim-count {
   position: absolute;
-  right: -4px;
-  top: -4px;
+  right: -12px;
+  top: -12px;
   width: 18px;
   min-width: 18px;
   height: 18px;
@@ -343,6 +345,7 @@ body {
   gap: 2px;
   flex: 1;
   min-width: 0;
+  padding-right: 52px; /* espace pour le chip « ★ N » (coin haut droit) */
 }
 
 /* (Les traits ont quitté la carte — spec étape3 : fiche profil externe.) */
@@ -384,6 +387,14 @@ body {
 .needs-wrap {
   display: grid;
   margin-top: 6px;
+}
+/* R2 · espacement (retour) : libellés →12 px → filet →12 px → rangée. */
+.sim-card.mode-besoins .needs-wrap {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1); /* filet */
+}
+.sim-card.mode-besoins .block-row {
+  padding-top: 12px;
 }
 
 /* Grille4 colonnes ×2 lignes (390 px : ≈86 px par cellule). */
@@ -473,67 +484,88 @@ body {
   white-space: nowrap;
 }
 
-/* R2 · Souhaits (mode besoins) : bandeau sous la grille d'anneaux —
-   points de satisfaction (étoile) + chips des3 à4 souhaits actifs. */
-.wishes {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  min-width: 0;
-}
-
-.wish-pts {
+/* R2 · chip de points « ★ N » — coin haut droit de la zone portrait (tap =
+   mode souhaits : même déroulé et mêmes règles que besoins/file). */
+.pts-chip {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #ffd76a;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pts-chip.active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.pts-glyph {
+  display: inline-flex;
+}
+
+.pts-chip .pts-glyph svg,
+.wishes-head .pts-glyph svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* R2 · mode souhaits : une ligne par souhait (icône + texte15 px, SANS
+   forme de bouton) + total des points en en-tête. */
+.sim-card.mode-souhaits .dock-clip > .wishes-pane {
+  display: grid;
+}
+
+.wishes-pane {
+  align-content: start;
+  gap: 8px;
+  padding: 8px 4px 12px;
+  min-width: 0;
+}
+
+.wishes-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   font-weight: 700;
   color: #ffd76a;
 }
 
-.wish-pts .wish-glyph {
-  display: inline-flex;
-}
-
-.wish-pts .wish-glyph svg {
-  width: 13px;
-  height: 13px;
-}
-
-.wish-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.wish-rows {
+  display: grid;
+  gap: 10px;
   min-width: 0;
 }
 
-.wish-chip {
-  display: inline-flex;
+.wish-row {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 11px;
-  line-height: 1.25;
-  color: rgba(255, 255, 255, 0.92);
+  gap: 8px;
+  font-size: 15px;
+  color: var(--text);
+  min-width: 0;
 }
 
-.wish-chip .wish-glyph {
+.wish-row-glyph {
   display: inline-flex;
   flex: none;
+  color: var(--text-dim);
 }
 
-.wish-chip .wish-glyph svg {
-  width: 12px;
-  height: 12px;
+.wish-row-glyph svg {
+  width: 16px;
+  height: 16px;
 }
 
-.wish-label {
+.wish-row-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -691,7 +723,7 @@ body {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  justify-content: flex-end;
+  justify-content: center; /* pastilles + nom court centrés (retour) */
   gap: 6px;
   min-width: 0;
 }

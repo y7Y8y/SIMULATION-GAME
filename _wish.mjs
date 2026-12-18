@@ -1,5 +1,8 @@
-/** Probe R2-1 · bandeau souhaits : rendu en mode besoins, points, chips,
- *  aria, aucune pageerror — capture r2-1-souhaits.png (390×844). */
+/** Probe disposition R2 · bloc du bas —390×844,4 captures :
+ *  disp-1-replie | disp-2-besoins | disp-3-file | disp-4-souhaits.
+ *  Vérifie : marges12/12, besoins =8 anneaux seuls + filet12/12,
+ *  chip ★ en zone portrait, mode souhaits (lignes15 px + total),
+ *  pastilles centrées en zone file, badge décalé, zéro pageerror. */
 import chromium from '@sparticuz/chromium';
 import { chromium as pw } from 'playwright-core';
 
@@ -19,39 +22,83 @@ page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
 await page.waitForTimeout(1800);
 
-// Mode besoins (tap zone portrait)
-await page.locator('.z-portrait').tap();
-await page.waitForTimeout(650);
+const etat = () => page.evaluate(() => {
+  const card = document.querySelector('.sim-card')?.getBoundingClientRect();
+  const face = document.querySelector('.sim-face')?.getBoundingClientRect();
+  const badge = document.querySelector('.sim-count')?.getBoundingClientRect();
+  const zone = document.querySelector('.z-file')?.getBoundingClientRect();
+  const pill = document.querySelector('.qz-cur .qz-pill')?.getBoundingClientRect()
+    ?? document.querySelector('.qz-idle')?.getBoundingClientRect();
+  const rows = [...document.querySelectorAll('.wish-row')];
+  const label = rows[0] ? getComputedStyle(rows[0]).fontSize : '';
+  return {
+    mode: document.querySelector('.sim-card')?.className ?? '',
+    margeG: card ? Math.round(card.left) : -1,
+    margeD: card ? Math.round(window.innerWidth - card.right) : -1,
+    anneaux: document.querySelectorAll('.need-row').length,
+    stripAncien: document.querySelectorAll('.wish-chip, .wishes').length,
+    chipPts: document.querySelector('.pts-chip b')?.textContent ?? null,
+    chipVisible: !!document.querySelector('.pts-chip') && getComputedStyle(document.querySelector('.pts-chip')).display !== 'none',
+    badgeHors: face && badge ? Math.round(badge.top - face.top) : null,
+    badgeDroite: face && badge ? Math.round(badge.right - face.right) : null,
+    filet: getComputedStyle(document.querySelector('.needs-wrap') ?? document.body).borderBottomWidth,
+    centrage: zone && pill ? Math.round((pill.left + pill.right) / 2 - (zone.left + zone.right) / 2) : null,
+    idle: document.querySelector('.qz-idle')?.textContent ?? null,
+    wishRows: rows.length,
+    wishTaille: label,
+    total: document.querySelector('.wishes-head b')?.textContent ?? null,
+    profil: document.querySelectorAll('.profil-card').length,
+  };
+});
+const shot = async (nom) => {
+  await page.screenshot({ path: `${OUT}/${nom}.png`, timeout: 20000 });
+  L(nom, JSON.stringify(await etat()));
+};
 
-const etat = () => page.evaluate(() => ({
-  wishesVisible: !!document.querySelector('.wishes') && getComputedStyle(document.querySelector('.wishes')).display !== 'none',
-  pts: document.querySelector('.wish-pts b')?.textContent ?? '',
-  chips: [...document.querySelectorAll('.wish-chip')].map((c) => c.getAttribute('aria-label')),
-  listRole: document.querySelector('.wishes')?.getAttribute('aria-label') ?? '',
-  card: document.querySelector('.sim-card')?.className ?? '',
-}));
+// 1 · replié (défaut)
+await shot('disp-1-replie');
 
-const s1 = await etat();
-L('besoins', JSON.stringify(s1));
-
-// Repli puis rouverture : la signature ne doit pas casser le rendu
-await page.locator('.sim-grab').tap();
-await page.waitForTimeout(500);
+// 2 · mode besoins (zone portrait)
 await page.locator('.z-portrait').tap();
 await page.waitForTimeout(650);
 const s2 = await etat();
-L('reouverture', JSON.stringify(s2));
+await shot('disp-2-besoins');
 
-await page.screenshot({ path: `${OUT}/r2-1-souhaits.png`, timeout: 20000 });
+// 3 · mode file (zone file)
+await page.locator('.z-file').tap();
+await page.waitForTimeout(650);
+const s3 = await etat();
+await shot('disp-3-file');
+
+// 4 · mode souhaits (chip ★) — depuis le repli pour prouver la bascule
+await page.locator('.sim-grab').tap();
+await page.waitForTimeout(500);
+await page.locator('.pts-chip').tap();
+await page.waitForTimeout(650);
+const s4 = await etat();
+await shot('disp-4-souhaits');
+
+// Mêmes règles : poignée depuis souhaits → bascule besoins, puis → fermer
+await page.locator('.sim-grab').tap();
+await page.waitForTimeout(500);
+const s5 = await etat();
+await page.locator('.sim-grab').tap();
+await page.waitForTimeout(500);
+const s6 = await etat();
 
 const ok =
-  s1.wishesVisible &&
-  Number(s1.pts) >= 0 &&
-  s1.chips.length >= 3 &&
-  s1.chips.length <= 4 &&
-  s1.listRole === 'Souhaits' &&
-  s2.chips.length >= 3 &&
+  s2.margeG === 12 && s2.margeD === 12 &&
+  s2.badgeHors !== null && s2.badgeHors <= -8 && s2.badgeDroite >= 8 &&
+  s2.mode.includes('mode-besoins') && s2.mode.includes('expanded') &&
+  s2.anneaux === 8 && s2.stripAncien === 0 &&
+  s2.filet === '1px' &&
+  s3.mode.includes('mode-file') && s3.centrage !== null && Math.abs(s3.centrage) <= 10 &&
+  s4.mode.includes('mode-souhaits') && s4.wishRows >= 3 && s4.wishRows <= 4 &&
+  s4.wishTaille === '15px' && s4.total !== null &&
+  s4.chipPts !== null &&
+  s5.mode.includes('mode-besoins') &&
+  !s6.mode.includes('expanded') &&
   errs.length === 0;
-console.log(ok ? 'WISH PASS' : 'WISH FAIL', 'pageerrors=' + JSON.stringify(errs));
+console.log(ok ? 'DISP PASS' : 'DISP FAIL', JSON.stringify({ s2, s3, s4, s5, s6, errs }));
 await browser.close();
 process.exit(ok ? 0 : 1);
