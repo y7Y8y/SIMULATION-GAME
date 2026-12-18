@@ -7,9 +7,9 @@
 
 import { formatTime } from '../sim/clock';
 import { NEED_KEYS, barState, needState, type NeedKey } from '../sim/needs';
-import type { GameState, SimState } from '../sim/state';
+import type { GameState, LifeStage, SimState } from '../sim/state';
 import { findObjectType, findPlaced } from '../sim/objects';
-import { traitLabel } from '../sim/traits';
+import { TRAITS, traitLabel } from '../sim/traits';
 import { AUTONOMY_LABELS } from '../sim/autonomy';
 import { GLYPHS, NEED_ICON } from './glyphs';
 import { WISH_POINTS, type Wish } from '../sim/wishes';
@@ -31,6 +31,26 @@ const NOMS_COURTS: Record<string, string> = {
   'Faire une sieste': 'Sieste',
   'Regarder la télé': 'Télé',
 };
+
+/** Étapes de vie (F2,8 valeurs) pour le panneau Simology. */
+const STAGE_LABELS: Record<LifeStage, string> = {
+  bebe: 'Bébé',
+  nourrisson: 'Nourrisson',
+  bambin: 'Bambin',
+  enfant: 'Enfant',
+  ado: 'Ado',
+  jeuneAdulte: 'Jeune adulte',
+  adulte: 'Adulte',
+  senior: 'Senior',
+};
+
+/** Catégories du panneau Simology, dans l'ordre du cahier §18 étape4. */
+const SIMOLOGY_CATS = [
+  ['emotionnel', 'Émotionnel'],
+  ['loisir', 'Loisir'],
+  ['modeDeVie', 'Mode de vie'],
+  ['social', 'Social'],
+] as const;
 function courtLabel(label: string): string {
   return NOMS_COURTS[label] ?? label;
 }
@@ -115,10 +135,10 @@ export class Hud {
   private socialTab = 'amical';
   /** Dernier point d'appui (voir garde du tap « nom »). */
   private lastPointer: { x: number; y: number } | null = null;
-  /** Fiche profil EXTERNE (spéc étape6) : feuille hors du bloc. */
-  private profilCard: HTMLElement | null = null;
-  private profilBackdrop: HTMLElement | null = null;
-  /** R2-2 · boutique de récompenses (feuille externe, comme le profil). */
+  /** Simology EXTERNE (cahier §18 étape4) : feuille hors du bloc. */
+  private simologyCard: HTMLElement | null = null;
+  private simologyBackdrop: HTMLElement | null = null;
+  /** R2-2 · boutique de récompenses (feuille externe, comme Simology). */
   private boutiqueCard: HTMLElement | null = null;
   private boutiqueBackdrop: HTMLElement | null = null;
   private boutiqueSig = '';
@@ -197,7 +217,7 @@ export class Hud {
 
     // Dernier point d'appui : Chromium agrandit les zones de texte au
     // toucher (un appui sur l'humeur déclenche le nom). On compare le
-    // point RÉEL à la boîte du nom avant d'ouvrir la fiche profil.
+    // point RÉEL à la boîte du nom avant d'ouvrir Simology.
     document.addEventListener(
       'pointerdown',
       (e) => {
@@ -368,11 +388,11 @@ export class Hud {
     const titleBlock = el('div', 'sim-title');
     this.nameEl = el('span', 'sim-name', 'Sim');
     this.nameEl.setAttribute('role', 'button');
-    this.nameEl.setAttribute('aria-label', 'Ouvrir le profil');
+    this.nameEl.setAttribute('aria-label', 'Ouvrir Simology');
     const moodLine = el('div', 'mood-line');
     this.emotionEl = el('span', 'mood-word', 'Bien');
     moodLine.append(this.emotionEl);
-    // Nom « Léa › » = fiche profil EXTERNE (spéc étape6) : feuille
+    // Nom « Léa › » = panneau Simology EXTERNE (cahier §18 étape4) : feuille
     // indépendante au-dessus du bloc (jamais de mode interne).
     this.nameEl.addEventListener('click', (e) => {
       // Garde tactile : si l'appui RÉEL était hors de la boîte du nom
@@ -384,7 +404,7 @@ export class Hud {
         if (hit && !hit.closest('.sim-name')) return;
       }
       e.stopPropagation();
-      this.showProfil();
+      this.showSimology();
     });
     titleBlock.append(this.nameEl, moodLine);
     // Indice replié (4b) : 3e ligne du bloc.
@@ -483,7 +503,7 @@ export class Hud {
     const initial = sim.nom.charAt(0).toUpperCase();
     if (initial !== this.lastInitial) {
       this.lastInitial = initial;
-      // Nom + chevron « › » discret (--text-dim) — tap = fiche profil.
+      // Nom + chevron « › » discret (--text-dim) — tap = Simology.
       this.nameEl.innerHTML = `${sim.nom} <span class="name-chev">›</span>`;
     }
     if (sim.emotion !== this.lastEmotion) {
@@ -499,7 +519,7 @@ export class Hud {
     this.faceCount.textContent = state.sims.length > 1 ? `${state.sims.length}` : '';
     this.faceBtn.setAttribute('aria-label', `Changer de Sim (actuellement ${sim.nom})`);
     // Les traits ne vivent plus dans la carte (spéc étape3) : la fiche
-    // profil externe (tap sur le nom) les construit à la demande.
+    // Simology externe (tap sur le nom) la construit à la demande.
     const autoTexte = `Autonomie · ${AUTONOMY_LABELS[state.autonomyLevel]}`;
     this.lastAutoTexte = autoTexte;
     if (this.autoRow.textContent !== autoTexte) this.autoRow.textContent = autoTexte;
@@ -897,7 +917,7 @@ export class Hud {
 
   /** Mode du corps du dock : besoins (défaut) | file — le mode « souhaits »
    *  a été supprimé (étape2 : les souhaits vivent dans leur rangée). La fiche
-   *  profil est EXTERNE au bloc (spéc étape6 — feuille dédiée). */
+   *  Simology est EXTERNE au bloc (cahier §18 étape4 — feuille dédiée). */
   private setMode(m: 'besoins' | 'file'): void {
     const c = this.simCardEl;
     if (!c) return;
@@ -910,7 +930,7 @@ export class Hud {
   private openMode(m: 'besoins' | 'file'): void {
     const c = this.simCardEl;
     if (!c) return;
-    this.hideProfil(); // vues exclusives : le bloc chasse la fiche
+    this.hideSimology(); // vues exclusives : le bloc chasse Simology
     this.setMode(m);
     c.classList.add('expanded');
     this.syncZones();
@@ -953,56 +973,77 @@ export class Hud {
     if (etait) this.onPanelChange?.();
   }
 
-  // ------------------------------------------- fiche profil EXTERNE (6)
+  // ------------------------------------------- Simology EXTERNE (étape4)
 
-  /** Tap sur le nom → feuille indépendante au-dessus du bloc (traits via
-   *  traitLabel, humeur en couleur). Si le bloc est déroulé, il se
-   *  referme d'abord (spéc étape6). Aucun timer : fermeture = tap à côté
-   *  ou sur la croix. */
-  showProfil(): void {
+  /** Tap sur le nom → panneau Simology (cahier §18 étape4) : âge, traits
+   *  groupés par catégorie (émotionnel, loisir, mode de vie, social),
+   *  aspiration (vide). Feuille indépendante : si le bloc est déroulé, il
+   *  se referme d'abord. Fermeture = tap à côté ou croix. */
+  showSimology(): void {
     const st = this.lastState;
     if (!st) return;
     this.collapseCard();
     const host = this.objectSheet.parentElement ?? document.body;
-    if (!this.profilBackdrop) {
-      this.profilBackdrop = el('div', 'profil-backdrop');
-      this.profilBackdrop.addEventListener('click', () => this.hideProfil());
-      host.append(this.profilBackdrop);
+    if (!this.simologyBackdrop) {
+      this.simologyBackdrop = el('div', 'simology-backdrop');
+      this.simologyBackdrop.addEventListener('click', (e) => {
+        if (e.target === this.simologyBackdrop) this.hideSimology();
+      });
+      host.append(this.simologyBackdrop);
     }
-    if (!this.profilCard) {
-      this.profilCard = el('div', 'profil-card');
-      host.append(this.profilCard);
+    if (!this.simologyCard) {
+      this.simologyCard = el('div', 'simology-card');
+      host.append(this.simologyCard);
     }
     const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
     if (!sim) return;
-    const card = this.profilCard;
+    const card = this.simologyCard;
     card.innerHTML = '';
-    const head = el('div', 'pf-head');
-    const face = el('span', 'pf-face');
+    const head = el('div', 'sm-head');
+    const face = el('span', 'sm-face');
     face.innerHTML = faceSvg(sim.emotion);
     face.style.setProperty('--face-color', EMOTION_COLORS[sim.emotion]);
-    const idb = el('div', 'pf-id');
-    idb.append(el('span', 'pf-nom', sim.nom));
-    const mood = el('span', 'pf-mood', EMOTION_LABELS[sim.emotion]);
+    const idb = el('div', 'sm-id');
+    idb.append(el('span', 'sm-nom', sim.nom));
+    // Ligne2 : étape de vie (donnée F2) + humeur en couleur.
+    const meta = el('span', 'sm-meta');
+    meta.append(el('span', 'sm-stage', STAGE_LABELS[sim.lifeStage]));
+    const mood = el('span', 'sm-mood', EMOTION_LABELS[sim.emotion]);
     mood.style.color = EMOTION_COLORS[sim.emotion];
-    idb.append(mood);
+    meta.append(el('span', '', ' · '), mood);
+    idb.append(meta);
     const close = document.createElement('button');
     close.type = 'button';
-    close.className = 'pf-close';
+    close.className = 'sm-close';
     close.setAttribute('aria-label', 'Fermer');
     close.textContent = '✕';
-    close.addEventListener('click', () => this.hideProfil());
+    close.addEventListener('click', () => this.hideSimology());
     head.append(face, idb, close);
     card.append(head);
-    // Traits complets (traitLabel) — la carte n'en porte plus (étape3).
-    card.append(el('div', 'pf-traits', sim.traits.map(traitLabel).join(' · ')));
+    // Traits groupés par catégorie — la carte n'en porte plus (étape4).
+    for (const [key, titre] of SIMOLOGY_CATS) {
+      const ids = sim.traits.filter((t) => TRAITS[t]?.cat === key);
+      if (ids.length === 0) continue;
+      card.append(el('div', 'sm-cat', titre));
+      const list = el('div', 'sm-traits');
+      list.setAttribute('role', 'list');
+      for (const t of ids) {
+        list.append(el('div', 'sm-trait', traitLabel(t)));
+      }
+      card.append(list);
+    }
+    // Aspiration : emplacement prévu, vide pour l'instant (cahier : « aspiration (vide) »).
+    const asp = el('div', 'sm-aspiration');
+    asp.setAttribute('aria-label', 'Aspiration : vide');
+    asp.append(el('span', 'sm-asp-label', 'Aspiration'), el('span', 'sm-asp-vide', 'vide'));
+    card.append(asp);
   }
 
-  hideProfil(): void {
-    this.profilCard?.remove();
-    this.profilBackdrop?.remove();
-    this.profilCard = null;
-    this.profilBackdrop = null;
+  hideSimology(): void {
+    this.simologyCard?.remove();
+    this.simologyBackdrop?.remove();
+    this.simologyCard = null;
+    this.simologyBackdrop = null;
   }
 
   // --------------------------------------- détail d'un souhait (étape2)
@@ -1204,8 +1245,8 @@ export class Hud {
     }
   }
 
-  isProfilOpen(): boolean {
-    return !!this.profilCard;
+  isSimologyOpen(): boolean {
+    return !!this.simologyCard;
   }
 
   isPanelOpen(): boolean {

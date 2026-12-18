@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { chooseAutoAction } from '../src/sim/autonomy';
 import { decayNeeds, initialNeeds } from '../src/sim/needs';
 import { apply, createInitialState, findSim, step } from '../src/sim/state';
-import { pickTraits, TRAIT_IDS } from '../src/sim/traits';
+import { pickTraits, TRAITS, TRAIT_IDS } from '../src/sim/traits';
+
+describe('traits (étape4 · catégories Simology)', () => {
+  it('chaque trait porte une catégorie valide (émotionnel/loisir/mode de vie/social)', () => {
+    const valid = new Set(['emotionnel', 'loisir', 'modeDeVie', 'social']);
+    const ids = Object.keys(TRAITS);
+    expect(ids.length).toBeGreaterThanOrEqual(8);
+    for (const id of ids) {
+      const t = TRAITS[id]!;
+      expect(t.cat, id).toBeDefined();
+      expect(valid.has(t.cat!), `${id} → ${t.cat}`).toBe(true);
+    }
+  });
+});
 
 describe('traits (M2)', () => {
   it('trois traits distincts, déterministes par graine', () => {

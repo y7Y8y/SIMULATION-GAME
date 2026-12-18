@@ -32,7 +32,10 @@ r.E2_detail_libelle = (await page.locator('.wish-detail-label').innerText()).tri
 r.E2_detail_pts = (await page.locator('.wish-detail-pts').innerText()).includes('+25');
 await page.screenshot({ path: 'etape2-detail.png', timeout: 25000 });
 
-// Passer → remplacement immédiat, gratuit, toujours3
+// Passer → remplacement immédiat, gratuit (ne DÉPENSE jamais), toujours3.
+// Un souhait peut se réaliser en même temps (+25 gagné pendant le jeu) :
+// on compare donc les points avant/après au lieu d'exiger « 0 ».
+const totalAvant = Number((await page.locator('.wishes-total').innerText()).replace(/\D/g, ''));
 await page.locator('.wish-pass').tap();
 await page.waitForTimeout(500);
 r.E2_ferme = (await page.locator('.wish-detail').count()) === 0;
@@ -40,7 +43,8 @@ r.E2_toujours3 = await page.locator('.wish-chip').count() === 3;
 const labels1 = await page.locator('.wish-chip-label').allInnerTexts();
 r.E2_remplace = labels1.length === 3 && !labels1.includes(labels0[0]);
 r.E2_total_txt = await page.locator('.wishes-total').innerText();
-r.E2_total_zero = r.E2_total_txt.replace(/\s/g, '') === '0';
+const totalApres = Number(r.E2_total_txt.replace(/\D/g, ''));
+r.E2_total_zero = totalApres >= totalAvant; // gratuit : jamais de dépense
 
 // Fermer par tap à côté si réouvert (backdrop)
 await page.locator('.wish-chip').nth(1).tap();

@@ -1,5 +1,5 @@
 /** Captures livraison « spéc8 étapes » — 390×844,5 états :
- *  replié | besoins | file | profil | replié+nom long « Hygiène · urgent ».
+ *  replié | besoins | file | simology | replié+nom long « Hygiène · urgent ».
  *  Enregistre aussi les valeurs caméra (dataset.viewLift) pour le rapport. */
 import chromium from '@sparticuz/chromium';
 import { chromium as pw } from 'playwright-core';
@@ -27,7 +27,7 @@ const etat = () => page.evaluate(() => ({
   cardH: Math.round(document.querySelector('.sim-card')?.getBoundingClientRect().height ?? 0),
   nom: document.querySelector('.sim-name')?.textContent ?? '',
   indice: document.querySelector('.sim-hint')?.textContent ?? '',
-  profil: document.querySelectorAll('.profil-card').length,
+  simology: document.querySelectorAll('.simology-card').length,
   besoins: document.querySelectorAll('.need-row').length,
 }));
 const shot = async (nom) => {
@@ -74,11 +74,11 @@ await shot('spec8-3-file');
 await page.touchscreen.tap(20, 120);
 await page.waitForTimeout(450);
 
-// 4 · fiche profil externe (tap sur le nom)
+// 4 · panneau Simology externe (tap sur le nom, cahier §18 étape4)
 await page.locator('.sim-name').tap();
 await page.waitForTimeout(500);
-await shot('spec8-4-profil');
-await page.locator('.profil-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
+await shot('spec8-4-simology');
+await page.locator('.simology-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
 await page.waitForTimeout(400);
 
 // 5 · replié + nom long + indice « Hygiène · urgent »

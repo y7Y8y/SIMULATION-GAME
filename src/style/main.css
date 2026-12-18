@@ -349,7 +349,7 @@ body {
   padding-right: 52px; /* espace pour le chip « ★ N » (coin haut droit) */
 }
 
-/* (Les traits ont quitté la carte — spec étape3 : fiche profil externe.) */
+/* (Les traits ont quitté la carte — spec étape3 : panneau Simology externe.) */
 
 .sim-name {
   font-size: 15px;
@@ -741,7 +741,7 @@ body {
   margin-top: 4px;
 }
 
-/* R2-2 · feuille boutique (externe — même patron que la fiche profil). */
+/* R2-2 · feuille boutique (externe — même patron que la panneau Simology). */
 .shop-backdrop {
   position: fixed;
   inset: 0;
@@ -1590,15 +1590,15 @@ body {
 .sim-card.mode-file .dock-clip > .file-sheet {
   display: block;
 }
-/* ——— Fiche profil EXTERNE (spéc étape6) : feuille hors du bloc ——— */
-.profil-backdrop {
+/* ——— Simology EXTERNE (cahier §18 étape4) : feuille hors du bloc ——— */
+.simology-backdrop {
   position: fixed;
   inset: 0;
   z-index: 58;
   background: rgba(0, 0, 0, 0.35);
   pointer-events: auto; /* #hud est pe:none : les enfants le réactivent */
 }
-.profil-card {
+.simology-card {
   pointer-events: auto;
   position: fixed;
   left: 50%;
@@ -1612,43 +1612,43 @@ body {
   border: 1px solid var(--border);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.pf-head {
+.sm-head {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 8px;
 }
-.pf-face {
+.sm-face {
   width: 52px;
   height: 52px;
   border-radius: 50%;
   flex: 0 0 auto;
   display: block;
 }
-.pf-face svg {
+.sm-face svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-.pf-id {
+.sm-id {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.pf-nom {
+.sm-nom {
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pf-mood {
+.sm-mood {
   font-size: 13px;
   font-weight: 600;
 }
-.pf-close {
+.sm-close {
   border: 0;
   background: transparent;
   color: var(--text-dim);
@@ -1656,8 +1656,63 @@ body {
   cursor: pointer;
   padding: 2px 4px;
 }
-.pf-traits {
+.sm-traits {
   font-size: 13px;
   color: var(--text-dim);
   line-height: 1.4;
 }
+
+.sm-meta {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.sm-stage {
+  font-weight: 600;
+}
+
+.sm-mood {
+  font-weight: 600;
+}
+
+.sm-cat {
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.sm-traits {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.sm-trait {
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sm-aspiration {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.sm-asp-label {
+  font-weight: 600;
+}
+
+.sm-asp-vide {
+  color: var(--text-dim);
+  font-style: italic;
+}
+

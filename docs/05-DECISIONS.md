@@ -1148,3 +1148,44 @@ captures `etape3-aspirations.png` + `etape3-boutique.png` (390×844).
   périmé (couche de compositing — le détail de souhait n'existait pas dans
   le DOM, prouvé par traçage `append` adds=[]) ; le probe instrumenté
   (traceur + dump avant/après) produit des captures fiables.
+
+## D68 — 13/12/2026 — Cahier TS4 · Étape4 : panneau Simology + audit des traits
+
+**Décisions** (cahier §18 étape4) :
+- **Tap sur le nom → panneau Simology** (remplace la fiche profil, même
+  mécanique de feuille externe) : **âge = étape de vie** (donnée F2
+  `lifeStage`, libellés Bébé… Senior — aucune mesure inventée), **traits
+  groupés par catégorie** dans l'ordre du cahier : **Émotionnel, Loisir,
+  Mode de vie, Social** (catégories = champ `cat` ajouté aux11 TraitDefs,
+  mapping validé §17.5 — **aucun effet touché**), **aspiration (vide)**
+  (emplacement placeholder).
+- **Renommage complet des deux côtés** : `showProfil/hideProfil/
+  isProfilOpen` → `showSimology/hideSimology/isSimologyOpen` ; champs
+  `profilCard/Backdrop` → `simology*` ; CSS `.profil-*`/`.pf-*` →
+  `.simology-*`/`.sm-*` ; `UI_SELECTOR` caméra ; probes `_v59` (S5) et
+  `_spec8` (étape4) adaptés.
+- **Audit comparatif écrit** : `docs/08-AUDIT-TRAITS-TS4.md` — nos8 traits
+  vs TS4 (Actif↔Active, Gourmand↔Glutton, Créatif↔Creative, Paresseux↔
+  Lazy, Propre↔Neat, Sociable↔(Loner inversé), **Nerveux et Dormeur =
+  inventions maison**),3 récompenses conformes prix+rôle (2000/2000/3000),
+  liste des traits TS4 absents et du système qui les rend impossibles
+  (saleté, compétences, carrières, social5 catégories). **Aucun effet
+  changé** — constat seul, corrections = décisions futures du joueur.
+- **Adaptation `_v59` S7** (jamais d'affaiblissement) : la conversation de
+  départ se termine vers **t≈22 s** (chronologie mesurée) et le timing
+  étoffé du probe tombait après → **tap sur un besoin avant mesure** pour
+  garantir une pastille ; la TAILLE (38/30 px) reste l'assertion.
+- **Adaptation `_wish2`** : un souhait peut se réaliser pendant l'probe
+  (+25) → « Passer ne dépense jamais » = `total_après ≥ total_avant` au
+  lieu de `=== 0`.
+- **Capture** : flush `requestAnimationFrame` ×2 avant les captures
+  (couche périmée observée, cf. D67).
+
+**Tests** : **+1 test** (`traits.test` : chaque trait porte une catégorie
+valide) = **144/144**.
+
+**Vérifications** : tsc 0 · **144/144** · build ✓ · `_v59` → **PASS**
+(S5 Simology : ouverture externe, traits, catégorie, âge, aspiration,
+backdrop/croix, bloc d'abord) · `_spec8` → EXIT0 (5 états, simology:1) ·
+`_wish2` PASS · `_needtap` PASS · `_shop2` PASS · captures
+`etape4-simology.png` + spec8 re-capturés (390×844).

@@ -63,30 +63,43 @@ await page.touchscreen.tap(30, 140);
 await page.waitForTimeout(600);
 r.S4_scene_replie = (await page.locator('.sim-card.expanded').count()) === 0;
 
-// 5 · nom = fiche profil EXTERNE (feuille hors bloc, jamais expanded)
+// 5 · nom = panneau Simology EXTERNE (cahier §18 étape4 : âge, traits
+// groupés par catégorie, aspiration vide — feuille hors bloc, jamais expanded)
 await page.locator('.sim-name').tap();
 await page.waitForTimeout(450);
-r.S5_nom_fiche = await page.locator('.profil-card').isVisible().catch(() => false);
+r.S5_nom_fiche = await page.locator('.simology-card').isVisible().catch(() => false);
 r.S5_hors_bloc = (await page.locator('.sim-card.expanded').count()) === 0;
-r.S5_traits = ((await page.locator('.pf-traits').innerText().catch(() => '')) ?? '').length > 0;
-await page.locator('.profil-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
+r.S5_traits = ((await page.locator('.sm-traits').first().innerText().catch(() => '')) ?? '').length > 0;
+r.S5_categorie = (await page.locator('.sm-cat').count()) >= 1;
+r.S5_age = ((await page.locator('.sm-stage').innerText().catch(() => '')) ?? '').trim().length > 0;
+r.S5_aspiration = (await page.locator('.sm-aspiration').count()) === 1;
+console.log('DEBUG S5 avant capture:', JSON.stringify(await page.evaluate(() => ({
+  detail: document.querySelectorAll('.wish-detail').length,
+  simology: document.querySelectorAll('.simology-card').length,
+  cats: document.querySelectorAll('.sm-cat').length,
+}))));
+// Frame neuve :2 rAF avant capture (l'environnement a déjà rendu une couche
+// périmée sur d'autres captures — voir D67).
+await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))));
+await page.screenshot({ path: 'etape4-simology.png', timeout: 25000 });
+await page.locator('.simology-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
 await page.waitForTimeout(400);
-r.S5_backdrop_ferme = (await page.locator('.profil-card').count()) === 0;
-// réouverture + fermeture par la croix de la fiche
+r.S5_backdrop_ferme = (await page.locator('.simology-card').count()) === 0;
+// réouverture + fermeture par la croix du panneau
 await page.locator('.sim-name').tap();
 await page.waitForTimeout(400);
-await page.locator('.pf-close').tap().catch(() => {});
+await page.locator('.sm-close').tap().catch(() => {});
 await page.waitForTimeout(350);
-r.S5_croix_ferme = (await page.locator('.profil-card').count()) === 0;
+r.S5_croix_ferme = (await page.locator('.simology-card').count()) === 0;
 // bloc déroulé + tap nom → le bloc se referme D'ABORD (spéc étape6)
 await page.locator('.z-portrait').tap();
 await page.waitForTimeout(450);
 await page.locator('.sim-name').tap();
 await page.waitForTimeout(450);
 r.S5_bloc_dabord =
-  (await page.locator('.profil-card').isVisible().catch(() => false)) &&
+  (await page.locator('.simology-card').isVisible().catch(() => false)) &&
   (await page.locator('.sim-card.expanded').count()) === 0;
-await page.locator('.profil-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
+await page.locator('.simology-backdrop').tap({ position: { x: 20, y: 20 } }).catch(() => {});
 await page.waitForTimeout(300);
 
 // 6 · badge = changer de Sim (2 sims au départ)
@@ -101,8 +114,13 @@ if ((await badge.count()) > 0 && (await badge.innerText()).trim()) {
 
 // 7 · tailles du bloc : pastille courante38, suivante30 (si file) — la
 //     vue besoins est ouverte pour mesurer l'anneau (36 px réels).
+//     Adaptation étape4 : la conversation de départ se termine vers t≈22s
+//     (chronologie mesurée) — un tap sur un besoin met une action en file
+//     pour garantir la pastille à mesurer ; la TAILLE mesurée est intacte.
 await page.locator('.z-portrait').tap();
 await page.waitForTimeout(450);
+await page.locator('.need-row').first().tap();
+await page.waitForTimeout(700);
 r.S7_pills = await page.evaluate(() => {
   const cur = document.querySelector('.qz-cur .qz-pill');
   const nxt = document.querySelector('.qz-next .qz-pill');
@@ -111,7 +129,7 @@ r.S7_pills = await page.evaluate(() => {
     next: nxt ? Math.round(nxt.getBoundingClientRect().height) : -1, // -1 = pas de suivante
     // Étape1 : les anneaux de besoin ont été remplacés par des barres.
     ring: Math.round(document.querySelector('.need-bar')?.getBoundingClientRect().width ?? 0),
-    grab: Math.round(document.querySelector('.sim-grab')?.getBoundingClientRect().width ?? 0),
+    grab: Math.round(document.querySelector('.sim-grab')?.getBoundingClientRect().width ?? 0)
   };
 });
 await page.touchscreen.tap(30, 140); // refermer
