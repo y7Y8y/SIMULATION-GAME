@@ -177,6 +177,9 @@ export class Hud {
   /** Détail d'un souhait (feuille légère : libellé + « Passer »). */
   private wishDetailEl: HTMLElement | null = null;
   private wishDetailBackdrop: HTMLElement | null = null;
+  /** Étape3 · panneau Aspirations minimal (points + bouton cadeau). */
+  private aspirationCard: HTMLElement | null = null;
+  private aspirationBackdrop: HTMLElement | null = null;
 
   // Cache des valeurs affichées (DOM write seulement si changement)
   private lastDay = -1;
@@ -413,8 +416,9 @@ export class Hud {
     const wishesStrip = el('div', 'wishes-strip');
     this.wishesStrip = wishesStrip;
     const total = el('div', 'wishes-total');
-    total.setAttribute('role', 'status');
-    total.setAttribute('aria-label', 'Points de satisfaction');
+    total.setAttribute('role', 'button');
+    total.setAttribute('aria-label', 'Ouvrir les aspirations');
+    total.addEventListener('click', () => this.showAspirations());
     const totalGlyph = el('span', 'wishes-total-glyph');
     totalGlyph.innerHTML = GLYPHS.etoile ?? '';
     this.wishesTotalNum = el('b', '', '0');
@@ -1054,15 +1058,69 @@ export class Hud {
     this.wishDetailEl = null;
   }
 
+  // ------------------------------------- aspirations (étape3, minimal)
+
+  /** Tap sur le ★ total de la rangée : panneau Aspirations minimal —
+   *  points totaux + bouton cadeau qui ouvre la boutique (TS4 : l'icône
+   *  cadeau du panneau Aspiration ouvre le Rewards Store). */
+  showAspirations(): void {
+    const st = this.lastState;
+    if (!st) return;
+    this.collapseCard();
+    this.hideBoutique();
+    const host = this.objectSheet.parentElement ?? document.body;
+    if (!this.aspirationBackdrop) {
+      this.aspirationBackdrop = el('div', 'aspiration-backdrop');
+      this.aspirationBackdrop.addEventListener('click', (e) => {
+        if (e.target === this.aspirationBackdrop) this.hideAspirations();
+      });
+      host.append(this.aspirationBackdrop);
+    }
+    if (!this.aspirationCard) {
+      this.aspirationCard = el('div', 'aspiration-card');
+      host.append(this.aspirationCard);
+    }
+    const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
+    const card = this.aspirationCard;
+    card.innerHTML = '';
+    const head = el('div', 'asp-head');
+    head.append(el('span', 'asp-title', 'Aspirations'));
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'asp-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '✕';
+    close.addEventListener('click', () => this.hideAspirations());
+    head.append(close);
+    const ptsLine = el('div', 'asp-pts');
+    const pg = el('span', 'pts-glyph');
+    pg.innerHTML = GLYPHS.etoile ?? '';
+    ptsLine.append(pg, el('b', '', String(sim?.satisfaction ?? 0)), el('span', '', ' points'));
+    const gift = document.createElement('button');
+    gift.type = 'button';
+    gift.className = 'asp-gift';
+    gift.textContent = 'Récompenses ›';
+    gift.setAttribute('aria-label', 'Ouvrir la boutique de récompenses');
+    gift.addEventListener('click', () => this.showBoutique());
+    card.append(head, ptsLine, gift);
+  }
+
+  hideAspirations(): void {
+    this.aspirationCard?.remove();
+    this.aspirationBackdrop?.remove();
+    this.aspirationCard = null;
+    this.aspirationBackdrop = null;
+  }
+
   // ------------------------------------------------- boutique (R2-2)
 
-  /** Signature de la feuille boutique (points + traits + objets du lot). */
+  /** Signature de la feuille boutique (points + traits du Sim). */
   private sigBoutique(): string {
     const st = this.lastState;
     if (!st) return '';
     const sim = st.sims.find((s) => s.id === st.focus) ?? st.sims[0];
     if (!sim) return '';
-    return `${sim.satisfaction}|${sim.traits.join(',')}|${st.objects.length}`;
+    return `${sim.satisfaction}|${sim.traits.join(',')}`;
   }
 
   /** Ouvrir la boutique : le bloc se referme d'abord (règle des feuilles
@@ -1071,6 +1129,7 @@ export class Hud {
     const st = this.lastState;
     if (!st) return;
     this.collapseCard();
+    this.hideAspirations(); // vues exclusives : la boutique chasse les aspirations
     const host = this.objectSheet.parentElement ?? document.body;
     if (!this.boutiqueBackdrop) {
       this.boutiqueBackdrop = el('div', 'shop-backdrop');
@@ -1102,7 +1161,7 @@ export class Hud {
     if (!sim) return;
     card.innerHTML = '';
     const head = el('div', 'sh-head');
-    head.append(el('span', 'sh-title', 'Boutique'));
+    head.append(el('span', 'sh-title', 'Récompenses'));
     const pts = el('span', 'sh-pts');
     const g = el('span', 'pts-glyph');
     g.innerHTML = GLYPHS.etoile ?? '';
@@ -1115,26 +1174,34 @@ export class Hud {
     close.addEventListener('click', () => this.hideBoutique());
     head.append(pts, close);
     card.append(head);
-    const list = el('div', 'sh-list');
-    list.setAttribute('role', 'list');
-    for (const r of REWARDS) {
-      const owned = rewardOwned(r, sim.traits, st.objects);
-      const ok = !owned && sim.satisfaction >= r.cout;
-      const row = el('div', 'sh-row');
-      row.setAttribute('role', 'button');
-      row.setAttribute('aria-disabled', String(!ok));
-      row.setAttribute('aria-label', `${r.label} — ${r.desc} — ${owned ? 'acquis' : `${r.cout} points`}`);
-      const gl = el('span', 'sh-glyph');
-      gl.innerHTML = GLYPHS[r.icon] ?? '';
-      const txt = el('div', 'sh-text');
-      txt.append(el('span', 'sh-label', r.label), el('span', 'sh-desc', r.desc));
-      const cost = el('span', 'sh-cost', owned ? 'Acquis' : `${r.cout} pts`);
-      if (!owned && !ok) cost.classList.add('dim');
-      row.append(gl, txt, cost);
-      if (ok) row.addEventListener('click', () => this.onBuyReward?.(r.id));
-      list.append(row);
+    // Étape3 : DEUX catégories (cahier §2) — Potions puis Traits.
+    const cats: { titre: string; kind: 'potion' | 'trait' }[] = [
+      { titre: 'Potions', kind: 'potion' },
+      { titre: 'Traits', kind: 'trait' },
+    ];
+    for (const cat of cats) {
+      card.append(el('div', 'sh-cat', cat.titre));
+      const list = el('div', 'sh-list');
+      list.setAttribute('role', 'list');
+      for (const r of REWARDS.filter((x) => x.kind === cat.kind)) {
+        const owned = rewardOwned(r, sim.traits);
+        const ok = !owned && sim.satisfaction >= r.cout;
+        const row = el('div', 'sh-row');
+        row.setAttribute('role', 'button');
+        row.setAttribute('aria-disabled', String(!ok));
+        row.setAttribute('aria-label', `${r.label} — ${r.desc} — ${owned ? 'acquis' : `${r.cout} points`}`);
+        const gl = el('span', 'sh-glyph');
+        gl.innerHTML = GLYPHS[r.icon] ?? '';
+        const txt = el('div', 'sh-text');
+        txt.append(el('span', 'sh-label', r.label), el('span', 'sh-desc', r.desc));
+        const cost = el('span', 'sh-cost', owned ? 'Acquis' : `${r.cout} pts`);
+        if (!owned && !ok) cost.classList.add('dim');
+        row.append(gl, txt, cost);
+        if (ok) row.addEventListener('click', () => this.onBuyReward?.(r.id));
+        list.append(row);
+      }
+      card.append(list);
     }
-    card.append(list);
   }
 
   isProfilOpen(): boolean {

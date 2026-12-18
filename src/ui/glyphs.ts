@@ -22,6 +22,7 @@ export const GLYPHS: Record<string, string> = {
   fleches: `<svg ${GLYPH_ATTRS}><path d="M5.6 4.4 2.6 7.9l3 3.5M10.4 4.4l3 3.5-3 3.5"/></svg>`,
   cadenas: `<svg ${GLYPH_ATTRS}><rect x="3.4" y="7" width="9.2" height="6.4" rx="1.2"/><path d="M5.6 7V5.2a2.4 2.4 0 0 1 4.8 0V7"/></svg>`,
   plante: `<svg ${GLYPH_ATTRS}><path d="M8 14V8M8 8c0-3 2.2-5.2 5.4-5.2C13.4 5.8 11.2 8 8 8zM8 10.4c0-2.2-1.7-3.8-4.2-3.8C3.8 8.8 5.6 10.4 8 10.4z"/></svg>`,
+  potion: `<svg ${GLYPH_ATTRS}><path d="M6.3 2.6h3.4M7 2.6v3.7L4.1 11.1A1.7 1.7 0 0 0 5.6 13.6h4.8A1.7 1.7 0 0 0 11.9 11.1L9 6.3V2.6M5.7 9.7h4.6"/></svg>`,
 };
 
 /** Icône de chaque besoin (fiche : libellé + icône + barre). */

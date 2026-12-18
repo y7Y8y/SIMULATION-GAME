@@ -78,19 +78,26 @@ export const TRAITS: Record<string, TraitDef> = {
     seuil: { vessie: 65 },
     humeur: { emotion: 'tendu', intensity: 1 },
   },
-  // — Traits RÉCOMPENSE (R2-2 boutique) : jamais dans le tirage initial. —
-  zen: {
-    id: 'zen',
-    label: 'Esprit zen',
+  // — Traits RÉCOMPENSE (étape3, boutique Potions & Traits) : jamais dans
+  // le tirage initial ; effets = décroissance (mécanique existante, prix
+  // et rôles alignés sur les reward traits de Sims 4). —
+  sansUrgence: {
+    id: 'sansUrgence',
+    label: 'Sans urgence',
     reward: true,
-    decay: { social: 0.9 },
-    humeur: { emotion: 'bien', intensity: 2 },
+    decay: { vessie: 0.7 },
   },
-  etoile: {
-    id: 'etoile',
-    label: 'Étoile montante',
+  autonome: {
+    id: 'autonome',
+    label: 'Autonome',
     reward: true,
-    humeur: { emotion: 'confiant', intensity: 2 },
+    decay: { social: 0.7 },
+  },
+  immacule: {
+    id: 'immacule',
+    label: 'Immaculé',
+    reward: true,
+    decay: { hygiene: 0.65 },
   },
 };
 

@@ -135,6 +135,21 @@ export function refreshMood(needs: Needs, moodlets: Moodlet[], now: number, deco
   return dominantEmotion(moodlets);
 }
 
+/** Potion de débarras (étape3, type TS4 « Moodlet Solver ») : retire TOUS
+ *  les moodlets négatifs ; garde les positifs et les neutres (« bien » des
+ *  traits). Retourne le nombre retirés. */
+export function purgeNegativeMoodlets(list: Moodlet[]): number {
+  let n = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i]!;
+    if (m.emotion !== 'bien' && !POSITIVE.has(m.emotion)) {
+      list.splice(i, 1);
+      n++;
+    }
+  }
+  return n;
+}
+
 /** Humeurs laissées par les actions terminées (M2) — source `act:<id>`. */
 export const ACTION_MOODLETS: Record<
   string,

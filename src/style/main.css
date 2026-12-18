@@ -507,6 +507,8 @@ body {
 }
 
 .wishes-total {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -644,6 +646,99 @@ body {
 .wish-close {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text);
+}
+
+/* Étape3 · Aspirations minimal (patron feuille externe) : points totaux +
+   bouton cadeau → boutique (TS4 : icône cadeau du panneau Aspiration). */
+.pts-glyph {
+  display: inline-flex;
+}
+
+.aspiration-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto; /* #hud est pe:none : les enfants le réactivent */
+}
+
+.aspiration-card {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 130px;
+  z-index: 59;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: grid;
+  gap: 10px;
+}
+
+.asp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.asp-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.asp-close,
+.sh-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.asp-pts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 15px;
+  color: #ffd76a;
+}
+
+.asp-pts b {
+  font-size: 22px;
+}
+
+.asp-gift {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  background: #ffd76a;
+  color: #222;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.asp-gift:active {
+  filter: brightness(0.92);
+}
+
+/* Étape3 · titre de catégorie dans la boutique (Potions / Traits). */
+.sh-cat {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  margin-top: 4px;
 }
 
 /* R2-2 · feuille boutique (externe — même patron que la fiche profil). */

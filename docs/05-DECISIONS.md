@@ -1101,3 +1101,50 @@ tap « Faim » → « Manger » en file, indice replié, pageerrors[]) ·
 Passer remplace sans points, fermeture backdrop, pageerrors[]) ·
 **`_v59` PASS · `_needtap` PASS** · captures `etape2-souhaits.png` +
 `etape2-detail.png` (390×844).
+
+## D67 — 13/12/2026 — Cahier TS4 · Étape3 : boutique Potions & Traits
+
+**Décisions** (cahier §2 étape3 + catalogue TS4 vérifié13/12) :
+- **L'ancienne boutique est supprimée** : plante, réverbère, banc (objets),
+  esprit zen, étoile montante (traits) — `emplacementLibre` supprimé,
+  plus aucun achat d'objet (le lot ne change plus par la boutique).
+- **Nouveau catalogue `REWARDS` =2 catégories** :
+  - **Potions** (usage unique, revendables) : **de joie / d'assurance /
+    d'élan / d'inspiration —200 pts** chacune (humeur forcée « très »,
+    intensité4, **3 heures** — TS4 : moodlet100 de3 h) + **débarras500**
+    (retire TOUS les moodlets négatifs, type TS4 « Moodlet Solver » ;
+    garde les positifs et les neutres « bien » — helper
+    `purgeNegativeMoodlets` dans mood.ts).
+  - **Traits récompense (permanents)** : **Sans urgence2000** (vessie
+    ×0,7), **Autonome2000** (social ×0,7), **Immaculé3000** (hygiène
+    ×0,65) — mécanique = `decay` existante, **jamais tirés** (`reward:true`),
+    effets alignés sur Steel Bladder/Independent/Antiseptic (prix TS4).
+  - Noms à nous (F7) ; glyphe `potion` ajouté (fiole, dessin maison).
+- **Accès = panneau Aspirations minimal** (validation utilisateur) : tap sur
+  le **★ total de la rangée** → feuille « Aspirations » = **points totaux +
+  bouton cadeau « Récompenses › »** → boutique (patron TS4 : icône cadeau
+  du panneau Aspiration). Vues exclusives (aspiration ↔ boutique).
+- **`buyReward` réécrit** (aucune nouvelle commande) : trait = push +
+  moodlet permanent ; potion = moodlet daté (source `potion:<id>`, pas
+  d'empilement au rachat) ou purge ; débarras = `purgeNegativeMoodlets` ;
+  points déduits puis `refreshMood` immédiat (effet visible au frame
+  suivant). Toutes les gardes restent atomiques.
+- **Pas de migration** : aucun champ sauvegardé ne change (SAVE_VERSION
+  reste4) — les traits achetés sont déjà serialisés.
+
+**Tests** : `rewards.test` réécrit pour le nouveau catalogue (**+4 tests** :
+prix TS4 exacts, potions/débarras, disparition des anciennes entrées,
+roundtrip) ; anciens tests objets supprimés avec le comportement qu'ils
+couvraient (spéc : la boutique actuelle disparaît) = **143/143**.
+
+**Vérifications** : tsc 0 · **143/143** · build ✓ · probe `_shop2.mjs`
+(remplace `_shop.mjs`, seed IndexedDB via `pagehide`→`saveNow` puis
+satisfaction=3000) → **SHOP2 PASS** (aspirations: titre/points/boutique ✓,
+2 catégories,5+3 lignes, plus aucun ancien article, achat200→2800,
+achat trait→800+« Acquis », trop cher aria-disabled no-op, total rangée
+à jour, pageerrors[]) · `_wish2` PASS · `_v59` PASS · `_needtap` PASS ·
+captures `etape3-aspirations.png` + `etape3-boutique.png` (390×844).
+- **Note capture** : des captures intermédiaires ont montré un frame
+  périmé (couche de compositing — le détail de souhait n'existait pas dans
+  le DOM, prouvé par traçage `append` adds=[]) ; le probe instrumenté
+  (traceur + dump avant/après) produit des captures fiables.

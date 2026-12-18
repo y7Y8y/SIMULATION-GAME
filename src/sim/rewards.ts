@@ -1,13 +1,14 @@
-/** R2-2 · Boutique de récompenses (roadmap §5) : les points de
- *  satisfaction s'échangent contre des TRAITS ou des OBJETS.
+/** Étape3 · Boutique de récompenses (cahier §2) : POTIONS (usage unique,
+ *  répétables) et TRAITS (permanents). Prix et effets alignés sur Sims 4
+ *  (recherche13/12 : potions d'humeur200 = moodlet « très » de3 h,
+ *  Moodlet Solver500 = retire tous les négatifs, traits2000-3000).
  *
  *  Catalogue = données (F3) ; effets appliqués par `apply({buyReward})`
- *  dans state.ts. Helpers purs (testables hors boucle, aucun accès à
- *  GameState) : `emplacementLibre` et `rewardOwned`. */
+ *  dans state.ts. Helper pur testable : `rewardOwned`. */
 
-import { OBJECT_TYPES, type PlacedObject } from './objects';
+import type { Emotion } from './mood';
 
-export type RewardKind = 'trait' | 'objet';
+export type RewardKind = 'potion' | 'trait';
 
 export interface RewardDef {
   id: string;
@@ -21,98 +22,94 @@ export interface RewardDef {
   cout: number;
   /** kind = trait : id présent dans TRAITS (flag `reward: true`). */
   traitId?: string;
-  /** kind = objet : typeId présent dans OBJECT_TYPES + emplacement. */
-  typeId?: string;
-  /** Emplacement d'achat : centre de l'objet + point d'usage. */
-  place?: { x: number; z: number; useX: number; useZ: number };
+  /** kind = potion : humeur forcée (émotion, intensité, durée en minutes). */
+  potion?: { emotion: Emotion; intensity: number; minutes: number };
+  /** kind = potion : retire TOUS les moodlets négatifs (« débarras »). */
+  purge?: true;
 }
 
-/** Catalogue R2-2 — noms à nous (règle F7 : on reproduit les mécaniques,
- *  jamais les marques). Les objets utilisent des typeIds DÉJÀ dessinés. */
+/** Catalogue étape3 — noms à nous (règle F7 : on reproduit les mécaniques,
+ *  jamais les marques ou les intitulés TS4). */
 export const REWARDS: RewardDef[] = [
+  // — Potions (usage unique, toujours revendables). —
   {
-    id: 'rw-plante',
-    kind: 'objet',
-    label: 'Plante verte',
-    desc: '+18 de décor pour la pièce',
-    icon: 'plante',
-    cout: 25,
-    typeId: 'plante',
-    place: { x: -7.1, z: -5.6, useX: -7.1, useZ: -5.6 },
+    id: 'pw-joie',
+    kind: 'potion',
+    label: 'Potion de joie',
+    desc: 'Humeur Content, très forte, pendant 3 heures',
+    icon: 'potion',
+    cout: 200,
+    potion: { emotion: 'content', intensity: 4, minutes: 180 },
   },
   {
-    id: 'rw-reverbere',
-    kind: 'objet',
-    label: 'Réverbère',
-    desc: '+6 de décor, le jardin reste éclairé',
-    icon: 'eclair',
-    cout: 30,
-    typeId: 'reverbere',
-    place: { x: 0.5, z: 7, useX: 0.5, useZ: 7 },
+    id: 'pw-assurance',
+    kind: 'potion',
+    label: "Potion d'assurance",
+    desc: 'Humeur Confiant, très forte, pendant 3 heures',
+    icon: 'potion',
+    cout: 200,
+    potion: { emotion: 'confiant', intensity: 4, minutes: 180 },
   },
   {
-    id: 'rw-banc',
-    kind: 'objet',
-    label: 'Banc de jardin',
-    desc: "S'asseoir dehors : confort + divertissement",
-    icon: 'chaise',
-    cout: 40,
-    typeId: 'banc',
-    place: { x: 7.5, z: 0.5, useX: 7.5, useZ: 1.5 },
+    id: 'pw-elan',
+    kind: 'potion',
+    label: "Potion d'élan",
+    desc: 'Humeur Dynamique, très forte, pendant 3 heures',
+    icon: 'potion',
+    cout: 200,
+    potion: { emotion: 'dynamique', intensity: 4, minutes: 180 },
   },
   {
-    id: 'rw-zen',
+    id: 'pw-inspiration',
+    kind: 'potion',
+    label: "Potion d'inspiration",
+    desc: 'Humeur Inspiré, très forte, pendant 3 heures',
+    icon: 'potion',
+    cout: 200,
+    potion: { emotion: 'inspire', intensity: 4, minutes: 180 },
+  },
+  {
+    id: 'pw-debarras',
+    kind: 'potion',
+    label: 'Potion de débarras',
+    desc: 'Retire tous les moodlets négatifs',
+    icon: 'potion',
+    cout: 500,
+    purge: true,
+  },
+  // — Traits récompense (permanents, jamais tirés à la création). —
+  {
+    id: 'rw-urgence',
     kind: 'trait',
-    label: 'Esprit zen',
-    desc: 'Humeur permanente : bien +2, social moins pressant',
-    icon: 'plante',
-    cout: 75,
-    traitId: 'zen',
+    label: 'Sans urgence',
+    desc: 'La vessie décroît 30 % moins vite',
+    icon: 'wc',
+    cout: 2000,
+    traitId: 'sansUrgence',
   },
   {
-    id: 'rw-etoile',
+    id: 'rw-autonome',
     kind: 'trait',
-    label: 'Étoile montante',
-    desc: 'Humeur permanente : confiant +2',
-    icon: 'etoile',
-    cout: 75,
-    traitId: 'etoile',
+    label: 'Autonome',
+    desc: 'Le besoin social décroît 30 % moins vite',
+    icon: 'chat',
+    cout: 2000,
+    traitId: 'autonome',
+  },
+  {
+    id: 'rw-immacule',
+    kind: 'trait',
+    label: 'Immaculé',
+    desc: "L'hygiène décroît 35 % moins vite",
+    icon: 'douche',
+    cout: 3000,
+    traitId: 'immacule',
   },
 ];
 
-/** L'objet occupe-t-il déjà une empreinte qui recoupe `place` ? (marge
- *  de15 cm : deux récompenses ne peuvent jamais se chevaucher.) */
-export function emplacementLibre(
-  objects: readonly PlacedObject[],
-  r: RewardDef,
-): boolean {
-  if (!r.place || !r.typeId) return false;
-  const t = OBJECT_TYPES[r.typeId];
-  if (!t) return false;
-  const m = 0.15;
-  const x1 = r.place.x - t.w / 2 - m;
-  const x2 = r.place.x + t.w / 2 + m;
-  const z1 = r.place.z - t.d / 2 - m;
-  const z2 = r.place.z + t.d / 2 + m;
-  for (const o of objects) {
-    const ot = OBJECT_TYPES[o.typeId];
-    if (!ot) continue;
-    const ox1 = o.x - ot.w / 2;
-    const ox2 = o.x + ot.w / 2;
-    const oz1 = o.z - ot.d / 2;
-    const oz2 = o.z + ot.d / 2;
-    if (x1 < ox2 && x2 > ox1 && z1 < oz2 && z2 > oz1) return false;
-  }
-  return true;
-}
-
 /** Cette récompense est-elle déjà acquise ? (trait = dans les traits du
- *  Sim ; objet = une instance `rw-{id}-…` posée sur le lot.) */
-export function rewardOwned(
-  r: RewardDef,
-  traits: readonly string[],
-  objects: readonly PlacedObject[],
-): boolean {
+ *  Sim ; les potions sont à usage unique : toujours revendables). */
+export function rewardOwned(r: RewardDef, traits: readonly string[]): boolean {
   if (r.kind === 'trait') return !!r.traitId && traits.includes(r.traitId);
-  return objects.some((o) => o.id.startsWith(`rw-${r.id}-`));
+  return false;
 }

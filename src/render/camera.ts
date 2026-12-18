@@ -396,7 +396,7 @@ export class OrbitCamera {
 // + .shop-card/.shop-backdrop (R2-2 : lignes de la boutique = DIVs, leur
 // tap doit ouvrir l'achat et refermer la feuille au doigt).
 const UI_SELECTOR =
-  'button, a, input, textarea, select, .block-row, .object-sheet, .file-sheet, .sim-grab, .need-row, .wishes-strip, .wish-detail-backdrop, .wish-detail, .social-backdrop, .profil-backdrop, .profil-card, .shop-backdrop, .shop-card';
+  'button, a, input, textarea, select, .block-row, .object-sheet, .file-sheet, .sim-grab, .need-row, .wishes-strip, .wish-detail-backdrop, .wish-detail, .aspiration-backdrop, .aspiration-card, .social-backdrop, .profil-backdrop, .profil-card, .shop-backdrop, .shop-card';
 function isUiTarget(target: EventTarget | null): boolean {
   const el = target as Element | null | undefined;
   if (!el || typeof el.closest !== 'function') return false;

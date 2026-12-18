@@ -3,7 +3,15 @@
 
 import { advanceClock, initialClock, type ClockState } from './clock';
 import { decayNeeds, initialNeeds, type Needs, addNeed, clampNeed } from './needs';
-import { addMoodlet, dominantEmotion, refreshMood, ACTION_MOODLETS, type Emotion, type Moodlet } from './mood';
+import {
+  addMoodlet,
+  dominantEmotion,
+  purgeNegativeMoodlets,
+  refreshMood,
+  ACTION_MOODLETS,
+  type Emotion,
+  type Moodlet,
+} from './mood';
 import {
   EMOTIONS_POSITIVES,
   SOCIAL_ACTIONS,
@@ -14,13 +22,12 @@ import {
 import {
   DEFAULT_OBJECTS,
   HOUSE,
-  OBJECT_TYPES,
   findObjectType,
   findPlaced,
   type ActionDef,
   type PlacedObject,
 } from './objects';
-import { REWARDS, emplacementLibre, rewardOwned } from './rewards';
+import { REWARDS, rewardOwned } from './rewards';
 import { buildNav, findPath, nearestWalkable, type NavGrid, type Vec2 } from './nav';
 import { chooseAutoAction } from './autonomy';
 import { pickTraits, TRAITS } from './traits';
@@ -199,7 +206,7 @@ export type Command =
   | { type: 'setFocus'; simId: string }
   /** Interaction sociale (R1) : acteur → cible, effet sur la paire. */
   | { type: 'socialInteract'; actorId: string; targetId: string; actionId: string }
-  /** R2-2 : acheter une récompense (points → trait ou objet du lot). */
+  /** Étape3 : acheter une récompense (points → potion ou trait). */
   | { type: 'buyReward'; simId: string; rewardId: string }
   /** Étape2 : « Passer » un souhait — remplacement immédiat, gratuit
    *  (la croix rouge des whims TS4). */
@@ -458,15 +465,14 @@ export function apply(state: GameState, cmd: Command): void {
       break;
     }
     case 'buyReward': {
-      // R2-2 · boutique : points de satisfaction → trait ou objet. Toutes
-      // les gardes (points, possession, emplacement) sont ici : un achat
-      // impossible ne change RIEN (atomique).
+      // Étape3 · boutique Potions & Traits : points de satisfaction →
+      // potion (usage unique, effet immédiat) ou trait permanent. Toutes
+      // les gardes sont ici : un achat impossible ne change RIEN (atomique).
       const sim = findSim(state, cmd.simId);
       const r = REWARDS.find((x) => x.id === cmd.rewardId);
       if (!sim || !r || sim.satisfaction < r.cout) break;
-      if (rewardOwned(r, sim.traits, state.objects)) break;
       if (r.kind === 'trait') {
-        if (!r.traitId) break;
+        if (!r.traitId || rewardOwned(r, sim.traits)) break;
         const def = TRAITS[r.traitId];
         if (!def) break;
         sim.traits.push(r.traitId);
@@ -481,23 +487,32 @@ export function apply(state: GameState, cmd: Command): void {
             state.timeMinutes,
           );
         }
+      } else if (r.potion) {
+        // Potion d'humeur : moodlet « très » de3 h (source unique = pas
+        // d'empilement si on en rachète une).
+        addMoodlet(
+          sim.moodlets,
+          {
+            emotion: r.potion.emotion,
+            intensity: r.potion.intensity,
+            expiresAt: state.timeMinutes + r.potion.minutes,
+            source: `potion:${r.id}`,
+          },
+          state.timeMinutes,
+        );
+      } else if (r.purge) {
+        purgeNegativeMoodlets(sim.moodlets);
       } else {
-        if (!r.typeId || !r.place || !OBJECT_TYPES[r.typeId]) break;
-        // Emplacement : sol marchable (centre + point d'usage) et libre
-        // hors empreinte des autres objets — couvert par les tests.
-        if (!state.nav.isWalkable(r.place.x, r.place.z)) break;
-        if (!state.nav.isWalkable(r.place.useX, r.place.useZ)) break;
-        if (!emplacementLibre(state.objects, r)) break;
-        state.objects.push({
-          id: `rw-${r.id}-${state.timeMinutes}`,
-          typeId: r.typeId,
-          x: r.place.x,
-          z: r.place.z,
-          use: { x: r.place.useX, z: r.place.useZ },
-        });
-        state.nav = buildNav(state.objects);
+        break; // entrée de catalogue incomplète = rien (atomique)
       }
       sim.satisfaction -= r.cout;
+      // Humeur recalculée tout de suite : l'effet se voit au frame suivant.
+      sim.emotion = refreshMood(
+        sim.besoins,
+        sim.moodlets,
+        state.timeMinutes,
+        decorScore(state.objects, sim.x, sim.z),
+      );
       break;
     }
     case 'moveSimTo': {
