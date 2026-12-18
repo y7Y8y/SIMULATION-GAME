@@ -149,7 +149,6 @@ export class GameApp {
     };
     this.hud.onSheetClose = () => {
       this.sheetObjId = null;
-      document.getElementById('app')?.classList.remove('sheet-open');
     };
     // Ligne « Autonomie » : cycle des niveaux (basse → moyenne → haute).
     this.hud.onAutonomyTap = () => {
@@ -178,10 +177,7 @@ export class GameApp {
     // OrbitCamera.setViewLift (setViewOffset après lissage de update()).
     const canvas = document.getElementById('game-canvas');
     const lift = this.hud.blockLift();
-    if (canvas) {
-      canvas.classList.remove('scene-up'); // nettoyage d'un résidu
-      canvas.dataset.viewLift = String(lift); // traçable côté QA
-    }
+    if (canvas) canvas.dataset.viewLift = String(lift); // traçable côté QA
     this.cameraCtl.setViewLift(lift);
   }
 
@@ -197,7 +193,6 @@ export class GameApp {
     this.hideToast();
     this.hud.hideObjectSheet();
     this.hud.hideSocialCard();
-    this.hud.hideActionPop();
     this.ndc.set(nx, ny);
     this.raycaster.setFromCamera(this.ndc, this.gameRenderer.camera);
     const targets = [...this.lot.tapTargets(this.cutActive), ...this.simViews.map((v) => v.group)];
@@ -323,7 +318,6 @@ export class GameApp {
       const type = findObjectType(placed.typeId);
       if (type.actions.length === 0) return;
       this.sheetObjId = objectId;
-      document.getElementById('app')?.classList.add('sheet-open');
       this.hud.showObjectSheet(
         type.label,
         type.actions.map((a) => ({ id: a.id, label: a.label, durationMin: a.durationMin, icon: a.icon })),

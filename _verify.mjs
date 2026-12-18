@@ -105,7 +105,7 @@ const remplirFile = async (page, cibles = 4) => {
 };
 
 // ══════════ V1 · trois largeurs avec file chargée ══════════
-for (const [w, h, tag] of [[430, 900, '430'], [393, 852, '393'], [360, 640, '360']]) {
+for (const [w, h, tag] of [[430, 900, '430'], [390, 844, '390'], [360, 800, '360']]) {
   const { ctx, page, errs } = await newPage(w, h);
   await remplirFile(page, 5);
   const m = await measures(page);

@@ -131,27 +131,18 @@ export class Hud {
   onSpeedChange: ((speed: 0 | 1 | 2 | 3) => void) | null = null;
   /** ✕ de la ligne : annule UNIQUEMENT l'action en cours — la file continue. */
   onCancelCurrent: (() => void) | null = null;
-  /** Tap sur le cercle de l'action en cours : le jeu dit ce qui se fait. */
-  onCurrentTap: (() => void) | null = null;
   /** Tap pastille / « +N » / conversation → ouvrir la FEUILLE de liste. */
   onFileTap: (() => void) | null = null;
   /** Changement d'état des panneaux (liste/anneaux) → caméra qui remonte. */
   onPanelChange: (() => void) | null = null;
-  /** Tap sur la pastille (le glyphe) : notification d'info — le retrait
-   *  = la croix de la pastille (retour7c). */
-  onQueuedTap: ((libelle: string) => void) | null = null;
   /** Tap sur la ligne « Autonomie » : cycle basse → moyenne → haute. */
   onAutonomyTap: (() => void) | null = null;
   /** Libellé courant (liste des actions — plus de toasts, spec). */
   currentActionText = '';
   /** Nom court de l'action courante (colonne de la feuille de liste). */
   currentCourt = '';
-  /** Popup simple d'info d'action (retour « clique sur l'icône »). */
-  private actionPop: HTMLElement | null = null;
-  /** Dernier texte d'autonomie affiché (popup du fond de pastille). */
+  /** Dernier texte d'autonomie affiché (ligne du mode file). */
   private lastAutoTexte = 'Autonomie';
-  /** Descriptions de TOUTE la file (popup « +N »). */
-  private queuePop: { titre: string; onX: () => void }[] = [];
   private fileSheet: HTMLElement | null = null;
   private fileSheetSig = '';
   private simCardEl: HTMLElement | null = null;
@@ -171,8 +162,6 @@ export class Hud {
   onCancelSocial: (() => void) | null = null;
   /** Portrait tapé : basculer le foyer sur l'autre Sim. */
   onSwitchSim: ((simId: string) => void) | null = null;
-  /** Tap sur la pastille de conversation : dire avec qui/quoi (R1). */
-  onSocialTap: ((libelle: string, autreId: string, enAttente: number) => void) | null = null;
   /** Appelé à chaque fermeture de la feuille d'actions (fermeture, tap, action lancée). */
   onSheetClose: (() => void) | null = null;
   /** Recentrage caméra sur le Sim (bouton cible). */
@@ -245,6 +234,9 @@ export class Hud {
     // Tap = dérouler/rouler les besoins ; glissement bas = fermer ;
     // glissement haut = ouvrir les besoins.
     this.grabEl = el('div', 'sim-grab');
+    this.grabEl.setAttribute('role', 'button');
+    this.grabEl.setAttribute('aria-label', 'Ouvrir ou fermer les besoins');
+    this.grabEl.setAttribute('aria-expanded', 'false');
     this.grabEl.addEventListener('click', () => {
       if (this.grabSwiped) {
         this.grabSwiped = false;
@@ -680,6 +672,8 @@ export class Hud {
     let more: HTMLElement | null = null;
     if (total > 3) {
       more = el('span', 'q-more', `+${total - 2}`);
+      more.setAttribute('role', 'button');
+      more.setAttribute('aria-label', `Ouvrir la liste des actions (${total - 2} en file)`);
       more.addEventListener('click', () => this.onFileTap?.());
       this.actionLine.append(more);
     } else if (total === 3) {
@@ -697,77 +691,6 @@ export class Hud {
     }
   }
 
-  // ------------------------------------------------------- popup d'action
-
-  /** Popup simple d'info : nom complet + état + action. Ancrée SOUS la
-   * pastille (jamais au centre — charte). Une seule à la fois. */
-  showActionPop(
-    titre: string,
-    lignes: string[],
-    opts?: {
-      liste?: { titre: string; onX: () => void }[];
-      /** Tap sur le corps = action (autonomie uniquement — jamais destructif). */
-      onTapCorps?: () => void;
-    },
-  ): void {
-    this.hideActionPop();
-    const host = this.objectSheet.parentElement ?? document.body;
-    const pop = document.createElement('div');
-    pop.className = 'action-pop';
-    pop.append(el('div', 'ap-titre', titre));
-    for (const l of lignes) if (l) pop.append(el('div', 'ap-ligne', l));
-    if (opts?.liste?.length) {
-      const wrap = el('div', 'ap-liste');
-      for (const it of opts.liste) {
-        const row = el('div', 'ap-item');
-        row.append(el('span', '', it.titre));
-        const x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'p-x';
-        x.textContent = '✕';
-        x.setAttribute('aria-label', `Retirer : ${it.titre}`);
-        x.addEventListener('click', (e) => {
-          e.stopPropagation();
-          it.onX();
-          this.hideActionPop();
-        });
-        row.append(x);
-        wrap.append(row);
-      }
-      pop.append(wrap);
-    }
-    // Retour « une croix ET annuler/retirer ? » : la popup = INFO + Fermer.
-    // Le retrait/annulation = la ✕ de la capsule (une seule mécanique).
-    if (opts?.onTapCorps) {
-      pop.classList.add('ap-touchable');
-      pop.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        opts.onTapCorps!();
-        this.hideActionPop();
-      });
-    }
-    const btns = el('div', 'ap-btns');
-    const fermer = document.createElement('button');
-    fermer.type = 'button';
-    fermer.className = 'ap-btn';
-    fermer.textContent = 'Fermer';
-    fermer.addEventListener('click', () => this.hideActionPop());
-    btns.append(fermer);
-    pop.append(btns);
-    host.append(pop);
-    this.actionPop = pop;
-    // Popup ancrée AU-DESSUS de la zone file, calée à son bord.
-    const pr = this.actionLine.getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(pr.left, window.innerWidth - pop.offsetWidth - 12))}px`;
-    pop.style.top = `${Math.max(8, pr.top - pop.offsetHeight - 8)}px`;
-  }
-
-  hideActionPop(): void {
-    this.actionPop?.remove();
-    this.actionPop = null;
-    this.onPanelChange?.();
-  }
-
   // ------------------------------------------- feuille de liste (file)
 
   /** Feuille pleine largeur en bas (mockup) : TOUTES les actions avec
@@ -776,7 +699,6 @@ export class Hud {
   showFileSheet(): void {
     const st = this.lastState;
     if (!this.dockClip) return;
-    this.hideActionPop();
     // Rebuild sur place : pas de collapse intermédiaire (la caméra ne
     // doit pas redescendre/remonter à chaque refresh de contenu).
     this.fileSheet?.remove();
@@ -964,6 +886,7 @@ export class Hud {
     this.zFile?.classList.toggle('active', file);
     this.zPortrait?.setAttribute('aria-expanded', String(besoins));
     this.zFile?.setAttribute('aria-expanded', String(file));
+    this.grabEl?.setAttribute('aria-expanded', String(open));
   }
 
   /** Fermer le bloc (tap scène / glissement) + caméra qui redescend. */
@@ -1035,7 +958,7 @@ export class Hud {
   }
 
   isPanelOpen(): boolean {
-    return !!this.actionPop || !!this.simCardEl?.classList.contains('expanded');
+    return !!this.simCardEl?.classList.contains('expanded');
   }
 
   /** Hauteur OUVERTE du bloc (px) — mesurée sur le contenu naturel du
@@ -1045,7 +968,14 @@ export class Hud {
     const clip = this.dockClip;
     const row = this.simCardEl?.querySelector('.block-row');
     if (!clip || !row) return 0;
-    const content = clip.scrollHeight;
+    // Mesure du contenu ACTIF : .file-sheet (overflow:auto) s'écroule en
+    // grille quand le clip est à0fr — son scrollHeight propre fait foi ;
+    // max() couvre aussi la vue besoins (min-content non écroulable).
+    const content = Math.max(
+      clip.scrollHeight,
+      this.fileSheet?.scrollHeight ?? 0,
+      clip.querySelector('.needs-wrap')?.scrollHeight ?? 0,
+    );
     return Math.round(content + row.getBoundingClientRect().height + 28);
   }
 
